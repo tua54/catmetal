@@ -103,3 +103,8 @@ Fuente: informe de `documentation-researcher` (URLs en cada punto).
 - R-06: en remoto, si `wrangler d1 execute --file` es atómico y si devuelve las filas de un `SELECT` (workers-sdk #6088) **no está verificado**. Por eso la verificación aborta sola, y ante cualquier fallo de `restauracion.sql` la base se descarta.
 - R-03: si D1 no tiene `octet_length`, el error es "no such function: …". El backup lo detecta una vez por invocación, pasa a `length(CAST(col AS BLOB))` y registra `backup_sin_octet_length`.
 - R-07: el trigger `settings_insercion_valida` (migración 0008) solo admite las claves conocidas de `settings`. Una migración que agregue una clave debe recrearlo antes, y actualizar `CLAVES_SETTINGS_SEMBRADAS` en `scripts/restauracion-nucleo.mjs`, porque la guardia de la restauración exige exactamente las claves sembradas.
+
+## Node 25+ y `localStorage` en las pruebas web (sesión v2, 2026-11-15)
+
+- Node 25 y posteriores activan Web Storage experimental y exponen un `localStorage` global que, sin `--localstorage-file`, vale `undefined` y tapa el de jsdom: `src/auth/sesion.test.ts` fallaba con `Cannot read properties of undefined (reading 'clear')` (32 pruebas) en el PC del equipo, que tiene Node 26.
+- Arreglo: `apps/web/vitest.config.ts` pasa `execArgv: ['--no-experimental-webstorage']` a los workers de Vitest. La bandera existe desde Node 22, así que también vale con Node 24 (`.nvmrc`, CI).
