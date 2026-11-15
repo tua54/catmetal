@@ -10,7 +10,7 @@
 
 ## Siguiente paso
 
-F0: escribir `docs/plan-v2.md` y los ADR de diseño (0030 en adelante); segunda opinión de arquitectura.
+F1.1 (migración de roles y permisos v2), delegada a `general-purpose` (backend) con el brief de F1; luego F1.2–F1.4 con el mismo subagente, tarea por tarea.
 
 ## Sesión v2
 
@@ -32,6 +32,9 @@ Verificado el 2026-11-15 en la lista de tipos de agente de la sesión. **Solo es
 ### Registro cronológico
 
 - 2026-11-15. C0: rama `feat/v2-produccion-etapas` desde `main`; misión v2 en `CLAUDE.md`; insumos con datos reales (`docs/referencia/v2/*.xlsx`, `*.pdf`) y `.vs/` en `.gitignore` y `.prettierignore`.
+- H1 (`4e5fa4d`): pruebas web robustas en Node 25+ (`--no-experimental-webstorage`). Navegadores de Playwright instalados (`pnpm test:e2e:instalar`).
+- F0: plan (`558237c`), ADR 0030–0037 (`5d62b03`…`b178068`), supuestos en `preguntas-abiertas.md` (`6990153`). Segunda opinión de arquitectura encargada a `general-purpose` en rol `software-architect` (solo lectura).
+- F0.3: revisión de arquitectura "aprobar con cambios" (4 altos, 8 medios, 4 bajos) guardada en `ecb462b`; todos incorporados en el ADR 0038 (`51ee38e`). Gates de cierre de F0: lint, typecheck y format:check OK. Decisión menor: `pnpm test` y `test:e2e` completos se corren al cerrar F1.1 (F0 solo cambió documentos y la configuración de vitest, ya probada con sesion.test.ts 32/32). Tag `v2-fase-0`.
 
 ## Sesión de correcciones v1.2
 
