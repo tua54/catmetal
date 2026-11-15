@@ -38,3 +38,33 @@ Cada pregunta lleva el **supuesto aplicado** mientras el cliente no responda. Lo
 | P25 | ¿Se quiere CAPTCHA o un segundo factor para los admin y jefes? (correcciones v1.1, M1) | Supuesto actual: no. El tope global de la ADR 0018 acota las adivinanzas a 20 por 15 min por cuenta desde orígenes desconocidos, unas 1.920 al día, con PBKDF2 de 100.000 iteraciones y mínimo 10 caracteres (P17). Si el cliente lo pide, se agrega un segundo factor para los roles admin y jefe. |
 | P26 | Restaurar desde R2 (M4, ADR 0021): ¿qué se hace con las mutaciones rechazadas por un estado posterior al corte? | La restauración las lista en `rechazos_tras_el_corte` (mutation_id, usuario, tipo, código). Supuesto: una persona las revisa y, si corresponde, pide al supervisor que vuelva a registrar. El cliente no reenvía lo que ya recibió como rechazado, pero el dato sigue en su outbox. |
 | P27 | Supuestos de la restauración (M4) | (a) No hay backups de producción en `formato: 1` (la v1 no se desplegó), y el script los rechaza. (b) Cada escritura auditada pone en `datos_antes` todas las columnas que cambia; la verificación V4 lo comprueba en las tablas revertibles. (c) Todas las lecturas del backup van a la primaria de D1, sin Sessions API ni réplicas de lectura. |
+
+## Sesión v2 (seguimiento de producción por etapas, 2026-11-15)
+
+Supuestos del documento del cliente (`docs/referencia/v2/requisitos-cliente.md`) aún sin marca "Aprobado" o "Corregir". Se diseñaron para que cambiarlos sea barato (ADR indicado).
+
+| # | Pregunta | Supuesto aplicado en la v2 | Dónde se cambia |
+|---|---|---|---|
+| S2 | ¿Por qué etapas pasa la suborden? | Desde la etapa del rechazo (reproceso); con "reponer desde fundición", la ruta completa de la orden. | ADR 0033; `dominio` de decisiones |
+| S3 | ¿Qué pasa si el administrador rechaza una novedad? | Vuelve a su autor para corregirla; las piezas siguen detenidas y la orden no cierra. | ADR 0033 |
+| S4 | ¿Entregas parciales? | Sí; la etapa siguiente inicia con lo ya entregado. | ADR 0032 |
+| S5 | ¿Cómo se asigna a órdenes de compra? | Por cantidades, repartiendo entre varias, sin pasar de lo recibido ni de lo pedido en la línea. | ADR 0037 |
+| S6 | ¿Recepción con menos piezas? | La diferencia se registra como novedad "Diferencia en recepción" para el administrador. | ADR 0032 |
+| S7 | ¿Quién cierra la orden? | El sistema, cuando ella y sus subórdenes están completas. | ADR 0036 |
+| S8 | ¿Foto obligatoria? | Opcional, salvo los tipos de novedad marcados "exige foto". | ADR 0033 |
+| S10 | ¿Qué indicadores? | % de piezas buenas por etapa, producto y supervisor; rechazos por tipo; tiempo por etapa; cumplimiento de la fecha de entrega; avance por orden y por orden de compra. | F6 |
+
+Supuestos adicionales del orquestador:
+
+| # | Pregunta | Supuesto aplicado en la v2 |
+|---|---|---|
+| P28 | ¿Existen novedades sin piezas (p. ej., una parada de máquina)? | Sí: novedad con cantidad 0. La decide el administrador igual, pero no detiene piezas ni crea suborden. |
+| P29 | Rechazo aprobado en la recepción (faltantes o daño al recibir): ¿por dónde pasa la suborden? | Siempre desde la primera etapa de la ruta (hay que fabricar las piezas de nuevo). |
+| P30 | ¿Se pueden cancelar órdenes de producción? | No en la v2 (no se pidió). Una orden mal creada se corrige (cantidad o fecha) por el administrador. |
+| P31 | ¿Se puede corregir una orden ya cerrada? | No: las correcciones de cantidades y de fecha solo aplican a órdenes abiertas. Las asignaciones a órdenes de compra sí se corrigen después del cierre. |
+| P32 | Al corregir una novedad rechazada, ¿el autor puede cambiar la cantidad? | Sí, si la conservación se cumple; si la baja, esas piezas vuelven a "en proceso" en la etapa. |
+| P33 | ¿El supervisor ve los indicadores de eficiencia? | No en la v2: los ven el coordinador y el administrador. |
+| P34 | ¿El coordinador ve el historial completo (auditoría)? | Sí, como el antiguo jefe, para analizar rechazos. |
+| P35 | ¿Quién valida los consumos de materia prima ahora que no hay jefe? | El administrador (aprueba todas las novedades); los registra el supervisor. |
+| P36 | ¿Una etapa puede iniciar con 1 pieza entregada? | Sí: basta con que la anterior haya entregado al menos una pieza (R5). |
+| P37 | ¿La hora del evento de etapa es la del dispositivo o la del servidor? | La del dispositivo (`client_created_at`), porque se registra offline; el servidor guarda además la de recepción y marca la diferencia con `alerta_reloj` en la auditoría. |
