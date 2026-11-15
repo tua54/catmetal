@@ -42,3 +42,13 @@ primer-admin.sql
 *-primer-admin.sql
 restaurar/
 catmetal-restaurar/
+
+# Visual Studio (carpeta local del editor)
+.vs/
+
+# Insumos v2 con datos reales (nombres de personas y clientes): no se versionan.
+# En el repo solo quedan muestras anonimizadas generadas (ver docs/referencia/v2/muestras/).
+docs/referencia/v2/*.xlsx
+docs/referencia/v2/*.xls
+docs/referencia/v2/*.pdf
+docs/referencia/v2/*.csv

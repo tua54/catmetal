@@ -4,14 +4,34 @@
 
 ## Estado actual
 
-- Rama de trabajo: `fix/auditoria-v1`, desde `build/v1` (línea base en `main`: `bfa8975`).
-- **Fases 0 a 6 cerradas** (tags `fase-0` a `fase-6`). Sesión v1 terminada: ver `docs/INFORME-FINAL.md`.
-- **Sesión de correcciones v1.1 terminada** en la rama `fix/auditoria-v1`. Ver `docs/INFORME-CORRECCIONES.md`.
-- **Sesión de correcciones v1.2 terminada** en `fix/auditoria-v1`, tag local `correcciones-v1.2`. Ver `docs/INFORME-CORRECCIONES-V1.2.md`.
+- Rama de trabajo: `feat/v2-produccion-etapas`, creada desde `main` (`78f59d3`, merge del PR #1 con la v1.2).
+- **Sesión v2 en curso** (seguimiento de producción por etapas). Misión: `docs/referencia/v2/PROMPT-V2.md`.
+- Sesiones anteriores cerradas: v1 (`INFORME-FINAL.md`), v1.1 (`INFORME-CORRECCIONES.md`), v1.2 (`INFORME-CORRECCIONES-V1.2.md`).
 
 ## Siguiente paso
 
-Ninguno en esta sesión. El equipo revisa `docs/INFORME-CORRECCIONES-V1.2.md`, ejecuta `docs/pendientes-humanos.md` y hace el push de `fix/auditoria-v1` con el tag `correcciones-v1.2` cuando lo apruebe (actualiza el PR #1).
+F0: escribir `docs/plan-v2.md` y los ADR de diseño (0030 en adelante); segunda opinión de arquitectura.
+
+## Sesión v2
+
+### Mapeo de subagentes
+
+Verificado el 2026-11-15 en la lista de tipos de agente de la sesión. **Solo están disponibles** `general-purpose`, `Explore`, `Plan`, `claude`, `claude-code-guide`, `web-fetch` y `statusline-setup`. Ninguno de los especializados del mapeo de `CLAUDE.md` aparece, así que cada rol se cubre con `general-purpose` y un brief completo del rol más el bloque de stack. No se creó, editó ni copió ninguna definición de subagente. Por el límite de uso que pidió el humano: **un subagente a la vez**.
+
+| Rol | Subagente usado | Notas |
+|---|---|---|
+| Backend (Worker, D1, sync servidor) | `general-purpose` | Brief de backend + stack. |
+| Revisión de esquema SQL | `general-purpose` en rol `database-specialist` | Solo lectura. F1. |
+| Frontend y sync cliente | `general-purpose` en rol `react-developer` | Brief extra detallado para la sync. |
+| Sistema visual | `general-purpose` en rol `ui-ux-designer` | Contra `docs/diseno/README.md`. |
+| QA | `general-purpose` en rol `test-engineer` | E2E de F7. |
+| Seguridad | `general-purpose` en rol `security-reviewer` | Solo lectura. F7. |
+| Segunda opinión de arquitectura | `general-purpose` en rol `software-architect` | Solo lectura. F0. |
+| Documentación | `web-fetch` | Verificar APIs y límites oficiales. |
+
+### Registro cronológico
+
+- 2026-11-15. C0: rama `feat/v2-produccion-etapas` desde `main`; misión v2 en `CLAUDE.md`; insumos con datos reales (`docs/referencia/v2/*.xlsx`, `*.pdf`) y `.vs/` en `.gitignore` y `.prettierignore`.
 
 ## Sesión de correcciones v1.2
 
