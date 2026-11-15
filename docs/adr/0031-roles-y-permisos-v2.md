@@ -3,6 +3,7 @@
 - Estado: aceptado
 - Fecha: 2026-11-15
 - Fase: v2 (F0)
+- Enmendado por: ADR 0038 (ajustes tras la revisión de arquitectura; prevalece donde difiera).
 - Reemplaza en parte: la tabla de permisos de `docs/spec.md` §3 y `packages/shared/src/permisos.ts`. Enmienda: ADR 0026 (versión mínima del cliente) y el trigger de reglas de validación de la migración 0004.
 
 ## Contexto

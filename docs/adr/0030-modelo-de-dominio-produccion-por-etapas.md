@@ -3,6 +3,7 @@
 - Estado: aceptado (con la revisión de arquitectura de F0, ver la sección "Revisión")
 - Fecha: 2026-11-15
 - Fase: v2 (F0)
+- Enmendado por: ADR 0038 (ajustes tras la revisión de arquitectura; prevalece donde difiera).
 - Relacionadas: 0031 (roles), 0032 (rutas y etapas), 0033 (ciclo de la novedad), 0034 (sync), 0035 (importaciones), 0036 (cierre), 0037 (correcciones y órdenes de compra). Reutiliza ADR 0006 (triggers en migración propia), 0010 (auditoría en el mismo batch) y 0028 (marca de escritura).
 
 ## Contexto

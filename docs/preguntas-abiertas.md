@@ -68,3 +68,5 @@ Supuestos adicionales del orquestador:
 | P35 | ¿Quién valida los consumos de materia prima ahora que no hay jefe? | El administrador (aprueba todas las novedades); los registra el supervisor. |
 | P36 | ¿Una etapa puede iniciar con 1 pieza entregada? | Sí: basta con que la anterior haya entregado al menos una pieza (R5). |
 | P37 | ¿La hora del evento de etapa es la del dispositivo o la del servidor? | La del dispositivo (`client_created_at`), porque se registra offline; el servidor guarda además la de recepción y marca la diferencia con `alerta_reloj` en la auditoría. |
+| P38 | Piezas perdidas o desechadas que el cliente acepta no reponer: ¿se puede aprobar el rechazo sin crear suborden? (AR-09) | No en la v2: todo rechazo aprobado con piezas crea su suborden (R8). El diseño deja preparado un indicador `genera_suborden` para cuando el cliente lo confirme. |
+| P39 | Si el autor de una novedad rechazada ya no puede corregirla (desactivado o ausente), ¿quién la cierra? (AR-09) | El administrador, con una corrección auditada que la pasa a `corregida` y deja su cantidad en 0 (las piezas vuelven a "en proceso"). |

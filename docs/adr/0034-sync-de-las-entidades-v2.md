@@ -3,6 +3,7 @@
 - Estado: aceptado
 - Fecha: 2026-11-15
 - Fase: v2 (F0)
+- Enmendado por: ADR 0038 (ajustes tras la revisión de arquitectura; prevalece donde difiera).
 - Relacionadas: 0005 (cursor `seq`), 0009/0016 (época), 0022 (snapshot), 0025 (presupuesto del push), 0026 (versión mínima), 0031 (versión 3).
 
 ## Contexto

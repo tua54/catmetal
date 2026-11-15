@@ -3,6 +3,7 @@
 - Estado: aceptado
 - Fecha: 2026-11-15
 - Fase: v2 (F0)
+- Enmendado por: ADR 0038 (ajustes tras la revisión de arquitectura; prevalece donde difiera).
 - Relacionadas: 0030 (modelo), 0033 (novedad), 0036 (cierre).
 
 ## Contexto
