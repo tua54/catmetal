@@ -45,19 +45,19 @@ describe('cabeceras de seguridad: una muestra de cada router', () => {
   // Una ruta representativa por router montado en app.ts, con un actor que obtiene un 2xx.
   const MUESTRA: readonly [string, string, string, ActorConSesion][] = [
     ['health', 'GET', '/health', 'supervisor'],
-    ['auth', 'GET', '/auth/me', 'jefe'],
+    ['auth', 'GET', '/auth/me', 'coordinador'],
     ['usuarios', 'GET', '/users', 'admin'],
     ['materiales', 'GET', '/materials', 'supervisor'],
     ['settings', 'GET', '/settings', 'supervisor'],
     ['órdenes', 'GET', '/orders/:id', 'supervisor'],
-    ['consumos', 'GET', '/orders/:id/consumptions', 'jefe'],
-    ['validaciones', 'GET', '/validations/queue', 'jefe'],
+    ['consumos', 'GET', '/orders/:id/consumptions', 'coordinador'],
+    ['validaciones', 'GET', '/validations/queue', 'admin'],
     ['auditoría', 'GET', '/audit', 'admin'],
     ['reportes (resumen)', 'GET', '/reports/orders/:id/summary', 'admin'],
-    ['reportes (CSV)', 'GET', '/reports/orders/:id/export.csv', 'jefe'],
+    ['reportes (CSV)', 'GET', '/reports/orders/:id/export.csv', 'coordinador'],
     ['escritura de materiales', 'POST', '/materials', 'admin'],
     ['escritura de consumos', 'POST', '/consumptions', 'supervisor'],
-    ['validación', 'POST', '/consumptions/:id/approve', 'jefe'],
+    ['validación', 'POST', '/consumptions/:id/approve', 'admin'],
   ];
 
   it.each(MUESTRA)(
@@ -79,8 +79,16 @@ describe('cabeceras de seguridad: una muestra de cada router', () => {
     const casos: { peticion: Peticion; token?: string; estado: number; origen?: string | null }[] =
       [
         { peticion: { metodo: 'GET', ruta: '/orders' }, estado: 401 },
-        { peticion: { metodo: 'GET', ruta: '/users' }, token: mundo.jefe.token, estado: 403 },
-        { peticion: { metodo: 'GET', ruta: '/no-existe' }, token: mundo.jefe.token, estado: 404 },
+        {
+          peticion: { metodo: 'GET', ruta: '/users' },
+          token: mundo.coordinador.token,
+          estado: 403,
+        },
+        {
+          peticion: { metodo: 'GET', ruta: '/no-existe' },
+          token: mundo.coordinador.token,
+          estado: 404,
+        },
         {
           peticion: { metodo: 'POST', ruta: '/materials', json: {} },
           token: mundo.admin.token,
@@ -134,7 +142,7 @@ describe('cabeceras de seguridad: una muestra de cada router', () => {
   it('GET /evidences/:id: tipo fijo del servidor, nosniff, inline y private, no-store', async () => {
     const e = await escena(mundo);
     const datos = await consumoConNovedad(mundo, e, 'supervisor', true);
-    for (const sesion of [mundo.supervisor, mundo.jefe, mundo.admin]) {
+    for (const sesion of [mundo.supervisor, mundo.coordinador, mundo.admin]) {
       const respuesta = await api(`/evidences/${datos.evidencia}`, { token: sesion.token });
       expect(respuesta.status).toBe(200);
       expect(new Uint8Array(await respuesta.arrayBuffer())).toEqual(datos.bytes);
@@ -161,7 +169,7 @@ describe('cabeceras de seguridad: una muestra de cada router', () => {
 
   it('el CSV es un adjunto UTF-8 y no se puede interpretar como HTML', async () => {
     const peticion = await buscarFila('GET', '/reports/orders/:id/export.csv').preparar(mundo);
-    const respuesta = await enviar(peticion, { token: mundo.jefe.token });
+    const respuesta = await enviar(peticion, { token: mundo.coordinador.token });
     expect(respuesta.status).toBe(200);
     expect(respuesta.headers.get('Content-Type')).toBe('text/csv; charset=utf-8');
     expect(respuesta.headers.get('Content-Disposition')).toMatch(
@@ -223,7 +231,7 @@ describe('sin secretos en las respuestas', () => {
       [rechazar, 'reject'],
     ] as const) {
       const respuesta = await api(`/consumptions/${consumo}/${decision}`, {
-        token: mundo.jefe.token,
+        token: mundo.admin.token,
         body: {
           id: uuidv7(),
           version: 1,
@@ -234,7 +242,7 @@ describe('sin secretos en las respuestas', () => {
       expect(respuesta.status).toBe(201);
     }
     await usuarioConSesion('supervisor');
-    await usuarioConSesion('jefe');
+    await usuarioConSesion('coordinador_logistica');
   });
 
   /** Sigue `siguiente_cursor` y devuelve el texto de todas las páginas. */
@@ -263,11 +271,11 @@ describe('sin secretos en las respuestas', () => {
     const lecturas: [string, string][] = [
       ['/users?limite=5', mundo.admin.token],
       ['/materials?limite=5', mundo.supervisor.token],
-      ['/orders?limite=5', mundo.jefe.token],
-      [`/orders/${orden}/consumptions?limite=2`, mundo.jefe.token],
-      ['/validations/queue?limite=2', mundo.jefe.token],
+      ['/orders?limite=5', mundo.coordinador.token],
+      [`/orders/${orden}/consumptions?limite=2`, mundo.coordinador.token],
+      ['/validations/queue?limite=2', mundo.admin.token],
       ['/audit?limite=20', mundo.admin.token],
-      ['/audit?limite=20', mundo.jefe.token],
+      ['/audit?limite=20', mundo.coordinador.token],
       ['/audit?limite=20', mundo.supervisor.token],
       [`/orders/${orden}/audit?limite=5`, mundo.admin.token],
       [`/orders/${orden}/audit?limite=5`, mundo.supervisor.token],
@@ -288,10 +296,10 @@ describe('sin secretos en las respuestas', () => {
   it('los detalles, reportes y el perfil no contienen secretos', async () => {
     const secretos = await valoresSecretosGuardados();
     const lecturas: [string, string][] = [
-      [`/orders/${orden}`, mundo.jefe.token],
+      [`/orders/${orden}`, mundo.coordinador.token],
       [`/orders/${orden}`, mundo.supervisor.token],
       [`/reports/orders/${orden}/summary`, mundo.admin.token],
-      [`/reports/orders/${orden}/export.csv`, mundo.jefe.token],
+      [`/reports/orders/${orden}/export.csv`, mundo.coordinador.token],
       ['/auth/me', mundo.supervisor.token],
       ['/settings', mundo.supervisor.token],
     ];
@@ -353,7 +361,7 @@ describe('sin secretos en las respuestas', () => {
   it('los errores tampoco filtran secretos ni el valor de los secretos del Worker', async () => {
     const casos: [Peticion, string | undefined][] = [
       [{ metodo: 'GET', ruta: '/users' }, undefined],
-      [{ metodo: 'GET', ruta: '/users' }, mundo.jefe.token],
+      [{ metodo: 'GET', ruta: '/users' }, mundo.coordinador.token],
       [{ metodo: 'GET', ruta: `/evidences/${ids.evidencia}` }, mundo.supervisorAjeno.token],
       [{ metodo: 'POST', ruta: '/materials', jsonCrudo: '{"password_hash":' }, mundo.admin.token],
       [{ metodo: 'GET', ruta: '/orders/no-es-uuid' }, 'token.invalido.firma'],

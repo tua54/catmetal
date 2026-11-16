@@ -125,7 +125,7 @@ describe('A1: novedad duplicada', () => {
       `INSERT INTO order_supervisors (order_id, user_id, asignado_por, activo, created_at, updated_at)
        SELECT order_id, ?, ?, 1, ?, ? FROM consumptions WHERE id = ?`,
     )
-      .bind(e.supervisor, e.jefe, ctx.ahora, ctx.ahora, consumo)
+      .bind(e.supervisor, e.admin, ctx.ahora, ctx.ahora, consumo)
       .run();
     const a = await registrarNovedad(ctx, entrada);
     const b = await registrarNovedad(ctx, entrada);
@@ -142,7 +142,8 @@ describe('A1: validar (incluida la lectura B11)', () => {
   async function pendiente() {
     const e = await crearEscenario();
     const consumo = await crearConsumo(e);
-    const ctx = await contextoFijo('jefe', horaFija());
+    // Desde la v2 valida el admin (ADR 0031).
+    const ctx = await contextoFijo('admin', horaFija());
     return { consumo, ctx };
   }
 
@@ -201,7 +202,7 @@ describe('A1: materiales', () => {
 
 describe('A1: órdenes', () => {
   it('iniciar dos veces con el mismo ahora: una sola orden.iniciar', async () => {
-    const ctx = await contextoFijo('jefe', horaFija());
+    const ctx = await contextoFijo('coordinador_logistica', horaFija());
     const orden = await nuevaOrden(ctx.actor.id, 'planeada');
     const a = await iniciarOrden(ctx, orden);
     const b = await iniciarOrden(ctx, orden);
@@ -213,7 +214,7 @@ describe('A1: órdenes', () => {
   });
 
   it('finalizar dos veces con el mismo ahora: una sola orden.finalizar', async () => {
-    const ctx = await contextoFijo('jefe', horaFija());
+    const ctx = await contextoFijo('coordinador_logistica', horaFija());
     const orden = await nuevaOrden(ctx.actor.id, 'en_proceso');
     const a = await finalizarOrden(ctx, orden, {});
     const b = await finalizarOrden(ctx, orden, {});
@@ -225,7 +226,7 @@ describe('A1: órdenes', () => {
   });
 
   it('crear con el mismo id, código y ahora: el perdedor no audita ni planea sus materiales', async () => {
-    const ctx = await contextoFijo('jefe', horaFija());
+    const ctx = await contextoFijo('coordinador_logistica', horaFija());
     const [m1, m2] = [await nuevoMaterial(), await nuevoMaterial()];
     const id = uuidv7();
     const codigo = codigoOrden();

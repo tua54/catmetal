@@ -10,7 +10,7 @@ export interface PropsTarjeta {
   acento?: boolean;
   /** Contenido a la derecha del título (p. ej. el chip "3 pendientes" o un botón). */
   acciones?: ReactNode;
-  /** Borde de 2 px en brand-600 (p. ej. la tarjeta de consumo seleccionada del jefe). */
+  /** Borde de 2 px en brand-600 (p. ej. la tarjeta de consumo seleccionada en la cola de validación). */
   resaltada?: boolean;
   /** Pie fijo al fondo de la tarjeta (p. ej. "Guardar registro"). */
   pie?: ReactNode;

@@ -10,7 +10,7 @@ import {
   TextoCargando,
 } from '../../components/ui';
 import { cx } from '../../components/ui/clases';
-import { CLAVES_JEFE } from '../validacion/api';
+import { CLAVES_PANEL } from '../validacion/api';
 import { mensajeDeError, reintentarConsulta } from '../validacion/mensajes';
 import { obtenerResumenOrden } from './api';
 import { nombreEstadoOrden } from './estado-orden';
@@ -132,7 +132,7 @@ export function ResumenOrdenTarjeta({ orderId, pie }: PropsResumenOrdenTarjeta) 
   const enLinea = useSesion((estado) => estado.modo === 'online');
   const consulta = useQuery({
     retry: reintentarConsulta,
-    queryKey: CLAVES_JEFE.resumen(orderId ?? ''),
+    queryKey: CLAVES_PANEL.resumen(orderId ?? ''),
     queryFn: ({ signal }) => obtenerResumenOrden(orderId ?? '', signal),
     enabled: orderId !== null && enLinea,
   });

@@ -3,7 +3,7 @@
 
 import { CONTRASENA_E2E } from '../../scripts/e2e-config.mjs';
 
-export type RolSeed = 'admin' | 'jefe' | 'supervisor';
+export type RolSeed = 'admin' | 'coordinador_logistica' | 'supervisor';
 
 export interface UsuarioSeed {
   /** Id fijo del seed (UUID v7): es el `registrado_por` de sus consumos. */
@@ -25,12 +25,13 @@ export const ADMIN: UsuarioSeed = {
   inicio: '/admin',
 };
 
-export const JEFE: UsuarioSeed = {
+/** Coordinador de logística del seed (el antiguo jefe; ADR 0031). Solo de lectura en las pruebas. */
+export const COORDINADOR: UsuarioSeed = {
   id: '019a3000-0001-7000-8000-000000000002',
-  email: 'jefe@catmetal.test',
+  email: 'coordinador@catmetal.test',
   nombre: 'Roberto Martínez',
-  rol: 'jefe',
-  inicio: '/jefe',
+  rol: 'coordinador_logistica',
+  inicio: '/coordinador',
 };
 
 export const SUPERVISOR_1: UsuarioSeed = {

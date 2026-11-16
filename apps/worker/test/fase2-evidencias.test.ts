@@ -37,14 +37,14 @@ import {
 } from './fase2-helpers';
 
 let admin: SesionDeRol;
-let jefe: SesionDeRol;
+let coordinador: SesionDeRol;
 let supervisor: SesionDeRol;
 let otroSupervisor: SesionDeRol;
 
 beforeAll(async () => {
-  [admin, jefe, supervisor, otroSupervisor] = await Promise.all([
+  [admin, coordinador, supervisor, otroSupervisor] = await Promise.all([
     sesion('admin'),
-    sesion('jefe'),
+    sesion('coordinador_logistica'),
     sesion('supervisor'),
     sesion('supervisor'),
   ]);
@@ -52,7 +52,7 @@ beforeAll(async () => {
 
 /** Novedad del supervisor con las fotos declaradas (todavía sin subir). */
 async function declarar(...fotos: Archivo[]) {
-  const esc = await escenarioOrden(jefe, supervisor);
+  const esc = await escenarioOrden(coordinador, supervisor);
   const consumo = await registrarOk(supervisor.token, cuerpoConsumo(esc.orden, esc.material));
   await novedadOk(supervisor.token, consumo.id, cuerpoNovedad(consumo.id, fotos));
   return { ...esc, consumo };
@@ -196,7 +196,7 @@ describe('PUT /evidences/:id', () => {
     const foto = await archivo('image/jpeg', jpeg());
     const { orden } = await declarar(foto);
     await asignar(orden, otroSupervisor.usuario.id, admin.usuario.id);
-    for (const token of [otroSupervisor.token, jefe.token, admin.token]) {
+    for (const token of [otroSupervisor.token, coordinador.token, admin.token]) {
       await esperarError(
         await subir(token, foto.id, foto.bytes, 'image/jpeg'),
         403,
@@ -245,7 +245,7 @@ describe('GET /evidences/:id', () => {
   it('devuelve el archivo con las cabeceras exactas a quien puede ver el consumo', async () => {
     const { orden, foto } = await subida();
     await asignar(orden, otroSupervisor.usuario.id, admin.usuario.id);
-    for (const token of [supervisor.token, otroSupervisor.token, jefe.token, admin.token]) {
+    for (const token of [supervisor.token, otroSupervisor.token, coordinador.token, admin.token]) {
       const respuesta = await descargar(token, foto.id);
       expect(respuesta.status).toBe(200);
       expect(respuesta.headers.get('Content-Type')).toBe('image/png');
@@ -263,7 +263,7 @@ describe('GET /evidences/:id', () => {
     const pendiente = await archivo('image/jpeg', jpeg());
     await declarar(pendiente);
     await esperarError(await descargar(supervisor.token, pendiente.id), 404, 'NO_ENCONTRADO');
-    await esperarError(await descargar(jefe.token, uuidv7()), 404, 'NO_ENCONTRADO');
+    await esperarError(await descargar(coordinador.token, uuidv7()), 404, 'NO_ENCONTRADO');
     await esperarError(await descargar(undefined, foto.id), 401, 'NO_AUTENTICADO');
   });
 });

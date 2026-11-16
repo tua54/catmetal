@@ -1,4 +1,5 @@
-// Panel del jefe · Validación de consumos, montado con el router real, la sesión real y Dexie sobre
+// Validación de consumos (admin desde la v2, ADR 0031), montado con el router real, la sesión
+// real y Dexie sobre
 // fake-indexeddb. Solo la red se simula, con respuestas del contrato de packages/shared.
 
 import { esUuidV7, uuidv7, type ColaValidacion, type Perfil } from '@catmetal/shared';
@@ -8,9 +9,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { db } from '../../datos/db';
 import { consumoServidor, evidenciaServidor, novedadServidor } from '../../datos/pruebas/fabricas';
 import {
-  crearServidorJefe,
+  crearServidorPanel,
   elementoCola,
-  entrarComoJefeEnLinea,
+  entrarEnLinea,
   errorApi,
   eventoLinea,
   json,
@@ -20,12 +21,12 @@ import {
   SUPERVISOR_ANA,
   SUPERVISOR_JUAN,
   TOKEN,
-  type ServidorJefe,
-} from '../../features/validacion/pruebas/servidor-jefe';
+  type ServidorPanel,
+} from '../../features/validacion/pruebas/servidor-panel';
 import { entrarSinConexion, reiniciarApp, renderizarApp } from '../../test/app';
 
 let perfil: Perfil;
-let servidor: ServidorJefe;
+let servidor: ServidorPanel;
 const crearUrl = vi.fn(() => 'blob:evidencia');
 const liberarUrl = vi.fn();
 
@@ -44,7 +45,7 @@ beforeEach(async () => {
   liberarUrl.mockClear();
   Object.defineProperty(URL, 'createObjectURL', { configurable: true, value: crearUrl });
   Object.defineProperty(URL, 'revokeObjectURL', { configurable: true, value: liberarUrl });
-  servidor = crearServidorJefe();
+  servidor = crearServidorPanel();
   servidor.en('GET', `/reports/orders/${ORDEN_A}/summary`, () => json(resumenOrden()));
   servidor.en('GET', `/orders/${ORDEN_A}/audit`, () =>
     json({ order_id: ORDEN_A, codigo: 'OP-2026-0587', eventos: [], siguiente_cursor: null }),
@@ -83,15 +84,15 @@ describe('cola de validación', () => {
       }
       return cola([conNovedad, faltaNovedad], 7);
     });
-    perfil = await entrarComoJefeEnLinea(servidor);
+    perfil = await entrarEnLinea(servidor, 'admin');
     const usuario = userEvent.setup();
-    renderizarApp('/jefe');
+    renderizarApp('/admin/validacion');
 
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Validación de consumos' }),
     ).toBeInTheDocument();
     expect(screen.getByRole('banner')).toHaveTextContent('Validación de Consumos');
-    expect(screen.getByRole('banner')).toHaveTextContent('Panel del jefe · Rol: Aprobador');
+    expect(screen.getByRole('banner')).toHaveTextContent('Administración · Rol: Aprobador');
     const resina = await tarjeta('Resina PET Grado A');
     // El contador es el total del servidor (todas las páginas), no solo lo visible.
     expect(screen.getByText('7 pendientes')).toBeInTheDocument();
@@ -150,9 +151,9 @@ describe('cola de validación', () => {
       decidido = true;
       return json({}, 201);
     });
-    perfil = await entrarComoJefeEnLinea(servidor);
+    perfil = await entrarEnLinea(servidor, 'admin');
     const usuario = userEvent.setup();
-    renderizarApp('/jefe');
+    renderizarApp('/admin/validacion');
 
     const resina = await tarjeta('Resina PET Grado A');
     await usuario.click(
@@ -177,9 +178,9 @@ describe('cola de validación', () => {
     const elemento = elementoCola();
     servidor.en('GET', '/validations/queue', () => cola([elemento]));
     servidor.en('POST', `/consumptions/${elemento.id}/reject`, () => json({}, 201));
-    perfil = await entrarComoJefeEnLinea(servidor);
+    perfil = await entrarEnLinea(servidor, 'admin');
     const usuario = userEvent.setup();
-    renderizarApp('/jefe');
+    renderizarApp('/admin/validacion');
 
     const resina = await tarjeta('Resina PET Grado A');
     await usuario.click(
@@ -209,15 +210,15 @@ describe('cola de validación', () => {
       { requiere_novedad: true, falta_novedad: true },
       'Falta la justificación de la novedad: el supervisor debe registrarla',
     ],
-    ['es propio', { propio: true }, 'Registrado por usted: requiere otro jefe'],
+    ['es propio', { propio: true }, 'Registrado por usted: requiere otro administrador'],
   ] as const)(
     'deshabilita "Validar gasto" y explica por qué si %s',
     async (_caso, cambios, texto) => {
       const elemento = elementoCola(cambios);
       servidor.en('GET', '/validations/queue', () => cola([elemento]));
-      perfil = await entrarComoJefeEnLinea(servidor);
+      perfil = await entrarEnLinea(servidor, 'admin');
       const usuario = userEvent.setup();
-      renderizarApp('/jefe');
+      renderizarApp('/admin/validacion');
 
       const resina = await tarjeta('Resina PET Grado A');
       const validar = within(resina).getByRole('button', {
@@ -237,9 +238,9 @@ describe('cola de validación', () => {
     servidor.en('POST', `/consumptions/${elemento.id}/approve`, () =>
       errorApi('CONFLICTO', { version_servidor: 4 }),
     );
-    perfil = await entrarComoJefeEnLinea(servidor);
+    perfil = await entrarEnLinea(servidor, 'admin');
     const usuario = userEvent.setup();
-    renderizarApp('/jefe');
+    renderizarApp('/admin/validacion');
 
     const resina = await tarjeta('Resina PET Grado A');
     const cargasAntes = servidor.peticionesA('GET', '/validations/queue').length;
@@ -272,9 +273,9 @@ describe('cola de validación', () => {
           headers: { 'Content-Type': 'image/png' },
         }),
     );
-    perfil = await entrarComoJefeEnLinea(servidor);
+    perfil = await entrarEnLinea(servidor, 'admin');
     const usuario = userEvent.setup();
-    renderizarApp('/jefe');
+    renderizarApp('/admin/validacion');
 
     const resina = await tarjeta('Resina PET Grado A');
     await usuario.click(within(resina).getByRole('button', { name: /evidencia_1\.png/ }));
@@ -295,8 +296,8 @@ describe('cola de validación', () => {
 describe('columna derecha', () => {
   it('muestra el resumen de la orden con el costo en COP y las novedades en ámbar', async () => {
     servidor.en('GET', '/validations/queue', () => cola([elementoCola()]));
-    perfil = await entrarComoJefeEnLinea(servidor);
-    renderizarApp('/jefe');
+    perfil = await entrarEnLinea(servidor, 'admin');
+    renderizarApp('/admin/validacion');
 
     const resumen = await screen.findByRole('region', { name: 'Resumen de la orden' });
     expect(await within(resumen).findByText('$ 4.182.300')).toBeInTheDocument();
@@ -310,7 +311,7 @@ describe('columna derecha', () => {
     expect(fila).toHaveTextContent('Supera la tolerancia');
     expect(within(resumen).getByRole('link', { name: 'Gestionar la orden' })).toHaveAttribute(
       'href',
-      `/jefe/ordenes/${ORDEN_A}`,
+      `/coordinador/ordenes/${ORDEN_A}`,
     );
   });
 
@@ -327,7 +328,7 @@ describe('columna derecha', () => {
                 tipo: 'rechazo',
                 accion: 'rechazar',
                 descripcion: 'Rechazó consumo de Colorante azul #08',
-                actor: { id: uuidv7(), nombre: 'Roberto Méndez', rol: 'jefe' },
+                actor: { id: uuidv7(), nombre: 'Roberto Méndez', rol: 'admin' },
                 client_at: '2026-10-29T14:48:00.000Z',
                 server_at: '2026-10-29T14:48:01.000Z',
               }),
@@ -352,9 +353,9 @@ describe('columna derecha', () => {
             siguiente_cursor: 2,
           }),
     );
-    perfil = await entrarComoJefeEnLinea(servidor);
+    perfil = await entrarEnLinea(servidor, 'admin');
     const usuario = userEvent.setup();
-    renderizarApp('/jefe');
+    renderizarApp('/admin/validacion');
 
     const linea = await screen.findByRole('list', { name: 'Trazabilidad completa de la orden' });
     const eventos = within(linea).getAllByRole('listitem');
@@ -371,7 +372,7 @@ describe('columna derecha', () => {
     await waitFor(() => expect(within(linea).getAllByRole('listitem')).toHaveLength(3));
     const rechazo = within(linea).getAllByRole('listitem')[2];
     expect(rechazo).toHaveTextContent('Rechazo');
-    expect(rechazo).toHaveTextContent('Roberto M. (jefe)');
+    expect(rechazo).toHaveTextContent('Roberto M. (administrador)');
     expect(rechazo?.querySelector('.bg-danger-700')).not.toBeNull();
     expect(
       servidor
@@ -383,7 +384,7 @@ describe('columna derecha', () => {
 });
 
 describe('sin conexión (S5)', () => {
-  async function sembrarConsumoDelJefe(jefeId: string): Promise<string> {
+  async function sembrarConsumoDelAdmin(adminId: string): Promise<string> {
     const servidorConsumo = consumoServidor({
       order_id: ORDEN_A,
       registrado_por: SUPERVISOR_JUAN,
@@ -392,7 +393,7 @@ describe('sin conexión (S5)', () => {
       version: 2,
     });
     await db.consumos.put({
-      user_id: jefeId,
+      user_id: adminId,
       id: servidorConsumo.id,
       order_id: ORDEN_A,
       material_id: servidorConsumo.material_id,
@@ -418,7 +419,7 @@ describe('sin conexión (S5)', () => {
       actualizado_at: servidorConsumo.updated_at,
     });
     await db.materiales.put({
-      user_id: jefeId,
+      user_id: adminId,
       id: servidorConsumo.material_id,
       codigo: 'MP-001',
       nombre: 'Arena sílice',
@@ -427,21 +428,21 @@ describe('sin conexión (S5)', () => {
       activo: true,
     });
     await db.usuarios.put({
-      user_id: jefeId,
+      user_id: adminId,
       id: SUPERVISOR_JUAN,
       nombre: 'Juan Suárez',
       rol: 'supervisor',
       activo: true,
     });
     await db.ordenes.put({
-      user_id: jefeId,
+      user_id: adminId,
       id: ORDEN_A,
       codigo: 'OP-2026-0587',
       linea: 'Moldeo 1',
       estado: 'en_proceso',
       fecha_inicio: null,
       fecha_fin: null,
-      creada_por: jefeId,
+      creada_por: adminId,
       created_at: servidorConsumo.created_at,
       updated_at: servidorConsumo.updated_at,
       revocada: false,
@@ -450,10 +451,10 @@ describe('sin conexión (S5)', () => {
   }
 
   it('muestra la cola guardada en la tablet y encola la validación en el outbox', async () => {
-    perfil = await entrarSinConexion('jefe', 'Roberto Méndez');
-    const consumoId = await sembrarConsumoDelJefe(perfil.id);
+    perfil = await entrarSinConexion('admin', 'Roberto Méndez');
+    const consumoId = await sembrarConsumoDelAdmin(perfil.id);
     const usuario = userEvent.setup();
-    const { sincronizacion } = renderizarApp('/jefe');
+    const { sincronizacion } = renderizarApp('/admin/validacion');
 
     expect(
       await screen.findByText('Sin conexión: cola guardada en esta tablet'),
@@ -479,12 +480,12 @@ describe('sin conexión (S5)', () => {
 
   it('si la red se corta al decidir, guarda la decisión en la tablet con la misma versión', async () => {
     servidor.en('GET', '/validations/queue', () => cola([]));
-    perfil = await entrarComoJefeEnLinea(servidor);
-    const consumoId = await sembrarConsumoDelJefe(perfil.id);
+    perfil = await entrarEnLinea(servidor, 'admin');
+    const consumoId = await sembrarConsumoDelAdmin(perfil.id);
     const elemento = elementoCola({ id: consumoId, version: 2 });
     servidor.en('GET', '/validations/queue', () => cola([elemento]));
     const usuario = userEvent.setup();
-    renderizarApp('/jefe');
+    renderizarApp('/admin/validacion');
 
     const resina = await tarjeta('Resina PET Grado A');
     servidor.caido = true;
@@ -512,9 +513,9 @@ describe('sin conexión (S5)', () => {
 describe('estados vacíos (tarea 6.2)', () => {
   it('sin consumos que cumplan los filtros, "Quitar filtros" vuelve a la cola completa', async () => {
     servidor.en('GET', '/validations/queue', () => cola([]));
-    perfil = await entrarComoJefeEnLinea(servidor);
+    perfil = await entrarEnLinea(servidor, 'admin');
     const usuario = userEvent.setup();
-    const { router } = renderizarApp('/jefe?con_novedad=true');
+    const { router } = renderizarApp('/admin/validacion?con_novedad=true');
     expect(
       await screen.findByText('Ningún consumo pendiente cumple los filtros elegidos.'),
     ).toBeInTheDocument();

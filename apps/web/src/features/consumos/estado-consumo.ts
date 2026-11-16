@@ -8,7 +8,7 @@ import { creacionNoAceptada, type ConsumoLocal, type ErrorSync } from '../../dat
 export interface AccionesConsumo {
   /** S4: editar un consumo propio mientras está pendiente de validación. */
   editar: boolean;
-  /** S3: crear un consumo corregido (`corrige_a`) de uno rechazado por el jefe. */
+  /** S3: crear un consumo corregido (`corrige_a`) de uno rechazado por el administrador. */
   corregir: boolean;
   /**
    * El servidor no aceptó la CREACIÓN (la rechazó o el id choca con un registro ajeno, B3): nunca
@@ -21,8 +21,8 @@ export interface AccionesConsumo {
   reenviar: boolean;
 }
 
-/** El consumo fue rechazado por el jefe (en el servidor). */
-function rechazadoPorJefe(c: ConsumoLocal): boolean {
+/** El consumo fue rechazado por el administrador (en el servidor). */
+function rechazadoPorAdmin(c: ConsumoLocal): boolean {
   return c.estado_local === 'rechazado' || c.servidor?.estado === 'rechazado';
 }
 
@@ -30,7 +30,7 @@ export function accionesDeConsumo(c: ConsumoLocal, userId: string): AccionesCons
   const propio = c.registrado_por === userId;
   const creacionRechazada = creacionNoAceptada(c);
   const validado = c.estado_local === 'aprobado' || c.servidor?.estado === 'aprobado';
-  const rechazado = rechazadoPorJefe(c);
+  const rechazado = rechazadoPorAdmin(c);
   const perdido = c.perdido_en_restauracion === true;
   if (perdido) {
     // El servidor ya no lo tiene: lo único que tiene sentido es enviarlo de nuevo.
@@ -106,12 +106,12 @@ export function explicacionEstado(c: ConsumoLocal): string {
       return 'Guardado en esta tablet. Se enviará al servidor al recuperar señal.';
     case 'sincronizado':
       return c.falta_novedad
-        ? 'El servidor calculó que este consumo supera lo planeado más la tolerancia (con los registros de todos los supervisores). Falta justificar la novedad para que el jefe pueda validarlo.'
-        : 'El servidor ya lo tiene. Está pendiente de validación del jefe.';
+        ? 'El servidor calculó que este consumo supera lo planeado más la tolerancia (con los registros de todos los supervisores). Falta justificar la novedad para que el administrador pueda validarlo.'
+        : 'El servidor ya lo tiene. Está pendiente de validación del administrador.';
     case 'aprobado':
-      return 'El jefe validó este consumo.';
+      return 'El administrador validó este consumo.';
     case 'rechazado':
-      return 'El jefe rechazó este consumo. Un consumo rechazado no se edita: cree una corrección.';
+      return 'El administrador rechazó este consumo. Un consumo rechazado no se edita: cree una corrección.';
     case 'rechazado_sync':
       return c.servidor === null
         ? 'El servidor no aceptó este registro. Sus datos siguen en esta tablet: puede registrarlo de nuevo con los datos corregidos.'

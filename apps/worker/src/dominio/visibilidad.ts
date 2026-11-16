@@ -1,6 +1,6 @@
 // Reglas de datos de lectura (docs/spec.md §3; ADR 0005 regla 2; P9).
 //
-// - Jefe y admin (`ordenes.ver_todas`) ven todas las órdenes y todos los consumos.
+// - Coordinador y admin (`ordenes.ver_todas`) ven todas las órdenes y todos los consumos.
 // - El supervisor ve solo las órdenes con una asignación ACTIVA y, dentro de ellas, todos sus
 //   consumos (P9). Además ve siempre los consumos que él registró, aunque haya perdido la asignación.
 // - Lo que no es visible responde 404 `NO_ENCONTRADO` (no se revela que existe).
@@ -11,7 +11,7 @@ import { tienePermiso } from '@catmetal/shared';
 import type { CondicionSql } from '../auditoria/auditar';
 import type { Contexto } from './contexto';
 
-/** Indica si el actor ve todas las órdenes (jefe y admin). */
+/** Indica si el actor ve todas las órdenes (coordinador y admin). */
 export function veTodasLasOrdenes(ctx: Contexto): boolean {
   return tienePermiso(ctx.actor.rol, 'ordenes.ver_todas');
 }
@@ -57,7 +57,7 @@ export function filtroOrdenVisible(ctx: Contexto, columnaOrderId: string): Condi
 }
 
 /**
- * Indica si el actor puede ver la orden. Para jefe y admin es `true` sin consultar (la existencia
+ * Indica si el actor puede ver la orden. Para coordinador y admin es `true` sin consultar (la existencia
  * la comprueba el llamador); para el supervisor exige una asignación activa.
  */
 export async function puedeVerOrden(ctx: Contexto, orderId: string): Promise<boolean> {
@@ -74,7 +74,7 @@ export async function puedeVerOrden(ctx: Contexto, orderId: string): Promise<boo
 }
 
 /**
- * Indica si el actor puede ver un consumo (y su novedad, evidencias y validación): jefe y admin
+ * Indica si el actor puede ver un consumo (y su novedad, evidencias y validación): coordinador y admin
  * siempre; el supervisor si lo registró él (ADR 0005 regla 2) o si tiene la orden asignada (P9).
  */
 export async function puedeVerConsumo(

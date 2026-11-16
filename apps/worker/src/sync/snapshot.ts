@@ -128,7 +128,7 @@ function esDelActor(token: TokenPagina, ctx: Contexto): boolean {
 const SUBCONSULTA_ASIGNADAS =
   'SELECT vis.order_id FROM order_supervisors AS vis WHERE vis.user_id = ? AND vis.activo = 1';
 
-/** Filtro de visibilidad del supervisor para el alcance `inicial` (jefe y admin: ninguno). */
+/** Filtro de visibilidad del supervisor para el alcance `inicial` (coordinador y admin: ninguno). */
 function filtroVisible(ctx: Contexto, d: DescriptorEntidad): CondicionSql {
   // `+columna` no cambia el resultado: solo impide usar un índice para ese término (ver
   // `paginacion.visibilidadAlRecorrer` en entidades.ts).
@@ -141,7 +141,7 @@ function filtroVisible(ctx: Contexto, d: DescriptorEntidad): CondicionSql {
     case 'global':
       return { sql: '1 = 1', parametros: [] };
     case 'usuario':
-      return { sql: "(u.id = ? OR u.rol IN ('jefe', 'admin'))", parametros: [yo] };
+      return { sql: "(u.id = ? OR u.rol IN ('coordinador_logistica', 'admin'))", parametros: [yo] };
     case 'orden':
       return { sql: `${String(d.columnaOrden)} IN (${SUBCONSULTA_ASIGNADAS})`, parametros: [yo] };
     case 'consumo':

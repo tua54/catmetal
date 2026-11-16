@@ -76,7 +76,8 @@ export const MENSAJES_ERROR: Readonly<Record<CodigoError, string>> = {
   ORDEN_CON_PENDIENTES:
     'La orden tiene consumos pendientes de validar. Valídelos o confirme que desea finalizarla de todas formas.',
   CONSUMO_NO_PENDIENTE: 'El consumo ya fue validado o rechazado y no se puede modificar.',
-  AUTOAPROBACION: 'No puede validar un consumo registrado por usted. Debe validarlo otro jefe.',
+  AUTOAPROBACION:
+    'No puede validar un consumo registrado por usted. Debe validarlo otro administrador.',
   REQUIERE_NOVEDAD:
     'Este consumo supera lo planeado más la tolerancia. Falta justificar la novedad antes de validarlo.',
   DEPENDENCIA_RECHAZADA: 'No se aplicó porque el registro del que depende fue rechazado.',

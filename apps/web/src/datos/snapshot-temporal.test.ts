@@ -31,7 +31,7 @@ import {
 
 const A = uuidv7();
 const B = uuidv7();
-const JEFE = uuidv7();
+const ADMIN = uuidv7();
 const ORDEN = uuidv7();
 const OTRA_ORDEN = uuidv7();
 const MATERIAL = uuidv7();
@@ -55,7 +55,7 @@ function orden(id: string, codigo: string): Record<string, unknown> {
     estado: 'en_proceso',
     fecha_inicio: null,
     fecha_fin: null,
-    creada_por: JEFE,
+    creada_por: ADMIN,
     created_at: '2026-10-29T12:00:00.000Z',
     updated_at: '2026-10-29T12:00:00.000Z',
   };
@@ -348,7 +348,7 @@ describe('M5: snapshot completo', () => {
 });
 
 describe('M6: el servidor manda tras un cambio de época', () => {
-  /** Consumo propio de A ya sincronizado (v3, aprobado por el jefe) con la validación ajena. */
+  /** Consumo propio de A ya sincronizado (v3, aprobado por el admin) con la validación ajena. */
   async function consumoAprobado(): Promise<{ id: string; validacionId: string }> {
     const c = consumoServidor({
       registrado_por: A,
@@ -356,7 +356,7 @@ describe('M6: el servidor manda tras un cambio de época', () => {
       estado: 'aprobado',
       version: 3,
     });
-    const v = validacionServidor({ consumption_id: c.id, validado_por: JEFE });
+    const v = validacionServidor({ consumption_id: c.id, validado_por: ADMIN });
     await aplicarCambios(
       A,
       pagina([cambio('consumptions', c.id, { ...c }), cambio('validations', v.id, { ...v })]),
@@ -494,20 +494,20 @@ describe('M6: el servidor manda tras un cambio de época', () => {
     await aplicarResultados(A, lote, [
       resultado(lote, 0, { resultado: 'aplicada', servidor: { ...s } }),
     ]);
-    // Un validación ajena confirmada por el push del jefe también se conserva.
-    await aplicarEntidades(JEFE, [ent('consumptions', s.id, { ...s, registrado_por: B })]);
-    const v = await aprobarLocal(JEFE, { consumption_id: s.id });
-    const loteJefe = await marcarEnviando(JEFE, await siguienteLote(JEFE));
-    await aplicarResultados(JEFE, loteJefe, [
-      resultado(loteJefe, 0, {
+    // Un validación ajena confirmada por el push del admin también se conserva.
+    await aplicarEntidades(ADMIN, [ent('consumptions', s.id, { ...s, registrado_por: B })]);
+    const v = await aprobarLocal(ADMIN, { consumption_id: s.id });
+    const loteAdmin = await marcarEnviando(ADMIN, await siguienteLote(ADMIN));
+    await aplicarResultados(ADMIN, loteAdmin, [
+      resultado(loteAdmin, 0, {
         resultado: 'aplicada',
         servidor: {
           consumo: { ...s, registrado_por: B, estado: 'aprobado', version: 2 },
-          validacion: validacionServidor({ id: v.id, consumption_id: s.id, validado_por: JEFE }),
+          validacion: validacionServidor({ id: v.id, consumption_id: s.id, validado_por: ADMIN }),
         },
       }),
     ]);
-    for (const u of [A, JEFE]) {
+    for (const u of [A, ADMIN]) {
       await guardarPaginaSnapshot(
         u,
         { epoca: EPOCA, cursor: 4, entidades: [], siguiente_pagina: null },
@@ -519,14 +519,14 @@ describe('M6: el servidor manda tras un cambio de época', () => {
       perdido_en_restauracion: false,
       estado_local: 'sincronizado',
     });
-    expect(await db.consumos.get([JEFE, s.id])).toMatchObject({ estado_local: 'aprobado' });
-    expect(await db.validaciones.get([JEFE, v.id])).toBeDefined();
+    expect(await db.consumos.get([ADMIN, s.id])).toMatchObject({ estado_local: 'aprobado' });
+    expect(await db.validaciones.get([ADMIN, v.id])).toBeDefined();
   });
 
   it('las novedades propias del consumo conservado se quedan; las ajenas que el servidor no tiene se van', async () => {
     const propio = consumoServidor({ registrado_por: A, order_id: ORDEN });
     const nPropia = novedadServidor({ consumption_id: propio.id, registrado_por: A });
-    const nAjena = novedadServidor({ consumption_id: propio.id, registrado_por: JEFE });
+    const nAjena = novedadServidor({ consumption_id: propio.id, registrado_por: ADMIN });
     await aplicarCambios(
       A,
       pagina([

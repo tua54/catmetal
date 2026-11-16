@@ -216,17 +216,17 @@ export async function sembrarTodo(): Promise<void> {
   await planear(e.orden, e.material, 100);
   await planear(e.orden, otroMaterial, 50);
   await planear(e.orden, tercerMaterial, 25);
-  await asignar(e.orden, e.supervisor, e.jefe);
-  await asignar(e.orden, otroSupervisor, e.jefe);
+  await asignar(e.orden, e.supervisor, e.admin);
+  await asignar(e.orden, otroSupervisor, e.admin);
   const consumo = await crearConsumo(e);
   const otro = await crearConsumo(e, { lote: 'L-002' });
-  await decidir(consumo, e.jefe, 'aprobado');
-  await decidir(otro, e.jefe, 'rechazado');
+  await decidir(consumo, e.admin, 'aprobado');
+  await decidir(otro, e.admin, 'rechazado');
   const novedad = await crearNovedad(consumo, e.supervisor);
   await crearEvidencia(novedad);
   await crearMutacionSync(e.supervisor, e.dispositivo);
   await crearMutacionSync(e.supervisor, e.dispositivo);
-  await crearAuditoria({ order_id: e.orden, actor_id: e.jefe, device_id: e.dispositivoJefe });
+  await crearAuditoria({ order_id: e.orden, actor_id: e.admin, device_id: e.dispositivoAdmin });
   const vigente = sentenciaRefresh(e.supervisor, e.dispositivo, {
     expira_at: new Date(Date.now() + 86_400_000).toISOString(),
   });

@@ -52,7 +52,7 @@ function mensajeErrorSync(error: ErrorSync | null): string {
 
 interface DatosSincronizacion {
   pendientes: ConsumoLocal[];
-  rechazadosPorJefe: ConsumoLocal[];
+  rechazadosPorAdmin: ConsumoLocal[];
   problemas: MutacionOutbox[];
   /** Consumos propios que el servidor perdió en una restauración (ADR 0016). */
   perdidos: ConsumoLocal[];
@@ -91,7 +91,7 @@ async function leerDatos(userId: string): Promise<DatosSincronizacion> {
   return {
     pendientes,
     // Los rechazos del SERVIDOR al sincronizar ya están en `problemas` (con código y mensaje).
-    rechazadosPorJefe: rechazados.filter((c) => c.estado_local === 'rechazado'),
+    rechazadosPorAdmin: rechazados.filter((c) => c.estado_local === 'rechazado'),
     problemas,
     perdidos,
     atascadas,
@@ -379,10 +379,10 @@ export function EstadoSincronizacionPage() {
               </Tarjeta>
 
               <Tarjeta titulo="Rechazados">
-                {rechazados.length === 0 && datos.rechazadosPorJefe.length === 0 ? (
+                {rechazados.length === 0 && datos.rechazadosPorAdmin.length === 0 ? (
                   <EstadoVacio
                     titulo="No hay registros rechazados"
-                    texto="Si el servidor o el jefe rechazan un registro, aparecerá aquí con su motivo."
+                    texto="Si el servidor o el administrador rechazan un registro, aparecerá aquí con su motivo."
                   />
                 ) : (
                   <ul aria-label="Rechazados" className="flex flex-col gap-3">
@@ -397,10 +397,10 @@ export function EstadoSincronizacionPage() {
                         fecha={mutacion.client_created_at}
                       />
                     ))}
-                    {datos.rechazadosPorJefe.map((consumo) => (
+                    {datos.rechazadosPorAdmin.map((consumo) => (
                       <ItemProblema
                         key={consumo.id}
-                        titulo="Rechazado por el jefe"
+                        titulo="Rechazado por el administrador"
                         consumo={consumo}
                         datos={datos}
                         motivo={consumo.motivo_rechazo ?? 'Sin motivo registrado.'}

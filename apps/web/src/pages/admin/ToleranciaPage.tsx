@@ -120,7 +120,7 @@ export function ToleranciaPage() {
           <p>
             Es el margen permitido sobre lo planeado. Si el consumo acumulado de un material en una
             orden supera lo planeado más este porcentaje, el supervisor debe registrar una novedad
-            que lo justifique, y el jefe no puede validar ese consumo hasta que la tenga.
+            que lo justifique, y el administrador no puede validar ese consumo hasta que la tenga.
           </p>
           <p className="mt-2">
             {`Ejemplo: con ${porcentaje(actual)} y 100 kg planeados, la novedad es obligatoria cuando el consumo pasa de ${ejemplo} kg.`}

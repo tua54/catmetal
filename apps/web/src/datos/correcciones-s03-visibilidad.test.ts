@@ -1,5 +1,5 @@
-// S-03 (docs/auditoria/seguridad-correcciones.md): tras bajar el rol (jefe → supervisor) y el
-// `reiniciar`, la tablet conservaba hasta que terminara el snapshot lo que el usuario veía como jefe
+// S-03 (docs/auditoria/seguridad-correcciones.md): tras bajar el rol (coordinador → supervisor) y el
+// `reiniciar`, la tablet conservaba hasta que terminara el snapshot lo que el usuario veía como coordinador
 // (consumos ajenos). Si el perfil NUEVO ya no tiene `auditoria.ver_todo` ni `consumos.validar`, se
 // borran en el acto los consumos AJENOS (y sus hijos) sin mutaciones pendientes, solo en la
 // partición de ese usuario. Lo propio, lo protegido y lo de otras particiones no se toca; lo que siga
@@ -37,8 +37,8 @@ function gestor(): GestorSesion {
   });
 }
 
-/** Partición de `userId` como la deja un jefe: consumos ajenos con hijos, uno propio, y más. */
-async function particionDeJefe(userId: string) {
+/** Partición de `userId` como la deja un coordinador: consumos ajenos con hijos, uno propio, y más. */
+async function particionDeCoordinador(userId: string) {
   const ordenAsignada = uuidv7();
   const ajeno = consumoServidor({ registrado_por: OTRO });
   const novedad = novedadServidor({ consumption_id: ajeno.id, registrado_por: OTRO });
@@ -68,7 +68,7 @@ async function particionDeJefe(userId: string) {
       },
     },
   ]);
-  // Una aprobación del jefe que aún no sale: ese consumo ajeno queda protegido.
+  // Una aprobación del coordinador que aún no sale: ese consumo ajeno queda protegido.
   await aprobarLocal(userId, { consumption_id: ajenoConCola.id });
   return { ajeno, novedad, foto, validacion, ajenoConCola, ajenoDeOrdenAsignada, propio };
 }
@@ -76,12 +76,12 @@ async function particionDeJefe(userId: string) {
 beforeEach(async () => {
   await limpiarDb();
   servidor = crearServidorFalso();
-  beto = servidor.agregarUsuario('Beto Ruiz', 'beto@catmetal.co', CLAVE, 'jefe');
+  beto = servidor.agregarUsuario('Beto Ruiz', 'beto@catmetal.co', CLAVE, 'coordinador_logistica');
 });
 
 describe('S-03: purga de lo ajeno al perder la visibilidad amplia', () => {
   it('borra los ajenos sin pendientes (con sus hijos) y conserva lo propio, lo protegido y lo asignado', async () => {
-    const p = await particionDeJefe(beto.id);
+    const p = await particionDeCoordinador(beto.id);
     const otraParticion = consumoServidor({ registrado_por: OTRO });
     await aplicarEntidades(OTRO, [
       { entidad: 'consumptions', id: otraParticion.id, datos: { ...otraParticion } },
@@ -100,10 +100,10 @@ describe('S-03: purga de lo ajeno al perder la visibilidad amplia', () => {
     expect(await db.outbox.where('user_id').equals(beto.id).count()).toBe(1);
   });
 
-  it('al iniciar sesión con el rol bajado (jefe → supervisor) se purga en el acto', async () => {
+  it('al iniciar sesión con el rol bajado (coordinador → supervisor) se purga en el acto', async () => {
     const s = gestor();
     await s.iniciarSesion('beto@catmetal.co', CLAVE);
-    const p = await particionDeJefe(beto.id);
+    const p = await particionDeCoordinador(beto.id);
     const propioPendiente = await registrarConsumoLocal(beto.id, {
       order_id: uuidv7(),
       material_id: uuidv7(),
@@ -127,17 +127,17 @@ describe('S-03: purga de lo ajeno al perder la visibilidad amplia', () => {
   it('también con el refresh (la sesión de la cookie trae el perfil nuevo)', async () => {
     const s = gestor();
     await s.iniciarSesion('beto@catmetal.co', CLAVE);
-    const p = await particionDeJefe(beto.id);
+    const p = await particionDeCoordinador(beto.id);
     beto.rol = 'supervisor';
     beto.permisos = permisosDeRol('supervisor');
     expect(await s.refrescar()).not.toBeNull();
     expect(await db.consumos.get([beto.id, p.ajeno.id])).toBeUndefined();
   });
 
-  it('sin bajada de rol no se borra nada (jefe que vuelve a entrar)', async () => {
+  it('sin bajada de rol no se borra nada (coordinador que vuelve a entrar)', async () => {
     const s = gestor();
     await s.iniciarSesion('beto@catmetal.co', CLAVE);
-    const p = await particionDeJefe(beto.id);
+    const p = await particionDeCoordinador(beto.id);
     await s.iniciarSesion('beto@catmetal.co', CLAVE);
     await s.refrescar();
     expect(await db.consumos.get([beto.id, p.ajeno.id])).toBeDefined();

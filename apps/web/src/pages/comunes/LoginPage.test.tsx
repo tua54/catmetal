@@ -41,7 +41,7 @@ describe('LoginPage', () => {
 
   it('con conexión inicia sesión en el servidor y redirige por rol', async () => {
     const servidor = crearServidorFalso();
-    servidor.agregarUsuario('Beto Ruiz', 'beto@catmetal.co', CLAVE, 'jefe');
+    servidor.agregarUsuario('Beto Ruiz', 'beto@catmetal.co', CLAVE, 'coordinador_logistica');
     vi.stubGlobal('fetch', servidor.fetch);
     fijarConexion(true);
     const { router } = renderizarApp('/login');
@@ -51,11 +51,11 @@ describe('LoginPage', () => {
     expect(
       await screen.findByRole(
         'heading',
-        { level: 1, name: 'Validación de consumos' },
+        { level: 1, name: 'Órdenes de producción' },
         { timeout: 5_000 },
       ),
     ).toBeInTheDocument();
-    expect(router.state.location.pathname).toBe('/jefe');
+    expect(router.state.location.pathname).toBe('/coordinador');
     expect(sesion.estado().modo).toBe('online');
     expect(servidor.peticionesA('/api/v1/auth/login')).toHaveLength(1);
   });

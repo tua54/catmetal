@@ -4,7 +4,7 @@
 // completa y registra los middlewares POR RUTA, no con `use('*')`: los prefijos `/orders` y
 // `/consumptions` los comparten varias sub-apps y un `use('*')` se aplicaría a rutas ajenas.
 //
-// Permisos (dominio/reportes.ts): jefe y admin cualquier orden; el supervisor solo sus órdenes
+// Permisos (dominio/reportes.ts): coordinador y admin cualquier orden; el supervisor solo sus órdenes
 // asignadas activas; lo demás → 404.
 
 import { idParamSchema } from '@catmetal/shared';

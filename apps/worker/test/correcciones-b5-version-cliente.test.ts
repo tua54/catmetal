@@ -25,10 +25,13 @@ import { contar, crearConsumo, filaSync, type MutacionPrueba } from './fase3-hel
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
 let supervisor: SesionDeRol;
-let jefe: SesionDeRol;
+let coordinador: SesionDeRol;
 
 beforeAll(async () => {
-  [supervisor, jefe] = await Promise.all([sesion('supervisor'), sesion('jefe')]);
+  [supervisor, coordinador] = await Promise.all([
+    sesion('supervisor'),
+    sesion('coordinador_logistica'),
+  ]);
 });
 
 interface Llamada {
@@ -92,7 +95,7 @@ interface Push {
 
 /** Un push de un consumo nuevo sobre una orden en proceso asignada al supervisor. */
 async function pushNuevo(): Promise<Push> {
-  const { orden, material } = await escenarioOrden(jefe, supervisor);
+  const { orden, material } = await escenarioOrden(coordinador, supervisor);
   const m = crearConsumo(orden, material);
   return { m, cuerpo: { user_id: supervisor.usuario.id, mutaciones: [m] } };
 }
@@ -113,13 +116,13 @@ async function esperarAplicado(respuesta: Response, m: MutacionPrueba): Promise<
 }
 
 describe('B5: contrato de la versión del cliente', () => {
-  it('CLIENTE_DESACTUALIZADO es un 426 y la v1.1 manda la versión 2', () => {
+  it('CLIENTE_DESACTUALIZADO es un 426 y la v2 manda la versión 3 (ADR 0031)', () => {
     expect(ESTADO_HTTP_POR_CODIGO.CLIENTE_DESACTUALIZADO).toBe(426);
-    expect(VERSION_CLIENTE).toBe(2);
+    expect(VERSION_CLIENTE).toBe(3);
   });
 
-  it('la configuración del despliegue de la v1.1 deja la mínima en "1"', () => {
-    expect(env.VERSION_MINIMA_CLIENTE).toBe('1');
+  it('la configuración del despliegue de la v2 deja la mínima en "3" (ADR 0031)', () => {
+    expect(env.VERSION_MINIMA_CLIENTE).toBe('3');
   });
 });
 
@@ -203,7 +206,7 @@ describe('B5: versión menor que la mínima → 426 sin procesar nada', () => {
   });
 
   it('el REST que escribe tampoco procesa nada (crear consumo → 426, sin consumo ni auditoría)', async () => {
-    const { orden, material } = await escenarioOrden(jefe, supervisor);
+    const { orden, material } = await escenarioOrden(coordinador, supervisor);
     const id = uuidv7();
     const antes = await ultimoSeq();
     const respuesta = await llamar(`/orders/${orden}/consumptions`, {
@@ -288,11 +291,11 @@ describe('B5: versión igual o mayor que la mínima → se procesa', () => {
     );
   });
 
-  it('el cliente v1.1 (VERSION_CLIENTE) pasa con la mínima en 2', async () => {
+  it('el cliente vigente (VERSION_CLIENTE) pasa con la mínima en 3', async () => {
     const { m, cuerpo } = await pushNuevo();
     await esperarAplicado(
       await llamar('/sync/push', {
-        minima: '2',
+        minima: '3',
         version: String(VERSION_CLIENTE),
         token: supervisor.token,
         body: cuerpo,
@@ -313,14 +316,24 @@ describe('B5: versión igual o mayor que la mínima → se procesa', () => {
   );
 });
 
-describe('B5: configuración por defecto (mínima "1")', () => {
-  it('nunca bloquea a un cliente v1.0 sin cabecera: el Worker real aplica el push', async () => {
+describe('B5: configuración real de la v2 (mínima "3", ADR 0031)', () => {
+  it('un cliente v1.1 (versión 2) recibe 426 con el Worker real y su push no se procesa', async () => {
     const { m, cuerpo } = await pushNuevo();
-    await esperarAplicado(await api('/sync/push', { token: supervisor.token, body: cuerpo }), m);
+    const antes = await ultimoSeq();
+    await esperar426(
+      await api('/sync/push', { token: supervisor.token, body: cuerpo, version: '2' }),
+      3,
+    );
+    await esperarSinEfecto(m, antes);
   });
 
-  it('un cliente v1.0 sin cabecera lee su perfil con el Worker real', async () => {
-    const respuesta = await api('/auth/me', { token: supervisor.token });
-    expect(respuesta.status).toBe(200);
+  it('un cliente v1.0 sin cabecera recibe 426 con el Worker real (no lee su perfil)', async () => {
+    await esperar426(await api('/auth/me', { token: supervisor.token, version: null }), 3);
+  });
+
+  it('el cliente vigente (VERSION_CLIENTE) aplica el push y lee su perfil con el Worker real', async () => {
+    const { m, cuerpo } = await pushNuevo();
+    await esperarAplicado(await api('/sync/push', { token: supervisor.token, body: cuerpo }), m);
+    expect((await api('/auth/me', { token: supervisor.token })).status).toBe(200);
   });
 });

@@ -409,7 +409,7 @@ export const consumptions = sqliteTable(
       .on(t.corrige_a)
       .where(sql`corrige_a IS NOT NULL`),
     index('consumptions_material_id').on(t.material_id),
-    // Cola de validación del jefe: solo los pendientes, paginados por id (ADR 0010, H6).
+    // Cola de validación del admin (ADR 0031): solo los pendientes, paginados por id (ADR 0010, H6).
     index('consumptions_pendientes_id')
       .on(t.id)
       .where(sql`estado = 'pendiente'`),

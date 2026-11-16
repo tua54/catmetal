@@ -1,4 +1,4 @@
-// Llamadas REST del panel del jefe a la cola de validación (docs/spec.md §7 "Validación").
+// Llamadas REST de la cola de validación (admin desde la v2, ADR 0031) (docs/spec.md §7 "Validación").
 // Contratos: `ColaValidacion`, `ResultadoValidacion`, `aprobarSchema`, `rechazarSchema`
 // (packages/shared). La autorización real la hace siempre el Worker.
 
@@ -74,15 +74,15 @@ export function rechazarEnServidor(
   );
 }
 
-/** Claves de TanStack Query del panel del jefe (invalidar por prefijo). */
-export const CLAVES_JEFE = {
-  todo: ['jefe'] as const,
-  cola: ['jefe', 'cola'] as const,
-  colaCon: (filtros: FiltrosCola) => ['jefe', 'cola', filtros] as const,
-  resumen: (orderId: string) => ['jefe', 'resumen', orderId] as const,
-  lineaTiempo: (orderId: string) => ['jefe', 'linea-tiempo', orderId] as const,
-  ordenes: ['jefe', 'ordenes'] as const,
-  ordenesCon: (estado: string | null) => ['jefe', 'ordenes', 'lista', estado] as const,
-  orden: (orderId: string) => ['jefe', 'ordenes', 'detalle', orderId] as const,
-  materiales: ['jefe', 'materiales'] as const,
+/** Claves de TanStack Query de la validación y las órdenes de materia prima (invalidar por prefijo). */
+export const CLAVES_PANEL = {
+  todo: ['panel'] as const,
+  cola: ['panel', 'cola'] as const,
+  colaCon: (filtros: FiltrosCola) => ['panel', 'cola', filtros] as const,
+  resumen: (orderId: string) => ['panel', 'resumen', orderId] as const,
+  lineaTiempo: (orderId: string) => ['panel', 'linea-tiempo', orderId] as const,
+  ordenes: ['panel', 'ordenes'] as const,
+  ordenesCon: (estado: string | null) => ['panel', 'ordenes', 'lista', estado] as const,
+  orden: (orderId: string) => ['panel', 'ordenes', 'detalle', orderId] as const,
+  materiales: ['panel', 'materiales'] as const,
 };

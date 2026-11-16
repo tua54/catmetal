@@ -22,11 +22,11 @@ import { decidirMut, llamarConDb } from './fase3-helpers';
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
-let jefe: SesionDeRol;
+let admin: SesionDeRol;
 let supervisor: SesionDeRol;
 
 beforeAll(async () => {
-  [jefe, supervisor] = await Promise.all([sesion('jefe'), sesion('supervisor')]);
+  [admin, supervisor] = await Promise.all([sesion('admin'), sesion('supervisor')]);
 });
 
 /** Resultado de D1 con `meta.changes` y filas dados (para la función pura). */
@@ -95,7 +95,7 @@ function dbConConteoDeCambios(
 }
 
 async function consumoPendiente(): Promise<string> {
-  const { orden, material } = await escenarioOrden(jefe, supervisor);
+  const { orden, material } = await escenarioOrden(admin, supervisor);
   return (await registrarOk(supervisor.token, cuerpoConsumo(orden, material))).id;
 }
 
@@ -105,8 +105,8 @@ async function estadoDe(id: string) {
     .first<{ estado: string; version: number }>();
 }
 
-async function ctxJefe(db: D1Database): Promise<Contexto> {
-  return { ...(await contextoDe('jefe')), db };
+async function ctxAdmin(db: D1Database): Promise<Contexto> {
+  return { ...(await contextoDe('admin')), db };
 }
 
 describe('B11: principalAplico (función pura)', () => {
@@ -130,7 +130,7 @@ describe('B11: principalAplico (función pura)', () => {
   });
 
   it('aprobar y rechazar usan la lectura en el mismo batch, no meta.changes', async () => {
-    const ctx = await ctxJefe(env.DB);
+    const ctx = await ctxAdmin(env.DB);
     const consumo = await consumoPendiente();
     const entrada = { consumption_id: consumo, version: 1, client_created_at: ctx.ahora };
     for (const plan of [
@@ -150,7 +150,7 @@ describe('B11: con la D1 local real y otro conteo de meta.changes', () => {
     ['contando de más (3)', () => 3],
   ])('aprobar aplica %s', async (_nombre, changes) => {
     const consumo = await consumoPendiente();
-    const ctx = await ctxJefe(dbConConteoDeCambios(changes));
+    const ctx = await ctxAdmin(dbConConteoDeCambios(changes));
     const antes = await ultimoSeq();
 
     const r = await ejecutarConReintento(ctx.db, () =>
@@ -175,7 +175,7 @@ describe('B11: con la D1 local real y otro conteo de meta.changes', () => {
     const porRest = await consumoPendiente();
     const id = uuidv7();
     const rest = await llamarConDb(db, `/consumptions/${porRest}/reject`, {
-      token: jefe.token,
+      token: admin.token,
       body: { id, version: 1, client_created_at: new Date().toISOString(), motivo: 'No cuadra' },
     });
     expect(rest.status, await rest.clone().text()).toBe(201);
@@ -184,8 +184,8 @@ describe('B11: con la D1 local real y otro conteo de meta.changes', () => {
 
     const porPush = await consumoPendiente();
     const respuesta = await llamarConDb(db, '/sync/push', {
-      token: jefe.token,
-      body: { user_id: jefe.usuario.id, mutaciones: [decidirMut('rechazar', porPush, 1)] },
+      token: admin.token,
+      body: { user_id: admin.usuario.id, mutaciones: [decidirMut('rechazar', porPush, 1)] },
     });
     expect(respuesta.status).toBe(200);
     const { resultados } = await respuesta.json<{ resultados: { resultado: string }[] }>();
@@ -204,7 +204,7 @@ describe('B11: con la D1 local real y otro conteo de meta.changes', () => {
           .run();
       },
     );
-    const ctx = await ctxJefe(db);
+    const ctx = await ctxAdmin(db);
     const plan = await aprobarConsumo(ctx, {
       consumption_id: consumo,
       id: uuidv7(),

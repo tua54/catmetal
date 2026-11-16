@@ -248,7 +248,10 @@ function unir(...condiciones: CondicionSql[]): CondicionSql {
 // Registrar
 // ---------------------------------------------------------------------------------------------
 
-/** Corrección (S3, P19): solo de un rechazado de la misma orden, del mismo autor o de un jefe, una vez. */
+/**
+ * Corrección (S3, P19): solo de un rechazado de la misma orden, del mismo autor, una vez. En la v1
+ * también podía corregir un jefe; desde la v2 solo el supervisor registra consumos (ADR 0031).
+ */
 async function exigirCorreccionValida(ctx: Contexto, entrada: CrearConsumo): Promise<void> {
   if (entrada.corrige_a === undefined || entrada.corrige_a === null) {
     return;
@@ -265,7 +268,7 @@ async function exigirCorreccionValida(ctx: Contexto, entrada: CrearConsumo): Pro
     original === null ||
     original.estado !== 'rechazado' ||
     original.order_id !== entrada.order_id ||
-    (original.registrado_por !== ctx.actor.id && ctx.actor.rol !== 'jefe') ||
+    original.registrado_por !== ctx.actor.id ||
     yaCorregido
   ) {
     throw new ErrorApi('CORRECCION_INVALIDA', { corrige_a: entrada.corrige_a });
@@ -584,7 +587,7 @@ export function agruparNovedades(
 }
 
 /**
- * `GET /orders/:id/consumptions`: cursor por id. Supervisor con la orden asignada (y jefe/admin):
+ * `GET /orders/:id/consumptions`: cursor por id. Supervisor con la orden asignada (y coordinador/admin):
  * todos los consumos (P9); supervisor sin asignación: solo los suyos (ADR 0005 regla 2), y 404 si
  * no tiene ninguno (no se revela la orden). Incluye novedades, metadatos de evidencias, validación
  * y `falta_novedad`.

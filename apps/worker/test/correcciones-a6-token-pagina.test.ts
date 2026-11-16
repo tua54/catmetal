@@ -61,14 +61,14 @@ describe('A6: el token de página está ligado al usuario y al rol', () => {
     expect((await continuar(supervisorA, token)).status).toBe(200);
   });
 
-  it('un token emitido como jefe, usado tras degradar al usuario a supervisor → 400', async () => {
-    const jefe = await sesion('jefe');
-    const { token } = await primeraPagina(jefe);
+  it('un token emitido como admin, usado tras degradar al usuario a supervisor → 400', async () => {
+    const admin = await sesion('admin');
+    const { token } = await primeraPagina(admin);
     // `autenticar` lee el rol ACTUAL de D1 en cada petición: la misma sesión ya es de supervisor.
     await env.DB.prepare(`UPDATE users SET rol = 'supervisor' WHERE id = ?`)
-      .bind(jefe.usuario.id)
+      .bind(admin.usuario.id)
       .run();
-    await esperarPaginaInvalida(await continuar(jefe, token));
+    await esperarPaginaInvalida(await continuar(admin, token));
   });
 
   it('un token del formato anterior (sin user_id ni rol) → 400, con versión 2 o sin versión', async () => {

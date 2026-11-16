@@ -200,7 +200,10 @@ describe('B5: 426 CLIENTE_DESACTUALIZADO', () => {
     // Se detuvo: ni pull, ni snapshot, ni fotos después del 426.
     expect(servidor.peticiones.map((p) => p.ruta)).toEqual(['/api/v1/sync/push']);
     // Se pidió la actualización forzada.
-    expect(useEstadoPwa.getState()).toMatchObject({ desactualizado: true, versionMinima: 3 });
+    expect(useEstadoPwa.getState()).toMatchObject({
+      desactualizado: true,
+      versionMinima: VERSION_CLIENTE + 1,
+    });
     expect(forzar).toHaveBeenCalledTimes(1);
 
     // Con la app actualizada (o la mínima de vuelta), todo sale: no se perdió nada.

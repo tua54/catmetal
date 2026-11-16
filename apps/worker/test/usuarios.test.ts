@@ -13,7 +13,7 @@ import {
 
 const secretos: string[] = [];
 
-async function sesionDe(rol: 'supervisor' | 'jefe' | 'admin') {
+async function sesionDe(rol: 'supervisor' | 'coordinador_logistica' | 'admin') {
   const u = await crearUsuarioConClave(rol);
   secretos.push(u.password);
   const sesion = await iniciarSesion(u);
@@ -44,12 +44,15 @@ function editar(token: string, id: string, body: Record<string, unknown>) {
 }
 
 describe('permisos', () => {
-  it.each(['supervisor', 'jefe'] as const)('un %s recibe 403 en GET, POST y PATCH', async (rol) => {
-    const { token, u } = await sesionDe(rol);
-    expect((await peticion('/api/v1/users', { token })).status).toBe(403);
-    expect((await peticion('/api/v1/users', { token, body: nuevoUsuario() })).status).toBe(403);
-    expect((await editar(token, u.id, { nombre: 'Yo' })).status).toBe(403);
-  });
+  it.each(['supervisor', 'coordinador_logistica'] as const)(
+    'un %s recibe 403 en GET, POST y PATCH',
+    async (rol) => {
+      const { token, u } = await sesionDe(rol);
+      expect((await peticion('/api/v1/users', { token })).status).toBe(403);
+      expect((await peticion('/api/v1/users', { token, body: nuevoUsuario() })).status).toBe(403);
+      expect((await editar(token, u.id, { nombre: 'Yo' })).status).toBe(403);
+    },
+  );
 
   it('sin sesión responde 401', async () => {
     expect((await peticion('/api/v1/users')).status).toBe(401);
@@ -182,8 +185,8 @@ describe('editar', () => {
   it('cambiar el rol revoca todas las sesiones del usuario', async () => {
     const { token } = await sesionDe('admin');
     const otro = await sesionDe('supervisor');
-    const respuesta = await editar(token, otro.u.id, { rol: 'jefe' });
-    expect(await respuesta.json()).toMatchObject({ rol: 'jefe' });
+    const respuesta = await editar(token, otro.u.id, { rol: 'coordinador_logistica' });
+    expect(await respuesta.json()).toMatchObject({ rol: 'coordinador_logistica' });
     expect((await perfil(otro.token)).status).toBe(401);
     expect((await refrescar(otro.refresh)).status).toBe(401);
   });
@@ -278,7 +281,7 @@ describe('último administrador activo', () => {
     await env.DB.prepare(`UPDATE users SET activo = 0 WHERE rol = 'admin' AND id <> ?`)
       .bind(u.id)
       .run();
-    for (const cambio of [{ rol: 'jefe' }, { activo: false }]) {
+    for (const cambio of [{ rol: 'coordinador_logistica' }, { activo: false }]) {
       const respuesta = await editar(token, u.id, cambio);
       expect(respuesta.status).toBe(422);
       expect(await respuesta.json()).toEqual({
@@ -305,7 +308,7 @@ describe('último administrador activo', () => {
   it('con otro admin activo, sí se puede quitar el rol a un admin', async () => {
     const primero = await sesionDe('admin');
     const segundo = await sesionDe('admin');
-    const respuesta = await editar(primero.token, segundo.u.id, { rol: 'jefe' });
+    const respuesta = await editar(primero.token, segundo.u.id, { rol: 'coordinador_logistica' });
     expect(respuesta.status).toBe(200);
   });
 });

@@ -42,17 +42,17 @@ const CREDENCIALES_INVALIDAS = {
 
 describe('login correcto', () => {
   it('responde access token, perfil con permisos, device_id y la cookie con todos sus atributos', async () => {
-    const u = await usuario('jefe');
+    const u = await usuario('coordinador_logistica');
     const sesion = await iniciarSesion(u);
     tokensUsados.push(sesion.refresh, sesion.cuerpo.access_token);
 
     expect(sesion.cuerpo.expira_en).toBe(900);
     expect(sesion.cuerpo.usuario).toEqual({
       id: u.id,
-      nombre: 'Persona jefe',
+      nombre: 'Persona coordinador_logistica',
       email: u.email,
-      rol: 'jefe',
-      permisos: permisosDeRol('jefe'),
+      rol: 'coordinador_logistica',
+      permisos: permisosDeRol('coordinador_logistica'),
     });
     const claims = await verificarAccessToken(env.JWT_SECRET, sesion.cuerpo.access_token);
     expect(claims?.sub).toBe(u.id);

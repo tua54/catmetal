@@ -251,7 +251,7 @@ export interface ConsumoDetallado extends Consumo {
   /** `requiere_novedad` y todavía sin ninguna novedad registrada ("Falta justificar la novedad"). */
   falta_novedad: boolean;
   novedades: NovedadConEvidencias[];
-  /** Decisión del jefe (con el motivo si se rechazó), o `null` si sigue pendiente. */
+  /** Decisión del admin (con el motivo si se rechazó), o `null` si sigue pendiente. */
   validacion: Validacion | null;
 }
 
@@ -268,14 +268,14 @@ export interface ResultadoValidacion {
   validacion: Validacion;
 }
 
-/** Elemento de la cola de validación del jefe (`GET /validations/queue`). */
+/** Elemento de la cola de validación del admin (`GET /validations/queue`). */
 export interface ElementoCola extends Consumo {
   material: { id: string; codigo: string; nombre: string };
   supervisor: { id: string; nombre: string };
   orden: { id: string; codigo: string };
   /** `requiere_novedad` sin ninguna novedad: no se puede aprobar todavía. */
   falta_novedad: boolean;
-  /** Registrado por quien consulta: no lo puede validar (S9, P1: "requiere otro jefe"). */
+  /** Registrado por quien consulta: no lo puede validar (S9, P1: "requiere otro admin"). */
   propio: boolean;
   novedades: NovedadConEvidencias[];
 }

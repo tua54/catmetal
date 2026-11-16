@@ -12,13 +12,13 @@ import { crearConsumo, editarConsumoMut, pullTodo, push, snapshotCompleto } from
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
 let admin: SesionDeRol;
-let jefe: SesionDeRol;
+let coordinador: SesionDeRol;
 let supervisor: SesionDeRol;
 
 beforeAll(async () => {
-  [admin, jefe, supervisor] = await Promise.all([
+  [admin, coordinador, supervisor] = await Promise.all([
     sesion('admin'),
-    sesion('jefe'),
+    sesion('coordinador_logistica'),
     sesion('supervisor'),
   ]);
 });
@@ -68,11 +68,11 @@ describe('A1: escritura_id nunca sale del Worker', () => {
       200,
     );
 
-    // Orden (jefe), asignación (admin) e inicio.
+    // Orden (coordinador), asignación (admin) e inicio.
     const orden = (await guardar(
       'POST /orders',
       await api('/orders', {
-        token: jefe.token,
+        token: coordinador.token,
         body: {
           codigo: codigoOrden(),
           linea: 'Moldeo',
@@ -92,11 +92,11 @@ describe('A1: escritura_id nunca sale del Worker', () => {
     );
     await guardar(
       'POST /orders/:id/start',
-      await api(`/orders/${orden.id}/start`, { token: jefe.token, body: {} }),
+      await api(`/orders/${orden.id}/start`, { token: coordinador.token, body: {} }),
       200,
     );
 
-    // Consumo, edición, novedad con foto y subida (supervisor); aprobación (jefe).
+    // Consumo, edición, novedad con foto y subida (supervisor); aprobación (coordinador).
     const consumo = (await guardar(
       'POST /consumptions',
       await api('/consumptions', {
@@ -136,7 +136,7 @@ describe('A1: escritura_id nunca sale del Worker', () => {
     await guardar(
       'POST /consumptions/:id/approve',
       await api(`/consumptions/${consumo.id}/approve`, {
-        token: jefe.token,
+        token: admin.token,
         body: {
           id: uuidv7(),
           version: editado.version,
@@ -185,23 +185,23 @@ describe('A1: escritura_id nunca sale del Worker', () => {
     // Lecturas REST de todo lo escrito.
     const lecturas: [string, SesionDeRol][] = [
       ['/materials', admin],
-      [`/orders`, jefe],
-      [`/orders/${orden.id}`, jefe],
-      [`/orders/${orden.id}/consumptions`, jefe],
-      [`/orders/${orden.id}/audit`, jefe],
+      [`/orders`, coordinador],
+      [`/orders/${orden.id}`, coordinador],
+      [`/orders/${orden.id}/consumptions`, coordinador],
+      [`/orders/${orden.id}/audit`, coordinador],
       ['/audit', admin],
-      ['/validations/queue', jefe],
+      ['/validations/queue', admin],
       ['/settings', admin],
       ['/users', admin],
       ['/auth/me', supervisor],
-      [`/reports/orders/${orden.id}/summary`, jefe],
+      [`/reports/orders/${orden.id}/summary`, coordinador],
     ];
     for (const [ruta, quien] of lecturas) {
       await guardar(`GET ${ruta}`, await api(ruta, { token: quien.token }), 200);
     }
 
-    // /sync/pull y snapshot (supervisor y jefe).
-    for (const quien of [supervisor, jefe]) {
+    // /sync/pull y snapshot (supervisor y coordinador).
+    for (const quien of [supervisor, coordinador]) {
       const { cambios } = await pullTodo(quien.token, 0);
       textos.push({ donde: 'GET /sync/pull', texto: JSON.stringify(cambios) });
       const { entidades } = await snapshotCompleto(quien.token, 'alcance=inicial');

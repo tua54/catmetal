@@ -1,7 +1,8 @@
 // Constantes del dominio (docs/spec.md §1, §3, §4 y §6) y sus tipos derivados.
 // Los valores coinciden con los CHECK de D1 y con los estados de la PWA; no los traduzcas ni los cambies.
 
-export const ROLES = ['supervisor', 'jefe', 'admin'] as const;
+// Roles de la v2 (ADR 0031): el rol `jefe` de la v1 pasó a `coordinador_logistica` (migración 0010).
+export const ROLES = ['supervisor', 'coordinador_logistica', 'admin'] as const;
 export type Rol = (typeof ROLES)[number];
 
 export const ESTADOS_ORDEN = ['planeada', 'en_proceso', 'finalizada', 'cancelada'] as const;

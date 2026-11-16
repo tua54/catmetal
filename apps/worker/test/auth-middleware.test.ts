@@ -5,7 +5,14 @@ import { describe, expect, it } from 'vitest';
 import { app } from '../src/app';
 import { emitirAccessToken } from '../src/auth/tokens';
 import { origenesPermitidos } from '../src/middleware/origen';
-import { BASE, crearUsuarioConClave, iniciarSesion, perfil, peticion } from './auth-helpers';
+import {
+  BASE,
+  cabecerasCliente,
+  crearUsuarioConClave,
+  iniciarSesion,
+  perfil,
+  peticion,
+} from './auth-helpers';
 
 describe('CSRF por Origin', () => {
   const cuerpoLogin = () => ({
@@ -93,7 +100,7 @@ describe('CSRF por Origin', () => {
       app.fetch(
         new Request(`${BASE}/api/v1/auth/login`, {
           method: 'POST',
-          headers: { Origin: origen, 'Content-Type': 'application/json' },
+          headers: cabecerasCliente({ Origin: origen, 'Content-Type': 'application/json' }),
           body: JSON.stringify(cuerpoLogin()),
         }),
         envProduccion,
@@ -149,7 +156,7 @@ describe('autenticar', () => {
   });
 
   it('un usuario desactivado pierde el acceso de inmediato (sin esperar a que venza el JWT)', async () => {
-    const u = await crearUsuarioConClave('jefe');
+    const u = await crearUsuarioConClave('coordinador_logistica');
     const sesion = await iniciarSesion(u);
     expect((await perfil(sesion.cuerpo.access_token)).status).toBe(200);
     await env.DB.prepare('UPDATE users SET activo = 0 WHERE id = ?').bind(u.id).run();
@@ -165,7 +172,9 @@ describe('autenticar', () => {
       200,
     );
 
-    await env.DB.prepare(`UPDATE users SET rol = 'jefe' WHERE id = ?`).bind(u.id).run();
+    await env.DB.prepare(`UPDATE users SET rol = 'coordinador_logistica' WHERE id = ?`)
+      .bind(u.id)
+      .run();
     const denegado = await peticion('/api/v1/users', { token: sesion.cuerpo.access_token });
     expect(denegado.status).toBe(403);
     expect(await denegado.json()).toEqual({
@@ -173,6 +182,6 @@ describe('autenticar', () => {
       message: MENSAJES_ERROR.PERMISO_DENEGADO,
     });
     const me = await perfil(sesion.cuerpo.access_token);
-    expect(await me.json()).toMatchObject({ rol: 'jefe' });
+    expect(await me.json()).toMatchObject({ rol: 'coordinador_logistica' });
   });
 });

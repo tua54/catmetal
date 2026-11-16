@@ -259,7 +259,7 @@ describe('Administración · usuarios', () => {
     await entrarComoAdmin();
     const beto = servidor.agregarUsuario({
       nombre: 'Beto Ruiz',
-      rol: 'jefe',
+      rol: 'coordinador_logistica',
       intentos_fallidos: 5,
       bloqueado_hasta: new Date(Date.now() + 10 * 60_000).toISOString(),
     });
@@ -295,10 +295,12 @@ describe('Administración · usuarios', () => {
     let editar = dialogo('Editar a Ana Gómez');
     await usuario.click(within(editar).getByRole('button', { name: 'Guardar cambios' }));
     expect(within(editar).getByText('No hay cambios para guardar.')).toBeInTheDocument();
-    await usuario.selectOptions(within(editar).getByLabelText(/^Rol/), 'Jefe de producción');
+    await usuario.selectOptions(within(editar).getByLabelText(/^Rol/), 'Coordinador de logística');
     await usuario.click(within(editar).getByRole('button', { name: 'Guardar cambios' }));
     expect(await screen.findByText('Cambios guardados')).toBeInTheDocument();
-    expect(servidor.peticionesA('PATCH', `/users/${ana.id}`)[0]?.cuerpo).toEqual({ rol: 'jefe' });
+    expect(servidor.peticionesA('PATCH', `/users/${ana.id}`)[0]?.cuerpo).toEqual({
+      rol: 'coordinador_logistica',
+    });
 
     await usuario.click(
       screen.getByRole('button', { name: 'Restablecer contraseña de Ana Gómez' }),
@@ -470,7 +472,7 @@ describe('Administración · asignaciones', () => {
     await entrarComoAdmin();
     const ana = servidor.agregarUsuario({ nombre: 'Ana Gómez', rol: 'supervisor' });
     const beto = servidor.agregarUsuario({ nombre: 'Beto Ruiz', rol: 'supervisor' });
-    servidor.agregarUsuario({ nombre: 'Dora Jefe', rol: 'jefe' });
+    servidor.agregarUsuario({ nombre: 'Dora Coordinadora', rol: 'coordinador_logistica' });
     servidor.agregarUsuario({ nombre: 'Eva Inactiva', rol: 'supervisor', activo: false });
     const orden = servidor.agregarOrden({ codigo: 'OP-2026-0587' });
     servidor.agregarOrden({ codigo: 'OP-2026-0001', estado: 'finalizada' });

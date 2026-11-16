@@ -31,7 +31,7 @@ function uuidDe(valor: string | null): string | null {
   return valor !== null && esUuidV7(valor) ? valor : null;
 }
 
-/** Filtros de la URL (`/jefe?orden=…&supervisor=…&con_novedad=true`): se pueden enlazar y recargar. */
+/** Filtros de la URL (`/admin/validacion?orden=…&supervisor=…&con_novedad=true`): se pueden enlazar y recargar. */
 function useFiltrosDeUrl(): [FiltrosCola, (filtros: FiltrosCola) => void] {
   const [parametros, setParametros] = useSearchParams();
   const orden = uuidDe(parametros.get('orden'));
@@ -61,7 +61,10 @@ function descripcionConsumo(elemento: ElementoCola): string {
   return `${formatearCantidad(elemento.cantidad)} ${elemento.unidad} de ${elemento.material.nombre}, registrado por ${nombreCorto(elemento.supervisor.nombre)} en la orden ${elemento.orden.codigo}`;
 }
 
-/** `/jefe`: Validación de consumos (Figma "Jefe · Validación de Consumos"). */
+/**
+ * `/admin/validacion`: Validación de consumos (Figma "Jefe · Validación de Consumos"; desde la v2 la
+ * hace el admin, ADR 0031).
+ */
 export function ValidacionPage() {
   const [filtros, cambiarFiltros] = useFiltrosDeUrl();
   const cola = useColaValidacion(filtros);
@@ -98,7 +101,7 @@ export function ValidacionPage() {
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <h1 className="text-2xl font-bold text-ink-950">Validación de consumos</h1>
-        <Link to="/jefe/ordenes" className={CLASE_ENLACE}>
+        <Link to="/coordinador/ordenes" className={CLASE_ENLACE}>
           Órdenes de producción
         </Link>
       </div>
@@ -229,7 +232,7 @@ export function ValidacionPage() {
             orderId={orderIdDerecha}
             pie={
               orderIdDerecha !== null && (
-                <Link to={`/jefe/ordenes/${orderIdDerecha}`} className={CLASE_ENLACE}>
+                <Link to={`/coordinador/ordenes/${orderIdDerecha}`} className={CLASE_ENLACE}>
                   Gestionar la orden
                 </Link>
               )

@@ -71,6 +71,13 @@
       "when": 1793396009474,
       "tag": "0009_marca_de_escritura",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1794760043195,
+      "tag": "0010_roles_v2",
+      "breakpoints": true
     }
   ]
 }

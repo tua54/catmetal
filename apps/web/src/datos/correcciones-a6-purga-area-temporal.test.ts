@@ -41,10 +41,10 @@ async function areaDe(userId: string) {
 }
 
 /**
- * Partición de un jefe con un consumo ajeno (sin pendientes) en el estado vivo, y una descarga del
+ * Partición de un coordinador con un consumo ajeno (sin pendientes) en el estado vivo, y una descarga del
  * snapshot a medias cuya primera página trae OTRO consumo ajeno de una orden que dejará de ver.
  */
-async function jefeConDescargaAMedias(userId: string, epoca = 'epoca-1', cursor = 0) {
+async function coordinadorConDescargaAMedias(userId: string, epoca = 'epoca-1', cursor = 0) {
   const ajenoVivo = consumoServidor({ registrado_por: OTRO });
   const ajenoEnArea = consumoServidor({ registrado_por: OTRO });
   await aplicarEntidades(userId, [
@@ -66,7 +66,7 @@ async function jefeConDescargaAMedias(userId: string, epoca = 'epoca-1', cursor 
 beforeEach(async () => {
   await limpiarDb();
   auth = crearServidorFalso();
-  beto = auth.agregarUsuario('Beto Ruiz', 'beto@catmetal.co', CLAVE, 'jefe');
+  beto = auth.agregarUsuario('Beto Ruiz', 'beto@catmetal.co', CLAVE, 'coordinador_logistica');
 });
 
 afterEach(() => {
@@ -75,7 +75,7 @@ afterEach(() => {
 
 describe('A6: la purga de S-03 descarta el área temporal del snapshot', () => {
   it('tras la purga, el área temporal y el progreso del usuario quedan vacíos', async () => {
-    const { ajenoVivo } = await jefeConDescargaAMedias(beto.id);
+    const { ajenoVivo } = await coordinadorConDescargaAMedias(beto.id);
     expect((await areaDe(beto.id)).entidades).toHaveLength(1);
 
     const borrados = await purgarAjenosSinVisibilidad(beto.id);
@@ -86,9 +86,9 @@ describe('A6: la purga de S-03 descarta el área temporal del snapshot', () => {
   });
 
   it('el área temporal de OTRO usuario de la tablet y el outbox no se tocan', async () => {
-    await jefeConDescargaAMedias(beto.id);
+    await coordinadorConDescargaAMedias(beto.id);
     const ana = uuidv7();
-    await jefeConDescargaAMedias(ana);
+    await coordinadorConDescargaAMedias(ana);
     const pendiente = await registrarConsumoLocal(beto.id, {
       order_id: uuidv7(),
       material_id: uuidv7(),
@@ -108,7 +108,7 @@ describe('A6: la purga de S-03 descarta el área temporal del snapshot', () => {
   });
 
   it('atomicidad: si la purga falla a mitad, ni los consumos ni el área temporal cambian', async () => {
-    const { ajenoVivo } = await jefeConDescargaAMedias(beto.id);
+    const { ajenoVivo } = await coordinadorConDescargaAMedias(beto.id);
     const areaAntes = await areaDe(beto.id);
     // Falla el último paso (borrar el progreso), después de borrar el consumo y las filas del área.
     vi.spyOn(db.snapshot_progreso, 'delete').mockImplementation(() =>
@@ -121,7 +121,7 @@ describe('A6: la purga de S-03 descarta el área temporal del snapshot', () => {
     expect(await areaDe(beto.id)).toEqual(areaAntes);
   });
 
-  it('al iniciar sesión con el rol bajado (jefe → supervisor), la purga de la sesión también descarta el área', async () => {
+  it('al iniciar sesión con el rol bajado (coordinador → supervisor), la purga de la sesión también descarta el área', async () => {
     const s = new GestorSesion({
       fetch: auth.fetch,
       locks: null,
@@ -130,7 +130,7 @@ describe('A6: la purga de S-03 descarta el área temporal del snapshot', () => {
       enLinea: () => true,
     });
     await s.iniciarSesion('beto@catmetal.co', CLAVE);
-    const { ajenoVivo } = await jefeConDescargaAMedias(beto.id);
+    const { ajenoVivo } = await coordinadorConDescargaAMedias(beto.id);
 
     beto.rol = 'supervisor';
     beto.permisos = permisosDeRol('supervisor');
@@ -159,14 +159,18 @@ describe('A6: la purga de S-03 descarta el área temporal del snapshot', () => {
     }
     servidor.tamSnapshot = 1;
     // Beto ya es supervisor: el servidor no le manda el consumo ajeno. La descarga a medias (de
-    // cuando era jefe) sí lo tiene en su página 1, con un token que el servidor falso acepta.
+    // cuando era coordinador) sí lo tiene en su página 1, con un token que el servidor falso acepta.
     const supervisor: Perfil = {
       ...beto,
       rol: 'supervisor',
       permisos: permisosDeRol('supervisor'),
     };
     await guardarPerfil(beto.id, beto.nombre);
-    const { ajenoEnArea } = await jefeConDescargaAMedias(beto.id, servidor.epoca, servidor.seq());
+    const { ajenoEnArea } = await coordinadorConDescargaAMedias(
+      beto.id,
+      servidor.epoca,
+      servidor.seq(),
+    );
 
     await purgarAjenosSinVisibilidad(beto.id);
     const resumen = await new MotorSync({

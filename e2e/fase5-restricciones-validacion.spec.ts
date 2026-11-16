@@ -1,9 +1,10 @@
-// Fase 5 (spec §10): el jefe no puede aprobar un consumo propio (S9) ni uno con `requiere_novedad`,
-// ni por la interfaz (botón deshabilitado con su motivo) ni por la API (403 / 422). Chromium.
+// Fase 5 (spec §10): quien valida (el admin desde la v2, ADR 0031) no puede aprobar un consumo
+// propio (S9) ni uno con `requiere_novedad`, ni por la interfaz (botón deshabilitado con su motivo)
+// ni por la API (403 / 422). Chromium.
 //
-// La interfaz del jefe no registra consumos: los consumos de estas pruebas se crean con la API,
-// que es también la única forma de registrar un consumo que supera el plan sin novedad (la
-// pantalla del supervisor obliga a escribirla).
+// Los consumos de estas pruebas se crean con la API, que es también la única forma de registrar un
+// consumo que supera el plan sin novedad (la pantalla del supervisor obliga a escribirla). Desde la
+// v2 solo el supervisor registra: el consumo "propio" de un admin es el de un supervisor ascendido.
 
 import { expect, test, type Page } from '@playwright/test';
 import { consumosDeOrden } from './apoyo/api';
@@ -14,15 +15,17 @@ import {
   crearUsuarioPorApi,
   cuerpoAprobar,
   llamarApi,
+  llamarApiOk,
   MATERIAL,
+  olvidarSesion,
   registrarConsumoPorApi,
 } from './apoyo/fase5';
-import { iniciarSesionPorUI } from './apoyo/ui';
-import { ORDEN_0587 } from './apoyo/usuarios';
+import { abrirValidacion, iniciarSesionPorUI } from './apoyo/ui';
+import { ADMIN, ORDEN_0587, type UsuarioSeed } from './apoyo/usuarios';
 import { uuidV7 } from './apoyo/api';
 import type { Consumo } from '../packages/shared/src/tipos';
 
-const MOTIVO_PROPIO = 'Registrado por usted: requiere otro jefe';
+const MOTIVO_PROPIO = 'Registrado por usted: requiere otro administrador';
 const MOTIVO_FALTA_NOVEDAD = 'Falta la justificación de la novedad: el supervisor debe registrarla';
 
 function tarjetaDeLote(page: Page, lote: string) {
@@ -32,16 +35,17 @@ function tarjetaDeLote(page: Page, lote: string) {
     .filter({ hasText: `Lote ${lote}` });
 }
 
-test.describe('El jefe no puede aprobar todo', () => {
-  test('un consumo registrado por el propio jefe: botón deshabilitado en la UI y 403 AUTOAPROBACION en la API', async ({
+test.describe('Quien valida no puede aprobar todo', () => {
+  test('un consumo registrado por el propio admin: botón deshabilitado en la UI y 403 AUTOAPROBACION en la API', async ({
     page,
     request,
   }) => {
-    const jefe = await crearUsuarioPorApi(request, 'jefe', 'Propio');
+    const autor = await crearUsuarioPorApi(request, 'supervisor', 'Propio');
+    await asignarSupervisoresPorApi(request, ORDEN_0587.id, [autor]);
     const lote = loteUnico('PROPIO');
 
-    // El jefe registra un consumo (permiso consumos.registrar) por la API.
-    const respuesta = await registrarConsumoPorApi(request, jefe, {
+    // Como supervisor registra un consumo por la API (desde la v2 solo el supervisor registra).
+    const respuesta = await registrarConsumoPorApi(request, autor, {
       ordenId: ORDEN_0587.id,
       materialId: MATERIAL.arena.id,
       cantidad: 1,
@@ -50,10 +54,16 @@ test.describe('El jefe no puede aprobar todo', () => {
     });
     expect(respuesta.status()).toBe(201);
     const consumo = (await respuesta.json()) as Consumo;
-    expect(consumo.registrado_por).toBe(jefe.id);
+    expect(consumo.registrado_por).toBe(autor.id);
+
+    // El admin del seed lo asciende a admin (cambiar el rol revoca sus sesiones).
+    await llamarApiOk(request, ADMIN, 'PATCH', `/users/${autor.id}`, { rol: 'admin' });
+    olvidarSesion(autor);
+    const ascendido: UsuarioSeed = { ...autor, rol: 'admin', inicio: '/admin' };
 
     // UI: su propio consumo aparece en la cola, pero no se puede validar ni rechazar.
-    await iniciarSesionPorUI(page, jefe);
+    await iniciarSesionPorUI(page, ascendido);
+    await abrirValidacion(page);
     const tarjeta = tarjetaDeLote(page, lote);
     await expect(tarjeta).toBeVisible({ timeout: 30_000 });
     const validar = tarjeta.getByRole('button', {
@@ -74,7 +84,7 @@ test.describe('El jefe no puede aprobar todo', () => {
     // API: 403 AUTOAPROBACION, y el consumo sigue pendiente.
     const aprobar = await llamarApi(
       request,
-      jefe,
+      ascendido,
       'POST',
       `/consumptions/${consumo.id}/approve`,
       cuerpoAprobar(consumo.version),
@@ -93,7 +103,7 @@ test.describe('El jefe no puede aprobar todo', () => {
     request,
   }) => {
     const supervisor = await crearUsuarioPorApi(request, 'supervisor', 'Novedad');
-    const jefe = await crearUsuarioPorApi(request, 'jefe', 'Novedad');
+    const admin = await crearUsuarioPorApi(request, 'admin', 'Novedad');
     await asignarSupervisoresPorApi(request, ORDEN_0587.id, [supervisor]);
     const lote = loteUnico('SINNOV');
     const material = MATERIAL.inoculante.nombre;
@@ -112,7 +122,8 @@ test.describe('El jefe no puede aprobar todo', () => {
     expect(consumo.requiere_novedad).toBe(true);
 
     // UI: "Validar gasto" deshabilitado con el motivo.
-    await iniciarSesionPorUI(page, jefe);
+    await iniciarSesionPorUI(page, admin);
+    await abrirValidacion(page);
     const tarjeta = tarjetaDeLote(page, lote);
     await expect(tarjeta).toBeVisible({ timeout: 30_000 });
     const validar = tarjeta.getByRole('button', { name: `Validar gasto de ${material}` });
@@ -126,7 +137,7 @@ test.describe('El jefe no puede aprobar todo', () => {
     // API: 422 REQUIERE_NOVEDAD.
     const rechazada = await llamarApi(
       request,
-      jefe,
+      admin,
       'POST',
       `/consumptions/${consumo.id}/approve`,
       cuerpoAprobar(consumo.version),
@@ -134,7 +145,7 @@ test.describe('El jefe no puede aprobar todo', () => {
     expect(rechazada.status()).toBe(422);
     expect(await codigoDeError(rechazada)).toBe('REQUIERE_NOVEDAD');
 
-    // El supervisor registra la novedad (API). Ahora el jefe puede aprobar desde la UI.
+    // El supervisor registra la novedad (API). Ahora el admin puede aprobar desde la UI.
     const novedad = await llamarApi(
       request,
       supervisor,
@@ -168,7 +179,7 @@ test.describe('El jefe no puede aprobar todo', () => {
 
     const final = (await consumosDeOrden(request, ORDEN_0587.id)).find((c) => c.id === consumo.id);
     expect(final?.estado).toBe('aprobado');
-    expect(final?.validacion?.validado_por).toBe(jefe.id);
+    expect(final?.validacion?.validado_por).toBe(admin.id);
     expect(final?.novedades).toHaveLength(1);
   });
 });

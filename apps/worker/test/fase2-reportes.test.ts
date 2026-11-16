@@ -29,7 +29,7 @@ import { insertar, sentenciaInsert } from './fixtures-db';
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
 let admin: SesionDeRol;
-let jefe: SesionDeRol;
+let coordinador: SesionDeRol;
 let sup: SesionDeRol;
 let supAjeno: SesionDeRol;
 let supInactivo: SesionDeRol;
@@ -49,22 +49,23 @@ async function ok<T>(respuesta: Response): Promise<T> {
 }
 
 beforeAll(async () => {
-  [admin, jefe, sup, supAjeno, supInactivo] = await Promise.all([
+  [admin, coordinador, sup, supAjeno, supInactivo] = await Promise.all([
     sesion('admin'),
-    sesion('jefe'),
+    sesion('coordinador_logistica'),
     sesion('supervisor'),
     sesion('supervisor'),
     sesion('supervisor'),
   ]);
   await renombrar(sup.usuario.id, 'Laura Gómez');
-  await renombrar(jefe.usuario.id, 'Carlos Jefe');
+  await renombrar(coordinador.usuario.id, 'Carlos Coordinador');
+  await renombrar(admin.usuario.id, 'Alba Admin');
   m.arena = await materialConNombre('Arena sílice', 'kg', 350);
   m.resina = await materialConNombre('Resina furánica', 'kg', 9800);
   m.alcohol = await materialConNombre('Alcohol isopropílico', 'l', 4200);
   m.aditivo = await materialConNombre('Aditivo inoculante', 'g', 12);
   m.ferro = await materialConNombre('Ferrosilicio', 'kg', 7000);
 
-  orden = await nuevaOrden(jefe.usuario.id);
+  orden = await nuevaOrden(coordinador.usuario.id);
   const fila = await env.DB.prepare('SELECT codigo FROM production_orders WHERE id = ?')
     .bind(orden)
     .first<{ codigo: string }>();
@@ -77,7 +78,7 @@ beforeAll(async () => {
   await asignar(orden, supInactivo.usuario.id, admin.usuario.id, 0);
 
   const s = autor(sup);
-  const j = autor(jefe);
+  const j = autor(admin);
   c.a1 = await registrarConsumo({
     orderId: orden,
     materialId: m.arena.id,
@@ -178,7 +179,7 @@ function porMaterial(resumen: ResumenOrden) {
 describe('GET /reports/orders/:id/summary', () => {
   it('real vs planeado con conversiones, costos congelados y totales', async () => {
     const resumen: ResumenOrden = await ok(
-      await api(`/reports/orders/${orden}/summary`, { token: jefe.token }),
+      await api(`/reports/orders/${orden}/summary`, { token: coordinador.token }),
     );
     expect(resumen).toMatchObject({
       order_id: orden,
@@ -253,27 +254,31 @@ describe('GET /reports/orders/:id/summary', () => {
 
   it('el costo es el congelado: cambiar el costo del material después no cambia el total', async () => {
     const antes: ResumenOrden = await ok(
-      await api(`/reports/orders/${orden}/summary`, { token: jefe.token }),
+      await api(`/reports/orders/${orden}/summary`, { token: coordinador.token }),
     );
     await env.DB.prepare('UPDATE materials SET costo_unitario_cop = ? WHERE id IN (?, ?)')
       .bind(999_999, m.arena.id, m.ferro.id)
       .run();
     const despues: ResumenOrden = await ok(
-      await api(`/reports/orders/${orden}/summary`, { token: jefe.token }),
+      await api(`/reports/orders/${orden}/summary`, { token: coordinador.token }),
     );
     expect(despues.totales.costo_total_cop).toBe(antes.totales.costo_total_cop);
     expect(despues).toEqual(antes);
   });
 
   it('el admin y el supervisor asignado ven el mismo resumen', async () => {
-    const delJefe = await ok(await api(`/reports/orders/${orden}/summary`, { token: jefe.token }));
+    const delCoordinador = await ok(
+      await api(`/reports/orders/${orden}/summary`, { token: coordinador.token }),
+    );
     for (const token of [admin.token, sup.token]) {
-      expect(await ok(await api(`/reports/orders/${orden}/summary`, { token }))).toEqual(delJefe);
+      expect(await ok(await api(`/reports/orders/${orden}/summary`, { token }))).toEqual(
+        delCoordinador,
+      );
     }
   });
 
   it('una orden sin consumos da ceros', async () => {
-    const vacia = await nuevaOrden(jefe.usuario.id, 'planeada');
+    const vacia = await nuevaOrden(coordinador.usuario.id, 'planeada');
     await planear(vacia, m.arena.id, 10);
     const resumen: ResumenOrden = await ok(
       await api(`/reports/orders/${vacia}/summary`, { token: admin.token }),
@@ -309,7 +314,7 @@ describe('GET /reports/orders/:id/summary', () => {
       );
     }
     await esperarError(
-      await api(`/reports/orders/${uuidv7()}/summary`, { token: jefe.token }),
+      await api(`/reports/orders/${uuidv7()}/summary`, { token: coordinador.token }),
       404,
       'NO_ENCONTRADO',
     );
@@ -317,7 +322,7 @@ describe('GET /reports/orders/:id/summary', () => {
 
   it('id inválido → 400; sin token → 401', async () => {
     await esperarError(
-      await api('/reports/orders/123/summary', { token: jefe.token }),
+      await api('/reports/orders/123/summary', { token: coordinador.token }),
       400,
       'VALIDACION',
     );
@@ -386,7 +391,7 @@ const columna = (nombre: (typeof ENCABEZADO_CSV)[number]): number => ENCABEZADO_
 
 describe('GET /reports/orders/:id/export.csv', () => {
   it('UTF-8 con BOM, cabeceras de descarga, separador ; y CRLF', async () => {
-    const { respuesta, bytes, texto, filas } = await descargar(orden, jefe.token);
+    const { respuesta, bytes, texto, filas } = await descargar(orden, coordinador.token);
     expect([...bytes.slice(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
     expect(respuesta.headers.get('Content-Type')).toBe('text/csv; charset=utf-8');
     expect(respuesta.headers.get('Content-Disposition')).toBe(
@@ -407,7 +412,7 @@ describe('GET /reports/orders/:id/export.csv', () => {
   });
 
   it('cada columna con su valor: coma decimal, Sí/No, Bogotá, validación y corrección', async () => {
-    const { filas, texto } = await descargar(orden, jefe.token);
+    const { filas, texto } = await descargar(orden, coordinador.token);
     const porId = new Map(filas.slice(1).map((f) => [f[columna('Id consumo')], f]));
     const valor = (id: unknown, nombre: (typeof ENCABEZADO_CSV)[number]) =>
       porId.get(String(id))?.[columna(nombre)];
@@ -418,7 +423,7 @@ describe('GET /reports/orders/:id/export.csv', () => {
     expect(valor(c.a1.id, 'Material')).toBe('Arena sílice');
     expect(valor(c.a1.id, 'Lote')).toBe('L-100');
     expect(valor(c.a1.id, 'Estado')).toBe('Aprobado');
-    expect(valor(c.a1.id, 'Validado por')).toBe('Carlos Jefe');
+    expect(valor(c.a1.id, 'Validado por')).toBe('Alba Admin');
     expect(valor(c.a1.id, 'Fecha de validación (Bogotá)')).toMatch(
       /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/,
     );
@@ -465,7 +470,7 @@ describe('GET /reports/orders/:id/export.csv', () => {
   });
 
   it('neutraliza fórmulas en las celdas de texto', async () => {
-    const otra = await nuevaOrden(jefe.usuario.id);
+    const otra = await nuevaOrden(coordinador.usuario.id);
     await asignar(otra, sup.usuario.id, admin.usuario.id);
     const lotes = ['=HYPERLINK("x")', '+1', '-2', '@SUM(A1)', '\tL-1', '\rL-2', 'L;3', 'Normal'];
     for (const lote of lotes) {
@@ -513,7 +518,7 @@ describe('GET /reports/orders/:id/export.csv', () => {
   });
 
   it('pagina por lotes: una orden con más de dos lotes sale completa y sin repetidos', async () => {
-    const grande = await nuevaOrden(jefe.usuario.id);
+    const grande = await nuevaOrden(coordinador.usuario.id);
     const total = LOTE_CSV * 2 + 3;
     const ahora = new Date().toISOString();
     const sentencias = Array.from({ length: total }, () =>
@@ -546,7 +551,7 @@ describe('GET /reports/orders/:id/export.csv', () => {
   });
 
   it('exactamente un lote lleno también termina bien', async () => {
-    const justa = await nuevaOrden(jefe.usuario.id);
+    const justa = await nuevaOrden(coordinador.usuario.id);
     const ahora = new Date().toISOString();
     const sentencias = Array.from({ length: LOTE_CSV }, () =>
       sentenciaInsert('consumptions', {
@@ -569,7 +574,7 @@ describe('GET /reports/orders/:id/export.csv', () => {
     for (let i = 0; i < sentencias.length; i += 100) {
       await env.DB.batch(sentencias.slice(i, i + 100));
     }
-    const { filas } = await descargar(justa, jefe.token);
+    const { filas } = await descargar(justa, coordinador.token);
     expect(filas).toHaveLength(LOTE_CSV + 1);
   });
 
@@ -581,18 +586,18 @@ describe('GET /reports/orders/:id/export.csv', () => {
       codigo: `OP "x";\r\n=1/${id.slice(-6)}`,
       linea: 'Moldeo',
       estado: 'planeada',
-      creada_por: jefe.usuario.id,
+      creada_por: coordinador.usuario.id,
       created_at: ahora,
       updated_at: ahora,
     });
-    const { respuesta, texto } = await descargar(id, jefe.token);
+    const { respuesta, texto } = await descargar(id, coordinador.token);
     expect(texto).toBe(`${BOM_CSV}${ENCABEZADO_CSV.join(';')}\r\n`);
     expect(respuesta.headers.get('Content-Disposition')).toBe(
       `attachment; filename="OP_x_1_${id.slice(-6)}-consumos.csv"`,
     );
   });
 
-  it('permisos: jefe, admin y supervisor asignado; los demás 404; sin token 401', async () => {
+  it('permisos: coordinador, admin y supervisor asignado; los demás 404; sin token 401', async () => {
     for (const token of [admin.token, sup.token]) {
       const { filas } = await descargar(orden, token);
       expect(filas).toHaveLength(Object.keys(c).length + 1);
@@ -605,12 +610,12 @@ describe('GET /reports/orders/:id/export.csv', () => {
       );
     }
     await esperarError(
-      await api(`/reports/orders/${uuidv7()}/export.csv`, { token: jefe.token }),
+      await api(`/reports/orders/${uuidv7()}/export.csv`, { token: coordinador.token }),
       404,
       'NO_ENCONTRADO',
     );
     await esperarError(
-      await api('/reports/orders/x/export.csv', { token: jefe.token }),
+      await api('/reports/orders/x/export.csv', { token: coordinador.token }),
       400,
       'VALIDACION',
     );

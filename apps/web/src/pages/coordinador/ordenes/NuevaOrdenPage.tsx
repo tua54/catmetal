@@ -3,7 +3,7 @@ import { useSesion } from '../../../auth';
 import { Aviso, useAvisos } from '../../../components/ui';
 import { FormularioOrden } from '../../../features/ordenes/FormularioOrden';
 
-/** `/jefe/ordenes/nueva`: crear una orden con sus materiales planeados (`POST /orders`). */
+/** `/coordinador/ordenes/nueva`: crear una orden con sus materiales planeados (`POST /orders`). */
 export function NuevaOrdenPage() {
   const navegar = useNavigate();
   const avisos = useAvisos();
@@ -13,7 +13,7 @@ export function NuevaOrdenPage() {
     <div className="flex flex-col gap-6">
       <div>
         <Link
-          to="/jefe/ordenes"
+          to="/coordinador/ordenes"
           className="inline-flex min-h-11 items-center font-semibold text-brand-600 underline underline-offset-4"
         >
           ← Órdenes de producción
@@ -28,9 +28,9 @@ export function NuevaOrdenPage() {
       <FormularioOrden
         alCrear={(id) => {
           avisos.mostrar({ tono: 'exito', titulo: 'Orden creada', mensaje: 'Quedó planeada.' });
-          void navegar(`/jefe/ordenes/${id}`, { replace: true });
+          void navegar(`/coordinador/ordenes/${id}`, { replace: true });
         }}
-        alCancelar={() => void navegar('/jefe/ordenes')}
+        alCancelar={() => void navegar('/coordinador/ordenes')}
       />
     </div>
   );

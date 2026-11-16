@@ -1,6 +1,6 @@
 // Aprobar o rechazar un consumo de la cola (docs/spec.md §3, S5, S9; ADR 0010).
 //
-// - Con servidor: REST `POST /consumptions/:id/approve|reject` con la `version` que vio el jefe.
+// - Con servidor: REST `POST /consumptions/:id/approve|reject` con la `version` que vio el admin.
 // - Sin servidor (sin red, sesión offline o que pide contraseña): se encola `consumo.aprobar` o
 //   `consumo.rechazar` en el outbox (`aprobarLocal`/`rechazarLocal`) con el MISMO id y versión, y
 //   el motor de sync lo envía al volver la señal. Si la respuesta REST se perdió después de
@@ -13,7 +13,7 @@ import { ErrorApi, useSesion } from '../../auth';
 import { useAvisos } from '../../components/ui';
 import { aprobarLocal, ErrorDatosLocales, rechazarLocal } from '../../datos';
 import { useEstadoSync } from '../../sync';
-import { aprobarEnServidor, CLAVES_JEFE, rechazarEnServidor } from './api';
+import { aprobarEnServidor, CLAVES_PANEL, rechazarEnServidor } from './api';
 import { esFaltaDeServidor, mensajeDeError } from './mensajes';
 
 export interface PeticionDecision {
@@ -42,13 +42,13 @@ function avisoDeError(error: unknown): { titulo: string; mensaje: string; recarg
       case 'CONSUMO_NO_PENDIENTE':
         return {
           titulo: 'El consumo ya fue decidido',
-          mensaje: 'Otro jefe ya lo validó o lo rechazó. La cola se actualizó.',
+          mensaje: 'Otro administrador ya lo validó o lo rechazó. La cola se actualizó.',
           recargar: true,
         };
       case 'REQUIERE_NOVEDAD':
         return { titulo: 'Falta la novedad', mensaje: error.message, recargar: true };
       case 'AUTOAPROBACION':
-        return { titulo: 'Requiere otro jefe', mensaje: error.message, recargar: false };
+        return { titulo: 'Requiere otro administrador', mensaje: error.message, recargar: false };
       case 'NO_ENCONTRADO':
         return {
           titulo: 'El consumo ya no está disponible',
@@ -148,10 +148,10 @@ export function useDecisionConsumo() {
             },
       );
       if (via === 'servidor') {
-        void clienteQuery.invalidateQueries({ queryKey: CLAVES_JEFE.cola });
-        void clienteQuery.invalidateQueries({ queryKey: CLAVES_JEFE.resumen(elemento.order_id) });
+        void clienteQuery.invalidateQueries({ queryKey: CLAVES_PANEL.cola });
+        void clienteQuery.invalidateQueries({ queryKey: CLAVES_PANEL.resumen(elemento.order_id) });
         void clienteQuery.invalidateQueries({
-          queryKey: CLAVES_JEFE.lineaTiempo(elemento.order_id),
+          queryKey: CLAVES_PANEL.lineaTiempo(elemento.order_id),
         });
       }
     },
@@ -159,7 +159,7 @@ export function useDecisionConsumo() {
       const { titulo, mensaje, recargar } = avisoDeError(error);
       avisos.mostrar({ tono: recargar ? 'advertencia' : 'error', titulo, mensaje });
       if (recargar) {
-        void clienteQuery.invalidateQueries({ queryKey: CLAVES_JEFE.cola });
+        void clienteQuery.invalidateQueries({ queryKey: CLAVES_PANEL.cola });
       }
     },
   });

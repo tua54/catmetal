@@ -39,15 +39,15 @@ vi.setConfig({ testTimeout: 120_000, hookTimeout: 60_000 });
 let supervisor: SesionDeRol;
 let otroSupervisor: SesionDeRol;
 let ajeno: SesionDeRol;
-let jefe: SesionDeRol;
+let coordinador: SesionDeRol;
 let admin: SesionDeRol;
 
 beforeAll(async () => {
-  [supervisor, otroSupervisor, ajeno, jefe, admin] = await Promise.all([
+  [supervisor, otroSupervisor, ajeno, coordinador, admin] = await Promise.all([
     sesion('supervisor'),
     sesion('supervisor'),
     sesion('supervisor'),
-    sesion('jefe'),
+    sesion('coordinador_logistica'),
     sesion('admin'),
   ]);
 });
@@ -79,7 +79,7 @@ async function seqsDesde(cursor: number, limite: number): Promise<number[]> {
 
 describe('cursor y ventana', () => {
   it('el pull avanza el cursor aunque no haya cambios visibles', async () => {
-    const orden = await nuevaOrden(jefe.usuario.id);
+    const orden = await nuevaOrden(coordinador.usuario.id);
     const cursor = await ultimoSeq();
     await rellenarAuditoria(
       Array.from({ length: 300 }, () => filaAuditoria('production_orders', orden, orden)),
@@ -94,7 +94,7 @@ describe('cursor y ventana', () => {
   });
 
   it('revisa como máximo 1000 filas por pull y avisa con hay_mas', async () => {
-    const orden = await nuevaOrden(jefe.usuario.id);
+    const orden = await nuevaOrden(coordinador.usuario.id);
     const cursor = await ultimoSeq();
     await rellenarAuditoria(
       Array.from({ length: MAX_FILAS_REVISADAS_PULL + 100 }, () =>
@@ -112,7 +112,7 @@ describe('cursor y ventana', () => {
 
   it('un cursor más allá del final devuelve el mismo cursor y nada más', async () => {
     const final = (await ultimoSeq()) + 1000;
-    expect(await pullOk(jefe.token, final)).toMatchObject({
+    expect(await pullOk(coordinador.token, final)).toMatchObject({
       cursor: final,
       hay_mas: false,
       cambios: [],
@@ -140,7 +140,7 @@ describe('cursor y ventana', () => {
     await rellenarAuditoria(materiales.map((id) => filaAuditoria('materials', id)));
     const seqs = await seqsDesde(cursor, 250);
 
-    const primero = await pullOk(jefe.token, cursor);
+    const primero = await pullOk(coordinador.token, cursor);
     expect(primero.cambios).toHaveLength(MAX_CAMBIOS_PULL);
     expect(primero.hay_mas).toBe(true);
     expect(primero.cursor).toBe(seqs[MAX_CAMBIOS_PULL - 1]);
@@ -151,7 +151,7 @@ describe('cursor y ventana', () => {
       datos: { activo: true, unidad: 'kg', costo_unitario_cop: 100 },
     });
 
-    const segundo = await pullOk(jefe.token, primero.cursor);
+    const segundo = await pullOk(coordinador.token, primero.cursor);
     expect(segundo.cambios.map((c) => c.id)).toEqual(materiales.slice(200));
     expect(segundo.hay_mas).toBe(false);
   });
@@ -167,7 +167,7 @@ describe('cursor y ventana', () => {
       });
       expect(r.status).toBe(200);
     }
-    const r = await pullOk(jefe.token, cursor);
+    const r = await pullOk(coordinador.token, cursor);
     const cambios = de(r.cambios, 'materials', material);
     expect(cambios).toHaveLength(1);
     expect(cambios[0]).toMatchObject({
@@ -185,7 +185,7 @@ describe('cursor y ventana', () => {
     }>();
     const epoca = JSON.parse(fila?.valor ?? '""') as string;
     const a = await pullOk(supervisor.token, 0);
-    const b = await pullOk(jefe.token, await ultimoSeq());
+    const b = await pullOk(coordinador.token, await ultimoSeq());
     expect(epoca).toMatch(/^[0-9a-f-]{36}$/);
     expect(a.epoca).toBe(epoca);
     expect(b.epoca).toBe(epoca);
@@ -195,7 +195,7 @@ describe('cursor y ventana', () => {
     await esperarError(await api('/sync/pull?cursor=0'), 401, 'NO_AUTENTICADO');
     for (const cursor of ['-1', 'abc', '1e3', '01']) {
       await esperarError(
-        await api(`/sync/pull?cursor=${cursor}`, { token: jefe.token }),
+        await api(`/sync/pull?cursor=${cursor}`, { token: coordinador.token }),
         400,
         'VALIDACION',
       );
@@ -208,8 +208,8 @@ describe('cursor y ventana', () => {
 describe('visibilidad', () => {
   it('el supervisor recibe lo de su orden asignada y sus consumos; nunca lo de órdenes ajenas', async () => {
     const cursor = await ultimoSeq();
-    const { orden, material } = await escenarioOrden(jefe, supervisor);
-    const ajena = await escenarioOrden(jefe, otroSupervisor);
+    const { orden, material } = await escenarioOrden(coordinador, supervisor);
+    const ajena = await escenarioOrden(coordinador, otroSupervisor);
     const [propio] = await pushOk(supervisor.token, supervisor.usuario.id, [
       crearConsumo(orden, material),
     ]);
@@ -229,13 +229,13 @@ describe('visibilidad', () => {
     ).toBe(true);
   });
 
-  it('jefe y admin reciben todo lo de negocio', async () => {
+  it('coordinador y admin reciben todo lo de negocio', async () => {
     const cursor = await ultimoSeq();
-    const { orden, material } = await escenarioOrden(jefe, otroSupervisor);
+    const { orden, material } = await escenarioOrden(coordinador, otroSupervisor);
     const [c] = await pushOk(otroSupervisor.token, otroSupervisor.usuario.id, [
       crearConsumo(orden, material),
     ]);
-    for (const s of [jefe, admin]) {
+    for (const s of [coordinador, admin]) {
       const { cambios } = await pullTodo(s.token, cursor);
       expect(de(cambios, 'consumptions', String(c?.servidor?.id))).toHaveLength(1);
     }
@@ -256,30 +256,35 @@ describe('visibilidad', () => {
       expect(r.status, await r.clone().text()).toBe(201);
       return (await r.json<{ id: string }>()).id;
     };
-    const nuevoJefe = await crear('jefe');
+    const nuevoCoordinador = await crear('coordinador_logistica');
     const nuevoSupervisor = await crear('supervisor');
 
     const paraSupervisor = await pullTodo(supervisor.token, cursor);
-    expect(de(paraSupervisor.cambios, 'users', nuevoJefe)).toEqual([
+    expect(de(paraSupervisor.cambios, 'users', nuevoCoordinador)).toEqual([
       expect.objectContaining({
         tipo: 'upsert',
-        datos: { id: nuevoJefe, nombre: 'Usuaria jefe', rol: 'jefe', activo: true },
+        datos: {
+          id: nuevoCoordinador,
+          nombre: 'Usuaria coordinador_logistica',
+          rol: 'coordinador_logistica',
+          activo: true,
+        },
       }),
     ]);
     expect(de(paraSupervisor.cambios, 'users', nuevoSupervisor)).toEqual([]);
-    const paraJefe = await pullTodo(jefe.token, cursor);
-    expect(de(paraJefe.cambios, 'users', nuevoSupervisor)).toHaveLength(1);
+    const paraCoordinador = await pullTodo(coordinador.token, cursor);
+    expect(de(paraCoordinador.cambios, 'users', nuevoSupervisor)).toHaveLength(1);
 
-    // Un jefe que pasa a supervisor deja de estar en la lista del supervisor: revocar.
+    // Un coordinador que pasa a supervisor deja de estar en la lista del supervisor: revocar.
     const despues = paraSupervisor.cursor;
-    const r = await api(`/users/${nuevoJefe}`, {
+    const r = await api(`/users/${nuevoCoordinador}`, {
       method: 'PATCH',
       token: admin.token,
       body: { rol: 'supervisor' },
     });
     expect(r.status).toBe(200);
     const revocado = await pullOk(supervisor.token, despues);
-    expect(de(revocado.cambios, 'users', nuevoJefe)).toMatchObject([
+    expect(de(revocado.cambios, 'users', nuevoCoordinador)).toMatchObject([
       { tipo: 'revocar', datos: null },
     ]);
   });
@@ -295,7 +300,7 @@ describe('visibilidad', () => {
 
 describe('eventos de visibilidad', () => {
   it('revocación: al desasignar, revocar de la orden y de lo ajeno; lo propio sigue llegando', async () => {
-    const { orden, material } = await escenarioOrden(jefe, supervisor);
+    const { orden, material } = await escenarioOrden(coordinador, supervisor);
     await asignarOk(orden, [supervisor.usuario.id, otroSupervisor.usuario.id]);
     const [propio] = await pushOk(supervisor.token, supervisor.usuario.id, [
       crearConsumo(orden, material),
@@ -308,7 +313,7 @@ describe('eventos de visibilidad', () => {
     const cursor = await ultimoSeq();
 
     await asignarOk(orden, [otroSupervisor.usuario.id]); // quita al supervisor
-    const decisiones = await pushOk(jefe.token, jefe.usuario.id, [
+    const decisiones = await pushOk(admin.token, admin.usuario.id, [
       decidirMut('aprobar', idPropio, 1),
       decidirMut('aprobar', idAjeno, 1),
     ]);
@@ -338,7 +343,7 @@ describe('eventos de visibilidad', () => {
   });
 
   it('hidratación: al asignar, hidratar; el snapshot de la orden trae el histórico que el cursor ya pasó', async () => {
-    const { orden, material } = await escenarioOrden(jefe, otroSupervisor);
+    const { orden, material } = await escenarioOrden(coordinador, otroSupervisor);
     const [historico] = await pushOk(otroSupervisor.token, otroSupervisor.usuario.id, [
       crearConsumo(orden, material),
     ]);
@@ -391,7 +396,7 @@ describe('eventos de visibilidad', () => {
       });
       expect(r.status, await r.clone().text()).toBe(200);
     };
-    await cambiar({ rol: 'jefe' }); // revoca sus sesiones
+    await cambiar({ rol: 'coordinador_logistica' }); // revoca sus sesiones
     const token = (await iniciarSesion(yo.usuario)).cuerpo.access_token;
     const r = await pullOk(token, cursor);
     expect(de(r.cambios, 'users', yo.usuario.id)).toMatchObject([
@@ -410,7 +415,7 @@ describe('eventos de visibilidad', () => {
     await cambiar({ nombre: 'Nombre nuevo' });
     const r3 = await pullOk(token2, antes3);
     expect(de(r3.cambios, 'users', yo.usuario.id)).toMatchObject([
-      { tipo: 'upsert', datos: { nombre: 'Nombre nuevo', rol: 'jefe' } },
+      { tipo: 'upsert', datos: { nombre: 'Nombre nuevo', rol: 'coordinador_logistica' } },
     ]);
   });
 });

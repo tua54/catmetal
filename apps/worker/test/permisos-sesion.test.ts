@@ -39,10 +39,10 @@ function jsonBase64Url(valor: unknown): string {
 }
 
 describe('§3 Gestionar usuarios — endpoints reales /api/v1/users', () => {
-  const sesiones = {} as Record<'supervisor' | 'jefe' | 'admin', SesionDeRol>;
+  const sesiones = {} as Record<'supervisor' | 'coordinador_logistica' | 'admin', SesionDeRol>;
 
   beforeAll(async () => {
-    for (const rol of ['supervisor', 'jefe', 'admin'] as const) {
+    for (const rol of ['supervisor', 'coordinador_logistica', 'admin'] as const) {
       sesiones[rol] = await sesionReal(rol);
     }
   });
@@ -64,7 +64,7 @@ describe('§3 Gestionar usuarios — endpoints reales /api/v1/users', () => {
     expect(await editado.json()).toMatchObject({ id: usuario.id, nombre: 'Nombre editado' });
   });
 
-  it.each(['jefe', 'supervisor'] as const)(
+  it.each(['coordinador_logistica', 'supervisor'] as const)(
     '§3 Gestionar usuarios — %s denegado: GET, POST y PATCH responden 403 PERMISO_DENEGADO',
     async (rol) => {
       const { token, usuario } = sesiones[rol];
@@ -109,14 +109,14 @@ describe('§3 Gestionar usuarios — endpoints reales /api/v1/users', () => {
     }
   });
 
-  it('un admin degradado a jefe por otro admin pierde la sesión de inmediato (ADR 0008: cambiar el rol revoca las familias)', async () => {
+  it('un admin degradado a coordinador por otro admin pierde la sesión de inmediato (ADR 0008: cambiar el rol revoca las familias)', async () => {
     const degradado = await sesionReal('admin');
     expect((await peticion('/api/v1/users', { token: degradado.token })).status).toBe(200);
 
     const cambio = await peticion(`/api/v1/users/${degradado.usuario.id}`, {
       method: 'PATCH',
       token: sesiones.admin.token,
-      body: { rol: 'jefe' },
+      body: { rol: 'coordinador_logistica' },
     });
     expect(cambio.status).toBe(200);
 
@@ -128,11 +128,11 @@ describe('§3 Gestionar usuarios — endpoints reales /api/v1/users', () => {
     });
   });
 
-  it('el rol se toma de D1: un admin degradado a jefe en D1 recibe 403 con su mismo token', async () => {
+  it('el rol se toma de D1: un admin degradado a coordinador en D1 recibe 403 con su mismo token', async () => {
     const degradado = await sesionReal('admin');
     expect((await peticion('/api/v1/users', { token: degradado.token })).status).toBe(200);
     // Cambio directo en D1 (sin revocar sesiones): aísla que el rol sale de D1 y no del token.
-    await env.DB.prepare(`UPDATE users SET rol = 'jefe' WHERE id = ?`)
+    await env.DB.prepare(`UPDATE users SET rol = 'coordinador_logistica' WHERE id = ?`)
       .bind(degradado.usuario.id)
       .run();
 
@@ -142,10 +142,11 @@ describe('§3 Gestionar usuarios — endpoints reales /api/v1/users', () => {
       code: 'PERMISO_DENEGADO',
       message: MENSAJES_ERROR.PERMISO_DENEGADO,
     });
-    // Con su mismo token conserva los permisos del jefe y pierde los de admin.
+    // Con su mismo token conserva los permisos del coordinador y pierde los de admin.
     const app = crearAppDePrueba();
-    expect((await llamar(app, 'consumos.validar', degradado.token)).status).toBe(200);
+    expect((await llamar(app, 'ordenes.gestionar', degradado.token)).status).toBe(200);
     expect((await llamar(app, 'admin.gestionar', degradado.token)).status).toBe(403);
+    expect((await llamar(app, 'consumos.validar', degradado.token)).status).toBe(403);
   });
 
   it('el rol se toma de D1: un supervisor ascendido a admin accede sin nuevo login', async () => {
@@ -160,13 +161,13 @@ describe('§3 Gestionar usuarios — endpoints reales /api/v1/users', () => {
 
 describe('negativas transversales de autenticación (middleware real)', () => {
   const app = crearAppDePrueba();
-  // Un jefe real tiene `consumos.validar`: un token aceptado daría 200 en esta ruta.
-  const PERMISO_RUTA = 'consumos.validar';
+  // Un coordinador real tiene `ordenes.gestionar`: un token aceptado daría 200 en esta ruta.
+  const PERMISO_RUTA = 'ordenes.gestionar';
   let sesion: SesionDeRol;
   let claims: ClaimsLeidos;
 
   beforeAll(async () => {
-    sesion = await sesionReal('jefe');
+    sesion = await sesionReal('coordinador_logistica');
     claims = claimsDe(sesion.token);
   });
 
@@ -188,7 +189,7 @@ describe('negativas transversales de autenticación (middleware real)', () => {
       .sign(codificador.encode(env.JWT_SECRET));
   }
 
-  it('control: el token real del jefe sí pasa', async () => {
+  it('control: el token real del coordinador sí pasa', async () => {
     expect((await llamar(app, PERMISO_RUTA, sesion.token)).status).toBe(200);
   });
 
@@ -264,7 +265,7 @@ describe('negativas transversales de autenticación (middleware real)', () => {
   });
 
   it('un usuario desactivado responde 401 SESION_REVOCADA con un token todavía vigente', async () => {
-    const activo = await sesionReal('jefe');
+    const activo = await sesionReal('coordinador_logistica');
     expect((await llamar(app, PERMISO_RUTA, activo.token)).status).toBe(200);
     await env.DB.prepare('UPDATE users SET activo = 0 WHERE id = ?').bind(activo.usuario.id).run();
     await esperar401(activo.token, 'SESION_REVOCADA');
@@ -272,7 +273,7 @@ describe('negativas transversales de autenticación (middleware real)', () => {
 
   it('un usuario desactivado desde la API de admin pierde el acceso en el siguiente request', async () => {
     const admin = await sesionReal('admin');
-    const victima = await sesionReal('jefe');
+    const victima = await sesionReal('coordinador_logistica');
     expect((await llamar(app, PERMISO_RUTA, victima.token)).status).toBe(200);
     const baja = await peticion(`/api/v1/users/${victima.usuario.id}`, {
       method: 'PATCH',

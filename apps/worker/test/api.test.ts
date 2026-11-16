@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CABECERAS_SEGURIDAD, cabecerasSeguridad, POLITICA_CSP } from '../src/cabeceras';
 import { ErrorApi, manejarError, manejarNoEncontrado } from '../src/errores';
 import { validar } from '../src/validacion';
+import { cabecerasCliente } from './auth-helpers';
 
 const BASE = 'https://catmetal.test';
 
@@ -67,7 +68,10 @@ describe('GET /api/v1/health', () => {
 describe('rutas /api desconocidas', () => {
   for (const ruta of ['/api/v1/no-existe', '/api/no-existe', '/api', '/api/v2/health']) {
     it(`${ruta} responde 404 JSON con el formato único`, async () => {
-      const respuesta = await exports.default.fetch(`${BASE}${ruta}`);
+      // Como el cliente vigente (sin la cabecera, /api/v1/* respondería 426 antes de buscar la ruta).
+      const respuesta = await exports.default.fetch(`${BASE}${ruta}`, {
+        headers: cabecerasCliente(),
+      });
       expect(respuesta.status).toBe(404);
       expect(respuesta.headers.get('Content-Type')).toMatch(/^application\/json/);
       expect(await respuesta.json()).toEqual({

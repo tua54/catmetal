@@ -1,4 +1,4 @@
-// Reglas de acceso a las pantallas por rol y permiso (docs/spec.md §3). El cliente solo oculta
+// Reglas de acceso a las pantallas por rol y permiso (ADR 0031, que reemplaza docs/spec.md §3). El cliente solo oculta
 // pantallas y botones: la autorización real la hace SIEMPRE el Worker en cada petición.
 
 import { tienePermiso, type Permiso, type Rol } from '@catmetal/shared';
@@ -7,17 +7,17 @@ import type { EstadoSesion } from '../auth';
 export const RUTAS = {
   login: '/login',
   supervisor: '/supervisor',
-  jefe: '/jefe',
+  coordinador: '/coordinador',
   admin: '/admin',
   sincronizacion: '/sincronizacion',
 } as const;
 
 /** Permiso que exige cada área (el que distingue al rol que la usa). */
 export const PERMISO_DE_AREA = {
-  // `consumos.editar_propio` solo lo tiene el supervisor: el jefe también registra consumos, pero
-  // su pantalla es la de validación.
+  // `consumos.editar_propio` solo lo tiene el supervisor.
   supervisor: 'consumos.editar_propio',
-  jefe: 'consumos.validar',
+  // Órdenes de materia prima: coordinador y admin (el admin entra desde la cola de validación).
+  coordinador: 'ordenes.gestionar',
   admin: 'admin.gestionar',
 } as const satisfies Record<string, Permiso>;
 
@@ -25,13 +25,13 @@ export type Area = keyof typeof PERMISO_DE_AREA;
 
 const INICIO_POR_ROL: Readonly<Record<Rol, string>> = {
   supervisor: RUTAS.supervisor,
-  jefe: RUTAS.jefe,
+  coordinador_logistica: RUTAS.coordinador,
   admin: RUTAS.admin,
 };
 
 export const NOMBRE_ROL: Readonly<Record<Rol, string>> = {
   supervisor: 'Supervisor',
-  jefe: 'Jefe de producción',
+  coordinador_logistica: 'Coordinador de logística',
   admin: 'Administrador',
 };
 
@@ -64,7 +64,7 @@ export function inicioDe(sesion: SesionParaAcceso): string {
   return area !== undefined && puedeVerArea(sesion, area) ? inicio : RUTAS.sincronizacion;
 }
 
-/** Área protegida a la que pertenece una ruta (`/jefe/orden/1` → `jefe`), si alguna. */
+/** Área protegida a la que pertenece una ruta (`/coordinador/ordenes/1` → `coordinador`), si alguna. */
 export function areaDeRuta(pathname: string): Area | null {
   const area = (Object.keys(PERMISO_DE_AREA) as Area[]).find(
     (a) => pathname === RUTAS[a] || pathname.startsWith(`${RUTAS[a]}/`),

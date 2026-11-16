@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { ADMIN, JEFE, SUPERVISOR_1 } from './apoyo/usuarios';
+import { ADMIN, COORDINADOR, SUPERVISOR_1 } from './apoyo/usuarios';
 import {
   abrirLogin,
   botonCuenta,
@@ -71,20 +71,20 @@ test.describe('Sesión persistente', () => {
     // - WebKit (Playwright, http://localhost) la guarda pero NO la envía: /auth/refresh responde 401 y
     //   la app vuelve al login ofreciendo el perfil del dispositivo (login offline).
     // Un solo login por navegador: el login admite 5 intentos por minuto y correo.
-    await iniciarSesionPorUI(page, JEFE);
+    await iniciarSesionPorUI(page, COORDINADOR);
 
     await page.reload();
 
-    const sesionRecuperada = botonCuenta(page, JEFE);
+    const sesionRecuperada = botonCuenta(page, COORDINADOR);
     const perfilEnLogin = page.getByRole('button', {
       // Correo enmascarado en el login (revisión de seguridad F4-04).
-      name: /Roberto Martínez\s*j\*\*\*@catmetal\.test/,
+      name: /Roberto Martínez\s*c\*\*\*@catmetal\.test/,
     });
     // Lo que no puede pasar en ningún navegador es una pantalla vacía o con error.
     await expect(sesionRecuperada.or(perfilEnLogin)).toBeVisible();
 
     if (browserName === 'chromium') {
-      await expect(page).toHaveURL(/\/jefe$/);
+      await expect(page).toHaveURL(/\/coordinador$/);
       await expect(sesionRecuperada).toBeVisible();
       const cookies = await page.context().cookies();
       expect(cookies.some((c) => c.name === 'mp_refresh' && c.httpOnly && c.secure)).toBe(true);

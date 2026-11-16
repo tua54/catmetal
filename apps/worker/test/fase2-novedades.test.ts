@@ -26,21 +26,21 @@ import {
 import { decidir } from './fixtures-db';
 
 let admin: SesionDeRol;
-let jefe: SesionDeRol;
+let coordinador: SesionDeRol;
 let supervisor: SesionDeRol;
 let otroSupervisor: SesionDeRol;
 
 beforeAll(async () => {
-  [admin, jefe, supervisor, otroSupervisor] = await Promise.all([
+  [admin, coordinador, supervisor, otroSupervisor] = await Promise.all([
     sesion('admin'),
-    sesion('jefe'),
+    sesion('coordinador_logistica'),
     sesion('supervisor'),
     sesion('supervisor'),
   ]);
 });
 
 async function consumoDelSupervisor(cantidad = 150) {
-  const esc = await escenarioOrden(jefe, supervisor, { cantidad: 100 });
+  const esc = await escenarioOrden(coordinador, supervisor, { cantidad: 100 });
   const consumo = await registrarOk(
     supervisor.token,
     cuerpoConsumo(esc.orden, esc.material, { cantidad }),
@@ -105,17 +105,23 @@ describe('registrar novedad', () => {
 
     // Ya no "falta novedad".
     const lista = await (
-      await api(`/orders/${orden}/consumptions`, { token: jefe.token })
+      await api(`/orders/${orden}/consumptions`, { token: coordinador.token })
     ).json<ListaConsumos>();
     const visto = lista.consumos.find((c) => c.id === consumo.id);
     expect(visto).toMatchObject({ requiere_novedad: true, falta_novedad: false });
     expect(visto?.novedades[0]?.evidencias.map((e) => e.id)).toEqual(fotos.map((f) => f.id));
   });
 
-  it('un jefe la registra sobre el consumo de otro; se admiten varias y en cualquier estado', async () => {
+  it('el autor registra varias y en cualquier estado; el coordinador ya no (ADR 0031)', async () => {
     const { consumo } = await consumoDelSupervisor(10);
-    await decidir(consumo.id, jefe.usuario.id, 'aprobado');
-    await novedadOk(jefe.token, consumo.id, cuerpoNovedad(consumo.id));
+    await decidir(consumo.id, admin.usuario.id, 'aprobado');
+    // En la v1 el jefe registraba novedades sobre consumos ajenos; desde la v2 solo el supervisor.
+    await esperarError(
+      await novedad(coordinador.token, consumo.id, cuerpoNovedad(consumo.id)),
+      403,
+      'PERMISO_DENEGADO',
+    );
+    await novedadOk(supervisor.token, consumo.id, cuerpoNovedad(consumo.id));
     await novedadOk(supervisor.token, consumo.id, cuerpoNovedad(consumo.id));
     expect(await contar('incidents', 'consumption_id', consumo.id)).toBe(2);
   });

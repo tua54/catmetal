@@ -33,7 +33,7 @@ import {
 
 describe('dominio', () => {
   it('define los valores de los CHECK de D1 tal como en la spec', () => {
-    expect(ROLES).toEqual(['supervisor', 'jefe', 'admin']);
+    expect(ROLES).toEqual(['supervisor', 'coordinador_logistica', 'admin']);
     expect(ESTADOS_ORDEN).toEqual(['planeada', 'en_proceso', 'finalizada', 'cancelada']);
     expect(ESTADOS_CONSUMO).toEqual(['pendiente', 'aprobado', 'rechazado']);
     expect(UNIDADES).toEqual(['kg', 'g', 'l', 'ml', 'und', 'm']);

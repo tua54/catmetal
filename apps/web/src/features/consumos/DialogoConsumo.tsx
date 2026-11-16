@@ -70,7 +70,7 @@ function Contenido({
         {consumo.estado_local === 'rechazado' && (
           <p className="rounded-lg border border-l-[6px] border-danger-700 bg-danger-50 p-3">
             <span className="font-semibold text-ink-950">Motivo del rechazo:</span>{' '}
-            {consumo.motivo_rechazo ?? 'El jefe no registró un motivo.'}
+            {consumo.motivo_rechazo ?? 'El administrador no registró un motivo.'}
           </p>
         )}
         {(consumo.estado_local === 'rechazado_sync' || consumo.estado_local === 'conflicto') && (
@@ -84,8 +84,8 @@ function Contenido({
         )}
         {validadoSinCorreccion && (
           <p>
-            El jefe ya validó este consumo. En esta versión un consumo validado no se corrige: si
-            hay un error, avise al jefe.
+            El administrador ya validó este consumo. En esta versión un consumo validado no se
+            corrige: si hay un error, avise al administrador.
           </p>
         )}
       </div>

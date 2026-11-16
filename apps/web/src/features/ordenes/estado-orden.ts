@@ -16,7 +16,7 @@ export function nombreEstadoOrden(estado: string): string {
 /** Rol en minúscula para la línea de tiempo, como en el Figma: "Juan S. (supervisor)". */
 export const ROL_EN_LINEA: Readonly<Record<Rol, string>> = {
   supervisor: 'supervisor',
-  jefe: 'jefe',
+  coordinador_logistica: 'coordinador',
   admin: 'administrador',
 };
 

@@ -13,7 +13,7 @@
 //    (el cliente borra la orden y lo ajeno de ella, conserva lo propio). Cambio de rol o
 //    reactivación del propio usuario → `reiniciar` (`users`, id).
 // 5. Entidad no visible ahora: `revocar` si pudo verla antes (es de una orden que tuvo asignada, o
-//    es un usuario que dejó de ser jefe/admin); si nunca pudo verla, se omite en silencio.
+//    es un usuario que dejó de ser coordinador/admin); si nunca pudo verla, se omite en silencio.
 
 import {
   type CambioSync,
@@ -126,7 +126,7 @@ function evaluar(fila: FilaVentana, estados: Estados, vis: Visibilidad): Propues
     return [upsert];
   }
   if (fila.entidad === 'users') {
-    // Dejó de ser jefe/admin: el supervisor lo tenía en su lista de nombres.
+    // Dejó de ser coordinador/admin: el supervisor lo tenía en su lista de nombres.
     const antes = objetoJson(fila.antes);
     return antes !== null && esRolVisibleParaTodos(antes.rol) ? [revocar] : [];
   }

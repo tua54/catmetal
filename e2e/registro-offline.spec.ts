@@ -1,7 +1,7 @@
 // Fase 4, criterio de cierre (§10): con la red cortada se registran 3 consumos (uno con novedad y
 // foto) y, al reconectar, los 3 quedan en D1 y la foto en R2. Chromium.
 //
-// La verificación se hace en el servidor, no en la UI: la API como jefe (`GET /orders/:id/consumptions`
+// La verificación se hace en el servidor, no en la UI: la API como coordinador (`GET /orders/:id/consumptions`
 // y `GET /evidences/:id`).
 //
 // M2 (ADR 0019): cada push lleva `enviado_at` y cada escritura REST `X-Hora-Dispositivo` (la hora del
@@ -10,7 +10,7 @@
 
 import { expect, test, type Request } from '@playwright/test';
 import type { ListaAuditoria } from '../packages/shared/src/reportes';
-import { consumosDeOrden, getComoJefe, getCrudoComoJefe } from './apoyo/api';
+import { consumosDeOrden, getComoCoordinador, getCrudoComoCoordinador } from './apoyo/api';
 import {
   abrirRegistroDeConsumo,
   esperarTodoSincronizado,
@@ -132,7 +132,7 @@ test.describe('Registro sin conexión y sincronización al reconectar', () => {
     expect(evidencia?.mime).toBe('image/jpeg');
 
     // 8. La foto está en R2: GET /evidences/:id la sirve como JPEG.
-    const respuesta = await getCrudoComoJefe(request, `/evidences/${evidencia?.id ?? ''}`);
+    const respuesta = await getCrudoComoCoordinador(request, `/evidences/${evidencia?.id ?? ''}`);
     expect(respuesta.status()).toBe(200);
     expect(respuesta.headers()['content-type']).toBe('image/jpeg');
     const cuerpo = await respuesta.body();
@@ -172,7 +172,7 @@ test.describe('Registro sin conexión y sincronización al reconectar', () => {
       ['incidents', novedad?.id ?? ''],
     ];
     for (const [entidad, id] of entidades) {
-      const { entradas } = await getComoJefe<ListaAuditoria>(
+      const { entradas } = await getComoCoordinador<ListaAuditoria>(
         request,
         `/audit?entidad=${entidad}&entidad_id=${id}`,
       );

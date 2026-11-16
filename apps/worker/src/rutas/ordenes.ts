@@ -29,7 +29,7 @@ import { validar } from '../validacion';
 export function crearRutasOrdenes(): Hono<AppEnv> {
   const rutas = new Hono<AppEnv>();
 
-  // Ver: supervisor solo las asignadas activas; jefe y admin todas (dominio/visibilidad.ts).
+  // Ver: supervisor solo las asignadas activas; coordinador y admin todas (dominio/visibilidad.ts).
   rutas.get('/', autenticar, validar('query', listarOrdenesQuerySchema), async (c) =>
     c.json(await listarOrdenes(contextoDesdeHono(c), c.req.valid('query'))),
   );

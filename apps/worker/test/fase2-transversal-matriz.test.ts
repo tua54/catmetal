@@ -2,7 +2,7 @@
 //
 // La tabla literal vive en `fase2-transversal-helpers.ts` (`FILAS`): una fila por ruta registrada,
 // con la regla de la spec que fija el estado esperado de cada actor (supervisor asignado,
-// supervisor no asignado, jefe, admin y sin token). La primera prueba compara la tabla contra
+// supervisor no asignado, coordinador, admin y sin token). La primera prueba compara la tabla contra
 // `app.routes` de Hono: si aparece una ruta nueva sin cubrir, falla. Cada celda prepara un
 // escenario propio (SQL directo sobre la D1 local real) y llama al Worker real con sesiones reales.
 //

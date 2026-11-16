@@ -117,7 +117,7 @@ export function DetalleOrdenPage() {
           {avance.materiales.length === 0 ? (
             <EstadoVacio
               titulo="La orden no tiene materiales planeados en esta tablet"
-              texto="Si el jefe acaba de cambiar el plan, sincronice para traerlo."
+              texto="Si el coordinador acaba de cambiar el plan, sincronice para traerlo."
               accion={<EnlaceBoton to="/sincronizacion">Ir a sincronización</EnlaceBoton>}
             />
           ) : (

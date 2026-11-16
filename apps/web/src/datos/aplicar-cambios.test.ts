@@ -131,7 +131,13 @@ describe('aplicarCambios: upsert', () => {
           activo: 1,
         }),
         cambio('upsert', 'settings', 'tolerancia_pct', { clave: 'tolerancia_pct', valor: '7.5' }),
-        upsert('users', { id: B, nombre: 'Beatriz', rol: 'jefe', email: 'b@x.co', activo: true }),
+        upsert('users', {
+          id: B,
+          nombre: 'Beatriz',
+          rol: 'coordinador_logistica',
+          email: 'b@x.co',
+          activo: true,
+        }),
         upsert('consumptions', consumo),
         upsert('incidents', novedad),
         upsert('evidences', evidencia),
@@ -152,7 +158,13 @@ describe('aplicarCambios: upsert', () => {
     });
     expect(await db.settings.get([A, 'tolerancia_pct'])).toMatchObject({ valor: 7.5 });
     const usuario = await db.usuarios.get([A, B]);
-    expect(usuario).toEqual({ user_id: A, id: B, nombre: 'Beatriz', rol: 'jefe', activo: true });
+    expect(usuario).toEqual({
+      user_id: A,
+      id: B,
+      nombre: 'Beatriz',
+      rol: 'coordinador_logistica',
+      activo: true,
+    });
     expect(await db.evidencias.get([A, evidencia.id])).toMatchObject({
       estado_subida: 'subida',
       datos: null,
@@ -278,29 +290,29 @@ describe('aplicarCambios: upsert', () => {
       servidor_diferido: null,
     });
 
-    const JEFE = uuidv7();
+    const ADMIN = uuidv7();
     const consumo = consumoServidor();
-    await aplicarEntidades(JEFE, [
+    await aplicarEntidades(ADMIN, [
       { entidad: 'consumptions', id: consumo.id, datos: { ...consumo } },
     ]);
-    const v = await aprobarLocal(JEFE, { consumption_id: consumo.id });
+    const v = await aprobarLocal(ADMIN, { consumption_id: consumo.id });
     const servidor = validacionServidor({
       id: v.id,
       consumption_id: consumo.id,
-      validado_por: JEFE,
+      validado_por: ADMIN,
     });
-    await aplicarCambios(JEFE, pagina([upsert('validations', servidor)]));
-    expect(await db.validaciones.get([JEFE, v.id])).toMatchObject({
+    await aplicarCambios(ADMIN, pagina([upsert('validations', servidor)]));
+    expect(await db.validaciones.get([ADMIN, v.id])).toMatchObject({
       estado_local: 'pendiente_sync',
       servidor: null,
       servidor_diferido: servidor,
     });
-    await enviarYAplicar(JEFE);
-    expect(await db.validaciones.get([JEFE, v.id])).toMatchObject({
+    await enviarYAplicar(ADMIN);
+    expect(await db.validaciones.get([ADMIN, v.id])).toMatchObject({
       estado_local: 'sincronizado',
       servidor,
     });
-    expect(await db.consumos.get([JEFE, consumo.id])).toMatchObject({ estado_local: 'aprobado' });
+    expect(await db.consumos.get([ADMIN, consumo.id])).toMatchObject({ estado_local: 'aprobado' });
   });
 
   it('un estado viejo del servidor no hace retroceder la vista', async () => {
@@ -386,7 +398,7 @@ describe('aplicarCambios: revocar', () => {
     expect(await db.ordenes.get([A, otraOrden])).toBeUndefined();
     expect(await db.consumos.get([A, ajeno.id])).toBeUndefined();
 
-    // Un jefe con una novedad propia en cola sobre un consumo ajeno: se conserva todo.
+    // Un usuario con una novedad propia en cola sobre un consumo ajeno: se conserva todo.
     const ajeno2 = consumoServidor({ order_id: otraOrden });
     await aplicarEntidades(A, [{ entidad: 'consumptions', id: ajeno2.id, datos: { ...ajeno2 } }]);
     await registrarNovedadLocal(A, { consumption_id: ajeno2.id, tipo: 'otro', descripcion: 'x' }, [
@@ -478,12 +490,12 @@ describe('aplicarCambios: revocar', () => {
     expect(await db.novedades.count()).toBe(1);
     expect(await db.consumos.count()).toBe(1);
 
-    const JEFE = uuidv7();
+    const ADMIN = uuidv7();
     const otro = consumoServidor();
-    await aplicarEntidades(JEFE, [{ entidad: 'consumptions', id: otro.id, datos: { ...otro } }]);
-    const v = await aprobarLocal(JEFE, { consumption_id: otro.id });
-    await aplicarCambios(JEFE, pagina([cambio('revocar', 'validations', v.id)]));
-    expect(await db.validaciones.get([JEFE, v.id])).toBeDefined();
+    await aplicarEntidades(ADMIN, [{ entidad: 'consumptions', id: otro.id, datos: { ...otro } }]);
+    const v = await aprobarLocal(ADMIN, { consumption_id: otro.id });
+    await aplicarCambios(ADMIN, pagina([cambio('revocar', 'validations', v.id)]));
+    expect(await db.validaciones.get([ADMIN, v.id])).toBeDefined();
   });
 });
 
@@ -663,33 +675,33 @@ describe('aplicarCambios: hidratar, reiniciar y época', () => {
 
 describe('protección ante revocar y reiniciar', () => {
   it('una validación propia en cola o una novedad rechazada conservan el consumo ajeno', async () => {
-    const JEFE = uuidv7();
+    const ADMIN = uuidv7();
     const conValidacion = consumoServidor({ order_id: ORDEN });
     const conNovedadRechazada = consumoServidor({ order_id: ORDEN });
-    await aplicarEntidades(JEFE, [
+    await aplicarEntidades(ADMIN, [
       { entidad: 'consumptions', id: conValidacion.id, datos: { ...conValidacion } },
       { entidad: 'consumptions', id: conNovedadRechazada.id, datos: { ...conNovedadRechazada } },
     ]);
-    await aprobarLocal(JEFE, { consumption_id: conValidacion.id });
-    const novedad = await registrarNovedadLocal(JEFE, {
+    await aprobarLocal(ADMIN, { consumption_id: conValidacion.id });
+    const novedad = await registrarNovedadLocal(ADMIN, {
       consumption_id: conNovedadRechazada.id,
       tipo: 'otro',
       descripcion: 'x',
     });
-    const lote = await marcarEnviando(JEFE, await siguienteLote(JEFE));
-    await aplicarResultados(JEFE, lote, [
+    const lote = await marcarEnviando(ADMIN, await siguienteLote(ADMIN));
+    await aplicarResultados(ADMIN, lote, [
       resultado(lote, 1, { resultado: 'rechazada', code: 'PERMISO_DENEGADO' }),
     ]);
-    expect(await db.novedades.get([JEFE, novedad.id])).toMatchObject({
+    expect(await db.novedades.get([ADMIN, novedad.id])).toMatchObject({
       estado_local: 'rechazado_sync',
     });
 
-    await aplicarCambios(JEFE, pagina([cambio('revocar', 'production_orders', ORDEN)]));
-    expect(await db.consumos.get([JEFE, conValidacion.id])).toBeDefined();
-    expect(await db.consumos.get([JEFE, conNovedadRechazada.id])).toBeDefined();
+    await aplicarCambios(ADMIN, pagina([cambio('revocar', 'production_orders', ORDEN)]));
+    expect(await db.consumos.get([ADMIN, conValidacion.id])).toBeDefined();
+    expect(await db.consumos.get([ADMIN, conNovedadRechazada.id])).toBeDefined();
 
-    await aplicarCambios(JEFE, pagina([cambio('reiniciar', 'users', JEFE)]));
-    expect(await db.consumos.get([JEFE, conNovedadRechazada.id])).toBeDefined();
-    expect(await db.novedades.get([JEFE, novedad.id])).toBeDefined();
+    await aplicarCambios(ADMIN, pagina([cambio('reiniciar', 'users', ADMIN)]));
+    expect(await db.consumos.get([ADMIN, conNovedadRechazada.id])).toBeDefined();
+    expect(await db.novedades.get([ADMIN, novedad.id])).toBeDefined();
   });
 });

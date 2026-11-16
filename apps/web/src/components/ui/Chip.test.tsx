@@ -8,7 +8,7 @@ describe('Chip', () => {
   it.each<[EstadoChip, string, string]>([
     ['pendiente_sync', 'Pendiente de sync', 'bg-warning-100'],
     ['sincronizado', 'Sincronizado', 'bg-success-100'],
-    ['validado', 'Validado por jefe', 'bg-success-100'],
+    ['validado', 'Validado por administrador', 'bg-success-100'],
     ['rechazado', 'Rechazado', 'bg-danger-100'],
     ['falta_novedad', 'Falta novedad', 'bg-warning-100'],
     ['con_novedad', 'Con novedad', 'bg-warning-100'],

@@ -19,8 +19,8 @@ afterEach(reiniciarApp);
 describe('S-09: bloqueo por revocación del servidor', () => {
   it('tapa la app, lo explica y no se desbloquea sin conexión', async () => {
     const usuario = userEvent.setup();
-    await entrarSinConexion('jefe', 'Beto Ruiz');
-    renderizarApp('/jefe');
+    await entrarSinConexion('admin', 'Beto Ruiz');
+    renderizarApp('/admin/validacion');
     const titulo = await screen.findByRole('heading', { level: 1, name: 'Validación de consumos' });
 
     act(() => sesion.marcarSesionRevocada());

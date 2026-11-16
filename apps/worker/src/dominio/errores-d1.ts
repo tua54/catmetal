@@ -26,7 +26,7 @@ const CODIGO_POR_TRIGGER: Readonly<Record<string, CodigoError>> = {
   'corrige_a debe ser un consumo de la misma orden': 'CORRECCION_INVALIDA',
   'transición de estado de orden no permitida': 'ESTADO_ORDEN_INVALIDO',
   'una orden finalizada o cancelada no cambia de estado': 'ESTADO_ORDEN_INVALIDO',
-  'solo un jefe activo valida consumos': 'PERMISO_DENEGADO',
+  'solo un admin activo valida consumos': 'PERMISO_DENEGADO',
   'el dispositivo no pertenece a quien registra': 'PERMISO_DENEGADO',
   'una evidencia solo admite marcarse como subida': 'EVIDENCIA_YA_SUBIDA',
   'id de consumo no es un UUID en minúsculas': 'ID_INVALIDO',

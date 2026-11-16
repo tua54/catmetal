@@ -24,15 +24,15 @@ import {
 import { decidir } from './fixtures-db';
 
 let admin: SesionDeRol;
-let jefe: SesionDeRol;
-let jefe2: SesionDeRol;
+let coordinador: SesionDeRol;
+let coordinador2: SesionDeRol;
 let supervisor: SesionDeRol;
 
 beforeAll(async () => {
-  [admin, jefe, jefe2, supervisor] = await Promise.all([
+  [admin, coordinador, coordinador2, supervisor] = await Promise.all([
     sesion('admin'),
-    sesion('jefe'),
-    sesion('jefe'),
+    sesion('coordinador_logistica'),
+    sesion('coordinador_logistica'),
     sesion('supervisor'),
   ]);
 });
@@ -58,10 +58,10 @@ function cuerpoOrden(
 }
 
 describe('listar y ver: visibilidad por rol', () => {
-  it('el supervisor solo ve las órdenes con asignación activa; jefe y admin ven todas', async () => {
-    const asignada = await nuevaOrden(jefe.usuario.id);
-    const desasignada = await nuevaOrden(jefe.usuario.id);
-    const ajena = await nuevaOrden(jefe.usuario.id);
+  it('el supervisor solo ve las órdenes con asignación activa; coordinador y admin ven todas', async () => {
+    const asignada = await nuevaOrden(coordinador.usuario.id);
+    const desasignada = await nuevaOrden(coordinador.usuario.id);
+    const ajena = await nuevaOrden(coordinador.usuario.id);
     await asignar(asignada, supervisor.usuario.id, admin.usuario.id);
     await asignar(desasignada, supervisor.usuario.id, admin.usuario.id, 0);
 
@@ -71,7 +71,7 @@ describe('listar y ver: visibilidad por rol', () => {
     expect(delSupervisor).not.toContain(ajena);
     expect(delSupervisor).toEqual([...delSupervisor].sort());
 
-    for (const token of [jefe.token, admin.token]) {
+    for (const token of [coordinador.token, admin.token]) {
       const todas = await listarTodas(token);
       expect(todas).toEqual(expect.arrayContaining([asignada, desasignada, ajena]));
     }
@@ -85,15 +85,15 @@ describe('listar y ver: visibilidad por rol', () => {
         'NO_ENCONTRADO',
       );
     }
-    for (const token of [jefe.token, admin.token]) {
+    for (const token of [coordinador.token, admin.token]) {
       expect((await api(`/orders/${ajena}`, { token })).status).toBe(200);
     }
   });
 
   it('filtra por estado', async () => {
-    const planeada = await nuevaOrden(jefe.usuario.id, 'planeada');
-    const enProceso = await nuevaOrden(jefe.usuario.id, 'en_proceso');
-    const planeadas = await listarTodas(jefe.token, '&estado=planeada');
+    const planeada = await nuevaOrden(coordinador.usuario.id, 'planeada');
+    const enProceso = await nuevaOrden(coordinador.usuario.id, 'en_proceso');
+    const planeadas = await listarTodas(coordinador.token, '&estado=planeada');
     expect(planeadas).toContain(planeada);
     expect(planeadas).not.toContain(enProceso);
   });
@@ -101,7 +101,11 @@ describe('listar y ver: visibilidad por rol', () => {
   it.each(['estado=abierta', 'limite=0', 'limite=101', 'cursor=1'])(
     'rechaza la query %s con 400',
     async (query) => {
-      await esperarError(await api(`/orders?${query}`, { token: jefe.token }), 400, 'VALIDACION');
+      await esperarError(
+        await api(`/orders?${query}`, { token: coordinador.token }),
+        400,
+        'VALIDACION',
+      );
     },
   );
 
@@ -111,13 +115,13 @@ describe('listar y ver: visibilidad por rol', () => {
   });
 
   it('el id del detalle debe ser un UUID v7', async () => {
-    await esperarError(await api('/orders/abc', { token: jefe.token }), 400, 'VALIDACION');
+    await esperarError(await api('/orders/abc', { token: coordinador.token }), 400, 'VALIDACION');
   });
 });
 
 describe('detalle: consumo vs plan', () => {
   it('suma los consumos no rechazados en la unidad del plan y marca la tolerancia', async () => {
-    const orden = await nuevaOrden(jefe.usuario.id);
+    const orden = await nuevaOrden(coordinador.usuario.id);
     const arena = await nuevoMaterial({ nombre: 'A arena sílice' });
     const ferro = await nuevoMaterial({ nombre: 'B ferrosilicio' });
     const fuera = await nuevoMaterial({ nombre: 'C carbón coque', unidad: 'kg' });
@@ -131,8 +135,8 @@ describe('detalle: consumo vs plan', () => {
     await nuevoConsumo({ ...base, materialId: arena, cantidad: 50 }); // pendiente
     const aprobado = await nuevoConsumo({ ...base, materialId: arena, cantidad: 40.25 });
     const rechazado = await nuevoConsumo({ ...base, materialId: arena, cantidad: 30 });
-    await decidir(aprobado, jefe.usuario.id, 'aprobado');
-    await decidir(rechazado, jefe.usuario.id, 'rechazado');
+    await decidir(aprobado, admin.usuario.id, 'aprobado');
+    await decidir(rechazado, admin.usuario.id, 'rechazado');
     // 1,2 kg registrados contra un plan en gramos: 1200 g > 1000 g + 5 %.
     await nuevoConsumo({ ...base, materialId: ferro, cantidad: 1.2, cantidadPlan: 1200 });
     await nuevoConsumo({ ...base, materialId: fuera, cantidad: 3 });
@@ -175,7 +179,7 @@ describe('detalle: consumo vs plan', () => {
   });
 
   it('justo en el límite de la tolerancia no excede; un material sin consumos da 0', async () => {
-    const orden = await nuevaOrden(jefe.usuario.id);
+    const orden = await nuevaOrden(coordinador.usuario.id);
     const arena = await nuevoMaterial({ nombre: 'A arena' });
     const resina = await nuevoMaterial({ nombre: 'B resina', unidad: 'l' });
     await planear(orden, arena, 100, 'kg');
@@ -189,7 +193,7 @@ describe('detalle: consumo vs plan', () => {
       cantidad: 105,
     });
     const detalle = await (
-      await api(`/orders/${orden}`, { token: jefe.token })
+      await api(`/orders/${orden}`, { token: coordinador.token })
     ).json<DetalleOrden>();
     expect(detalle.materiales.map((m) => [m.consumido, m.excede_tolerancia])).toEqual([
       [105, false],
@@ -201,10 +205,10 @@ describe('detalle: consumo vs plan', () => {
 });
 
 describe('crear', () => {
-  it.each(['jefe', 'admin'] as const)(
+  it.each(['coordinador_logistica', 'admin'] as const)(
     'un %s crea una orden planeada con su plan y su auditoría (con order_id)',
     async (rol) => {
-      const actor = { jefe, admin }[rol];
+      const actor = { coordinador_logistica: coordinador, admin }[rol];
       const arena = await nuevoMaterial({ unidad: 'kg' });
       const resina = await nuevoMaterial({ unidad: 'l' });
       const antes = await ultimoSeq();
@@ -243,7 +247,7 @@ describe('crear', () => {
       });
 
       const detalle = await (
-        await api(`/orders/${orden.id}`, { token: jefe.token })
+        await api(`/orders/${orden.id}`, { token: coordinador.token })
       ).json<DetalleOrden>();
       expect(detalle.materiales.map((m) => m.material_id).sort()).toEqual([arena, resina].sort());
     },
@@ -256,10 +260,10 @@ describe('crear', () => {
       ...cuerpoOrden([{ material_id: arena, cantidad_planeada: 1, unidad: 'kg' }]),
       id,
     };
-    expect((await api('/orders', { token: jefe.token, body })).status).toBe(201);
+    expect((await api('/orders', { token: coordinador.token, body })).status).toBe(201);
     const antes = await ultimoSeq();
     const cuerpo = await esperarError(
-      await api('/orders', { token: jefe.token, body: { ...body, codigo: codigoOrden() } }),
+      await api('/orders', { token: coordinador.token, body: { ...body, codigo: codigoOrden() } }),
       409,
       'ID_DUPLICADO',
     );
@@ -270,11 +274,11 @@ describe('crear', () => {
   it('un código repetido responde 409 CONFLICTO sin dejar la orden ni su plan a medias', async () => {
     const arena = await nuevoMaterial();
     const body = cuerpoOrden([{ material_id: arena, cantidad_planeada: 10, unidad: 'kg' }]);
-    expect((await api('/orders', { token: jefe.token, body })).status).toBe(201);
+    expect((await api('/orders', { token: coordinador.token, body })).status).toBe(201);
     const id = uuidv7();
     const antes = await ultimoSeq();
     const cuerpo = await esperarError(
-      await api('/orders', { token: jefe2.token, body: { ...body, id } }),
+      await api('/orders', { token: coordinador2.token, body: { ...body, id } }),
       409,
       'CONFLICTO',
     );
@@ -296,7 +300,7 @@ describe('crear', () => {
     const noExiste = uuidv7();
     const cuerpo400 = await esperarError(
       await api('/orders', {
-        token: jefe.token,
+        token: coordinador.token,
         body: cuerpoOrden([
           { material_id: activo, cantidad_planeada: 1, unidad: 'kg' },
           { material_id: noExiste, cantidad_planeada: 1, unidad: 'kg' },
@@ -311,7 +315,7 @@ describe('crear', () => {
 
     const cuerpoInactivo = await esperarError(
       await api('/orders', {
-        token: jefe.token,
+        token: coordinador.token,
         body: cuerpoOrden([{ material_id: inactivo, cantidad_planeada: 1, unidad: 'kg' }]),
       }),
       422,
@@ -322,7 +326,7 @@ describe('crear', () => {
     for (const unidad of ['l', 'ml', 'und', 'm']) {
       const cuerpo = await esperarError(
         await api('/orders', {
-          token: jefe.token,
+          token: coordinador.token,
           body: cuerpoOrden([{ material_id: activo, cantidad_planeada: 1, unidad }]),
         }),
         422,
@@ -341,13 +345,17 @@ describe('crear', () => {
       cuerpoOrden([]),
       cuerpoOrden([plan, plan]),
     ]) {
-      await esperarError(await api('/orders', { token: jefe.token, body }), 400, 'VALIDACION');
+      await esperarError(
+        await api('/orders', { token: coordinador.token, body }),
+        400,
+        'VALIDACION',
+      );
     }
   });
 
   it('si un material se desactiva entre la lectura y la escritura: 409 y nada escrito', async () => {
     const arena = await nuevoMaterial();
-    const ctx = await contextoDe('jefe');
+    const ctx = await contextoDe('coordinador_logistica');
     const entrada = {
       codigo: codigoOrden(),
       linea: 'Moldeo',

@@ -119,7 +119,7 @@ describe('login en un navegador compartido (instalacion_id)', () => {
 
   it('las sesiones de A en otra instalación no se tocan', async () => {
     const a = await crearUsuarioConClave('supervisor');
-    const b = await crearUsuarioConClave('jefe');
+    const b = await crearUsuarioConClave('coordinador_logistica');
     const x = uuidv7();
     const y = uuidv7();
     const aEnX = await entrar(a, { instalacionId: x });

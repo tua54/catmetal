@@ -10,12 +10,19 @@ import {
   CODIGOS_ERROR_LISTA,
   ESTADO_HTTP_POR_CODIGO,
   MENSAJES_ERROR,
+  type Rol,
   uuidv7,
 } from '@catmetal/shared';
 import { env, exports } from 'cloudflare:workers';
 import { expect } from 'vitest';
 import { app } from '../src/app';
-import { BASE, crearUsuarioConClave, iniciarSesion, ORIGEN } from './auth-helpers';
+import {
+  BASE,
+  cabecerasCliente,
+  crearUsuarioConClave,
+  iniciarSesion,
+  ORIGEN,
+} from './auth-helpers';
 import {
   archivo,
   cuerpoConsumo,
@@ -44,35 +51,33 @@ import { crearUsuario } from './fixtures-db';
  * `supervisor` es el supervisor ASIGNADO a la orden del escenario; `supervisor_ajeno` es otro
  * supervisor sin asignación en esa orden.
  */
-export type Actor = 'sin_token' | 'supervisor' | 'supervisor_ajeno' | 'jefe' | 'admin';
+export type Actor = 'sin_token' | 'supervisor' | 'supervisor_ajeno' | 'coordinador' | 'admin';
 export type ActorConSesion = Exclude<Actor, 'sin_token'>;
 
 export const ACTORES: readonly Actor[] = [
   'sin_token',
   'supervisor',
   'supervisor_ajeno',
-  'jefe',
+  'coordinador',
   'admin',
 ];
 
 export interface Mundo {
   supervisor: SesionDeRol;
   supervisorAjeno: SesionDeRol;
-  jefe: SesionDeRol;
-  jefe2: SesionDeRol;
+  coordinador: SesionDeRol;
   admin: SesionDeRol;
 }
 
 /** Una sesión real (login por la API) por cada actor. */
 export async function crearMundo(): Promise<Mundo> {
-  const [supervisor, supervisorAjeno, jefe, jefe2, admin] = await Promise.all([
+  const [supervisor, supervisorAjeno, coordinador, admin] = await Promise.all([
     sesion('supervisor'),
     sesion('supervisor'),
-    sesion('jefe'),
-    sesion('jefe'),
+    sesion('coordinador_logistica'),
     sesion('admin'),
   ]);
-  return { supervisor, supervisorAjeno, jefe, jefe2, admin };
+  return { supervisor, supervisorAjeno, coordinador, admin };
 }
 
 export function sesionDe(m: Mundo, actor: ActorConSesion): SesionDeRol {
@@ -81,8 +86,8 @@ export function sesionDe(m: Mundo, actor: ActorConSesion): SesionDeRol {
       return m.supervisor;
     case 'supervisor_ajeno':
       return m.supervisorAjeno;
-    case 'jefe':
-      return m.jefe;
+    case 'coordinador':
+      return m.coordinador;
     case 'admin':
       return m.admin;
   }
@@ -95,7 +100,9 @@ export function tokenDe(m: Mundo, actor: Actor): string | undefined {
 
 /** Sesión nueva (propia) con el rol del actor, para los endpoints que cierran o rotan la sesión. */
 export async function sesionPropia(actor: ActorConSesion): Promise<SesionDeRol> {
-  return sesion(actor === 'jefe' ? 'jefe' : actor === 'admin' ? 'admin' : 'supervisor');
+  return sesion(
+    actor === 'coordinador' ? 'coordinador_logistica' : actor === 'admin' ? 'admin' : 'supervisor',
+  );
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -122,7 +129,8 @@ export interface OpcionesEnvio {
 }
 
 export async function enviar(p: Peticion, o: OpcionesEnvio = {}): Promise<Response> {
-  const headers = new Headers();
+  // Cliente vigente (`X-Version-Cliente`): desde la v2 el Worker exige la versión 3 (ADR 0031).
+  const headers = cabecerasCliente();
   const origen = o.origen === undefined ? ORIGEN : o.origen;
   if (origen !== null) {
     headers.set('Origin', origen);
@@ -368,7 +376,7 @@ export async function escena(
   m: Mundo,
   opciones: { estado?: 'planeada' | 'en_proceso' | 'finalizada'; asignado?: boolean } = {},
 ): Promise<Escena> {
-  const orden = await nuevaOrden(m.jefe.usuario.id, opciones.estado ?? 'en_proceso');
+  const orden = await nuevaOrden(m.coordinador.usuario.id, opciones.estado ?? 'en_proceso');
   const material = await nuevoMaterial({ unidad: 'kg', costo: 1500 });
   await planear(orden, material, 100, 'kg');
   await asignar(
@@ -380,14 +388,20 @@ export async function escena(
   return { orden, material };
 }
 
-/** Consumo pendiente (SQL directo) registrado por el supervisor o por el jefe del mundo. */
+/**
+ * Autor de un consumo creado por SQL directo. Desde la v2 solo el supervisor registra por la API
+ * (ADR 0031); `admin` simula un consumo "propio" del validador (un supervisor ascendido).
+ */
+export type AutorConsumo = 'supervisor' | 'admin';
+
+/** Consumo pendiente (SQL directo) registrado por el supervisor o por el admin del mundo. */
 export async function consumoPendiente(
   m: Mundo,
   e: Escena,
-  autor: 'supervisor' | 'jefe' = 'supervisor',
+  autor: AutorConsumo = 'supervisor',
   extra: { cantidad?: number } = {},
 ): Promise<string> {
-  const s = autor === 'jefe' ? m.jefe : m.supervisor;
+  const s = autor === 'admin' ? m.admin : m.supervisor;
   return nuevoConsumo({
     orderId: e.orden,
     materialId: e.material,
@@ -408,10 +422,10 @@ export interface ConNovedad {
 export async function consumoConNovedad(
   m: Mundo,
   e: Escena,
-  autor: 'supervisor' | 'jefe',
+  autor: AutorConsumo,
   subida: boolean,
 ): Promise<ConNovedad> {
-  const s = autor === 'jefe' ? m.jefe : m.supervisor;
+  const s = autor === 'admin' ? m.admin : m.supervisor;
   const consumo = await consumoPendiente(m, e, autor);
   const foto = await archivo('image/jpeg', jpeg());
   const novedad = await novedadOk(s.token, consumo, cuerpoNovedad(consumo, [foto]));
@@ -469,7 +483,7 @@ const OCULTO = 404;
 
 /** Mismo resultado para los cuatro actores con token. */
 function conTokenTodos(celda: Celda): Record<ActorConSesion, Celda> {
-  return { supervisor: celda, supervisor_ajeno: celda, jefe: celda, admin: celda };
+  return { supervisor: celda, supervisor_ajeno: celda, coordinador: celda, admin: celda };
 }
 
 const bodyFechado = (extra: Record<string, unknown>): Record<string, unknown> => ({
@@ -478,11 +492,7 @@ const bodyFechado = (extra: Record<string, unknown>): Record<string, unknown> =>
 });
 
 /** Consumo pendiente del supervisor con cuerpo de edición. */
-async function peticionEditar(
-  m: Mundo,
-  autor: 'supervisor' | 'jefe',
-  e?: Escena,
-): Promise<Peticion> {
+async function peticionEditar(m: Mundo, autor: AutorConsumo, e?: Escena): Promise<Peticion> {
   const escenaUsada = e ?? (await escena(m));
   const consumo = await consumoPendiente(m, escenaUsada, autor);
   return {
@@ -496,7 +506,7 @@ async function peticionEditar(
 async function peticionDecidir(
   m: Mundo,
   decision: 'approve' | 'reject',
-  autor: 'supervisor' | 'jefe',
+  autor: AutorConsumo,
 ): Promise<Peticion> {
   const e = await escena(m);
   const consumo = await consumoPendiente(m, e, autor);
@@ -512,7 +522,7 @@ async function peticionDecidir(
   };
 }
 
-async function peticionSubirEvidencia(m: Mundo, autor: 'supervisor' | 'jefe'): Promise<Peticion> {
+async function peticionSubirEvidencia(m: Mundo, autor: AutorConsumo): Promise<Peticion> {
   const e = await escena(m);
   const datos = await consumoConNovedad(m, e, autor, false);
   return {
@@ -526,7 +536,7 @@ async function peticionSubirEvidencia(m: Mundo, autor: 'supervisor' | 'jefe'): P
 async function peticionNovedad(
   m: Mundo,
   e?: Escena,
-  autor: 'supervisor' | 'jefe' = 'supervisor',
+  autor: AutorConsumo = 'supervisor',
 ): Promise<Peticion> {
   const escenaUsada = e ?? (await escena(m));
   const consumo = await consumoPendiente(m, escenaUsada, autor);
@@ -670,7 +680,7 @@ export const FILAS: readonly FilaDeRuta[] = [
       sin_token: SIN_TOKEN,
       supervisor: DENEGADO,
       supervisor_ajeno: DENEGADO,
-      jefe: DENEGADO,
+      coordinador: DENEGADO,
       admin: 200,
     },
     preparar: () => Promise.resolve({ metodo: 'GET', ruta: '/users' }),
@@ -683,7 +693,7 @@ export const FILAS: readonly FilaDeRuta[] = [
       sin_token: SIN_TOKEN,
       supervisor: DENEGADO,
       supervisor_ajeno: DENEGADO,
-      jefe: DENEGADO,
+      coordinador: DENEGADO,
       admin: 201,
     },
     preparar: () =>
@@ -706,7 +716,7 @@ export const FILAS: readonly FilaDeRuta[] = [
       sin_token: SIN_TOKEN,
       supervisor: DENEGADO,
       supervisor_ajeno: DENEGADO,
-      jefe: DENEGADO,
+      coordinador: DENEGADO,
       admin: 200,
     },
     preparar: async () => {
@@ -731,7 +741,7 @@ export const FILAS: readonly FilaDeRuta[] = [
       sin_token: SIN_TOKEN,
       supervisor: DENEGADO,
       supervisor_ajeno: DENEGADO,
-      jefe: DENEGADO,
+      coordinador: DENEGADO,
       admin: 201,
     },
     preparar: () =>
@@ -754,7 +764,7 @@ export const FILAS: readonly FilaDeRuta[] = [
       sin_token: SIN_TOKEN,
       supervisor: DENEGADO,
       supervisor_ajeno: DENEGADO,
-      jefe: DENEGADO,
+      coordinador: DENEGADO,
       admin: 200,
     },
     preparar: async () => {
@@ -777,7 +787,7 @@ export const FILAS: readonly FilaDeRuta[] = [
       sin_token: SIN_TOKEN,
       supervisor: DENEGADO,
       supervisor_ajeno: DENEGADO,
-      jefe: DENEGADO,
+      coordinador: DENEGADO,
       admin: 200,
     },
     preparar: () =>
@@ -793,7 +803,7 @@ export const FILAS: readonly FilaDeRuta[] = [
     metodo: 'GET',
     ruta: '/orders',
     regla:
-      '§3 fila "Ver órdenes": supervisor solo asignadas (filtra, no deniega); jefe y admin todas',
+      '§3 fila "Ver órdenes": supervisor solo asignadas (filtra, no deniega); coordinador y admin todas',
     esperado: { sin_token: SIN_TOKEN, ...conTokenTodos(200) },
     preparar: async (m) => {
       await escena(m);
@@ -808,7 +818,7 @@ export const FILAS: readonly FilaDeRuta[] = [
       sin_token: SIN_TOKEN,
       supervisor: 200,
       supervisor_ajeno: OCULTO,
-      jefe: 200,
+      coordinador: 200,
       admin: 200,
     },
     preparar: (m) => peticionDeOrden(m, 'GET', ''),
@@ -816,12 +826,12 @@ export const FILAS: readonly FilaDeRuta[] = [
   {
     metodo: 'POST',
     ruta: '/orders',
-    regla: '§3 fila "Crear / iniciar / finalizar orden": jefe y admin',
+    regla: '§3 fila "Crear / iniciar / finalizar orden": coordinador y admin',
     esperado: {
       sin_token: SIN_TOKEN,
       supervisor: DENEGADO,
       supervisor_ajeno: DENEGADO,
-      jefe: 201,
+      coordinador: 201,
       admin: 201,
     },
     preparar: () => peticionCrearOrden(),
@@ -830,12 +840,12 @@ export const FILAS: readonly FilaDeRuta[] = [
     metodo: 'POST',
     ruta: '/orders/:id/start',
     regla:
-      '§3 fila "Crear / iniciar / finalizar orden": jefe y admin (el supervisor, aun asignado, no)',
+      '§3 fila "Crear / iniciar / finalizar orden": coordinador y admin (el supervisor, aun asignado, no)',
     esperado: {
       sin_token: SIN_TOKEN,
       supervisor: DENEGADO,
       supervisor_ajeno: DENEGADO,
-      jefe: 200,
+      coordinador: 200,
       admin: 200,
     },
     preparar: (m) => peticionIniciar(m),
@@ -843,12 +853,13 @@ export const FILAS: readonly FilaDeRuta[] = [
   {
     metodo: 'POST',
     ruta: '/orders/:id/finish',
-    regla: '§3 fila "Crear / iniciar / finalizar orden": jefe y admin (sin pendientes, sin force)',
+    regla:
+      '§3 fila "Crear / iniciar / finalizar orden": coordinador y admin (sin pendientes, sin force)',
     esperado: {
       sin_token: SIN_TOKEN,
       supervisor: DENEGADO,
       supervisor_ajeno: DENEGADO,
-      jefe: 200,
+      coordinador: 200,
       admin: 200,
     },
     preparar: (m) => peticionFinalizar(m),
@@ -856,12 +867,12 @@ export const FILAS: readonly FilaDeRuta[] = [
   {
     metodo: 'PUT',
     ruta: '/orders/:id/supervisors',
-    regla: '§3 fila "Gestionar … asignaciones": solo admin (el jefe no asigna)',
+    regla: '§3 fila "Gestionar … asignaciones": solo admin (el coordinador no asigna)',
     esperado: {
       sin_token: SIN_TOKEN,
       supervisor: DENEGADO,
       supervisor_ajeno: DENEGADO,
-      jefe: DENEGADO,
+      coordinador: DENEGADO,
       admin: 200,
     },
     preparar: (m) => peticionAsignar(m),
@@ -872,12 +883,12 @@ export const FILAS: readonly FilaDeRuta[] = [
     metodo: 'GET',
     ruta: '/orders/:id/consumptions',
     regla:
-      '§3 "Ver órdenes" + ADR 0005 regla 2: el supervisor ajeno sin consumos propios recibe 404; jefe y admin ven todo',
+      '§3 "Ver órdenes" + ADR 0005 regla 2: el supervisor ajeno sin consumos propios recibe 404; coordinador y admin ven todo',
     esperado: {
       sin_token: SIN_TOKEN,
       supervisor: 200,
       supervisor_ajeno: OCULTO,
-      jefe: 200,
+      coordinador: 200,
       admin: 200,
     },
     preparar: (m) => peticionDeOrden(m, 'GET', '/consumptions'),
@@ -886,12 +897,12 @@ export const FILAS: readonly FilaDeRuta[] = [
     metodo: 'POST',
     ruta: '/consumptions',
     regla:
-      '§3 fila "Registrar consumo": supervisor en órdenes asignadas en proceso, jefe en cualquiera, admin nunca',
+      'ADR 0031 "Registrar consumo": solo el supervisor, en órdenes asignadas en proceso; coordinador y admin nunca',
     esperado: {
       sin_token: SIN_TOKEN,
       supervisor: 201,
       supervisor_ajeno: OCULTO,
-      jefe: 201,
+      coordinador: DENEGADO,
       admin: DENEGADO,
     },
     preparar: async (m) => {
@@ -908,12 +919,12 @@ export const FILAS: readonly FilaDeRuta[] = [
     metodo: 'PATCH',
     ruta: '/consumptions/:id',
     regla:
-      '§3 fila "Editar consumo propio pendiente": solo el supervisor autor; otro supervisor no ve el consumo (404); jefe y admin no editan',
+      '§3 fila "Editar consumo propio pendiente": solo el supervisor autor; otro supervisor no ve el consumo (404); coordinador y admin no editan',
     esperado: {
       sin_token: SIN_TOKEN,
       supervisor: 200,
       supervisor_ajeno: OCULTO,
-      jefe: DENEGADO,
+      coordinador: DENEGADO,
       admin: DENEGADO,
     },
     preparar: (m) => peticionEditar(m, 'supervisor'),
@@ -922,12 +933,12 @@ export const FILAS: readonly FilaDeRuta[] = [
     metodo: 'POST',
     ruta: '/consumptions/:id/incident',
     regla:
-      '§3 fila "Registrar novedad + evidencia": el autor del consumo o un jefe; admin nunca; supervisor ajeno 404',
+      'ADR 0031 "Registrar novedad + evidencia": solo el supervisor autor del consumo; coordinador y admin nunca; supervisor ajeno 404',
     esperado: {
       sin_token: SIN_TOKEN,
       supervisor: 201,
       supervisor_ajeno: OCULTO,
-      jefe: 201,
+      coordinador: DENEGADO,
       admin: DENEGADO,
     },
     preparar: (m) => peticionNovedad(m),
@@ -936,12 +947,12 @@ export const FILAS: readonly FilaDeRuta[] = [
     metodo: 'PUT',
     ruta: '/evidences/:id',
     regla:
-      'plan "Evidencia": solo quien registró la novedad sube la foto (otro supervisor o el jefe → 403); admin sin permiso',
+      'plan "Evidencia": solo quien registró la novedad sube la foto (otro supervisor → 403); coordinador y admin sin permiso (ADR 0031)',
     esperado: {
       sin_token: SIN_TOKEN,
       supervisor: 200,
       supervisor_ajeno: DENEGADO,
-      jefe: DENEGADO,
+      coordinador: DENEGADO,
       admin: DENEGADO,
     },
     preparar: (m) => peticionSubirEvidencia(m, 'supervisor'),
@@ -950,12 +961,12 @@ export const FILAS: readonly FilaDeRuta[] = [
     metodo: 'GET',
     ruta: '/evidences/:id',
     regla:
-      'plan "Evidencia": permiso de lectura del consumo; supervisor ajeno 404; jefe y admin ven todo',
+      'plan "Evidencia": permiso de lectura del consumo; supervisor ajeno 404; coordinador y admin ven todo',
     esperado: {
       sin_token: SIN_TOKEN,
       supervisor: 200,
       supervisor_ajeno: OCULTO,
-      jefe: 200,
+      coordinador: 200,
       admin: 200,
     },
     preparar: (m) => peticionDescargar(m),
@@ -965,13 +976,13 @@ export const FILAS: readonly FilaDeRuta[] = [
   {
     metodo: 'GET',
     ruta: '/validations/queue',
-    regla: '§3 fila "Aprobar / rechazar consumo": la cola es solo del jefe',
+    regla: 'ADR 0031 "Aprobar / rechazar consumo": la cola es solo del admin',
     esperado: {
       sin_token: SIN_TOKEN,
       supervisor: DENEGADO,
       supervisor_ajeno: DENEGADO,
-      jefe: 200,
-      admin: DENEGADO,
+      coordinador: DENEGADO,
+      admin: 200,
     },
     preparar: async (m) => {
       const e = await escena(m);
@@ -982,26 +993,26 @@ export const FILAS: readonly FilaDeRuta[] = [
   {
     metodo: 'POST',
     ruta: '/consumptions/:id/approve',
-    regla: '§3 fila "Aprobar / rechazar consumo": solo el jefe (sobre consumos ajenos)',
+    regla: 'ADR 0031 "Aprobar / rechazar consumo": solo el admin (sobre consumos ajenos)',
     esperado: {
       sin_token: SIN_TOKEN,
       supervisor: DENEGADO,
       supervisor_ajeno: DENEGADO,
-      jefe: 201,
-      admin: DENEGADO,
+      coordinador: DENEGADO,
+      admin: 201,
     },
     preparar: (m) => peticionDecidir(m, 'approve', 'supervisor'),
   },
   {
     metodo: 'POST',
     ruta: '/consumptions/:id/reject',
-    regla: '§3 fila "Aprobar / rechazar consumo": solo el jefe (sobre consumos ajenos)',
+    regla: 'ADR 0031 "Aprobar / rechazar consumo": solo el admin (sobre consumos ajenos)',
     esperado: {
       sin_token: SIN_TOKEN,
       supervisor: DENEGADO,
       supervisor_ajeno: DENEGADO,
-      jefe: 201,
-      admin: DENEGADO,
+      coordinador: DENEGADO,
+      admin: 201,
     },
     preparar: (m) => peticionDecidir(m, 'reject', 'supervisor'),
   },
@@ -1016,7 +1027,7 @@ export const FILAS: readonly FilaDeRuta[] = [
       sin_token: SIN_TOKEN,
       supervisor: 200,
       supervisor_ajeno: { estado: 403, code: 'AUTOR_NO_COINCIDE' },
-      jefe: { estado: 403, code: 'AUTOR_NO_COINCIDE' },
+      coordinador: { estado: 403, code: 'AUTOR_NO_COINCIDE' },
       admin: { estado: 403, code: 'AUTOR_NO_COINCIDE' },
     },
     preparar: async (m) => {
@@ -1059,7 +1070,7 @@ export const FILAS: readonly FilaDeRuta[] = [
     metodo: 'GET',
     ruta: '/audit',
     regla:
-      '§3 fila "Ver auditoría": jefe y admin todo; supervisor solo lo propio (filtra, no deniega)',
+      '§3 fila "Ver auditoría": coordinador y admin todo; supervisor solo lo propio (filtra, no deniega)',
     esperado: { sin_token: SIN_TOKEN, ...conTokenTodos(200) },
     preparar: () => Promise.resolve({ metodo: 'GET', ruta: '/audit' }),
   },
@@ -1072,7 +1083,7 @@ export const FILAS: readonly FilaDeRuta[] = [
       sin_token: SIN_TOKEN,
       supervisor: 200,
       supervisor_ajeno: OCULTO,
-      jefe: 200,
+      coordinador: 200,
       admin: 200,
     },
     preparar: (m) => peticionDeOrden(m, 'GET', '/audit'),
@@ -1081,12 +1092,12 @@ export const FILAS: readonly FilaDeRuta[] = [
     metodo: 'GET',
     ruta: '/reports/orders/:id/summary',
     regla:
-      'plan "Reportes": jefe y admin cualquier orden; supervisor solo asignada activa; lo demás 404',
+      'plan "Reportes": coordinador y admin cualquier orden; supervisor solo asignada activa; lo demás 404',
     esperado: {
       sin_token: SIN_TOKEN,
       supervisor: 200,
       supervisor_ajeno: OCULTO,
-      jefe: 200,
+      coordinador: 200,
       admin: 200,
     },
     preparar: (m) => peticionDeReporte(m, '/summary'),
@@ -1099,7 +1110,7 @@ export const FILAS: readonly FilaDeRuta[] = [
       sin_token: SIN_TOKEN,
       supervisor: 200,
       supervisor_ajeno: OCULTO,
-      jefe: 200,
+      coordinador: 200,
       admin: 200,
     },
     preparar: (m) => peticionDeReporte(m, '/export.csv'),
@@ -1109,37 +1120,31 @@ export const FILAS: readonly FilaDeRuta[] = [
   {
     metodo: 'POST',
     ruta: '/consumptions/:id/approve',
-    variante: 'consumo propio del jefe',
-    regla: '§3 "Aprobar / rechazar consumo": nunca uno propio (P1: aunque sea el único jefe)',
-    esperado: { jefe: { estado: 403, code: 'AUTOAPROBACION' } },
-    preparar: (m) => peticionDecidir(m, 'approve', 'jefe'),
+    variante: 'consumo propio del admin',
+    regla: '§3 "Aprobar / rechazar consumo": nunca uno propio (P1: aunque sea el único admin)',
+    esperado: { admin: { estado: 403, code: 'AUTOAPROBACION' } },
+    preparar: (m) => peticionDecidir(m, 'approve', 'admin'),
   },
   {
     metodo: 'POST',
     ruta: '/consumptions/:id/reject',
-    variante: 'consumo propio del jefe',
+    variante: 'consumo propio del admin',
     regla: '§3 "Aprobar / rechazar consumo": nunca uno propio (P1)',
-    esperado: { jefe: { estado: 403, code: 'AUTOAPROBACION' } },
-    preparar: (m) => peticionDecidir(m, 'reject', 'jefe'),
+    esperado: { admin: { estado: 403, code: 'AUTOAPROBACION' } },
+    preparar: (m) => peticionDecidir(m, 'reject', 'admin'),
   },
   {
     metodo: 'PATCH',
     ruta: '/consumptions/:id',
-    variante: 'consumo propio del jefe',
+    variante: 'consumo propio del admin',
     regla:
-      '§3 "Editar consumo propio pendiente": solo supervisor (P3); el jefe no edita ni el suyo',
-    esperado: { jefe: DENEGADO },
-    preparar: (m) => peticionEditar(m, 'jefe'),
+      '§3 "Editar consumo propio pendiente": solo supervisor (P3); el admin no edita ni el suyo',
+    esperado: { admin: DENEGADO },
+    preparar: (m) => peticionEditar(m, 'admin'),
   },
-  {
-    metodo: 'PUT',
-    ruta: '/evidences/:id',
-    variante: 'novedad registrada por el jefe',
-    regla:
-      'plan "Evidencia": sube la foto quien registró la novedad (aquí el jefe); el supervisor no',
-    esperado: { jefe: 200, supervisor: DENEGADO },
-    preparar: (m) => peticionSubirEvidencia(m, 'jefe'),
-  },
+  // La variante "novedad registrada por el jefe" de la v1 desaparece: desde la v2 solo el supervisor
+  // registra novedades de consumo (ADR 0031), así que ninguna novedad tiene un autor de otro rol.
+  // La regla de la foto (solo la sube quien registró la novedad) la sigue cubriendo la fila base.
   {
     metodo: 'GET',
     ruta: '/orders/:id',
@@ -1242,7 +1247,7 @@ export const FILAS: readonly FilaDeRuta[] = [
     variante: 'alcance orden',
     regla:
       'plan de la Fase 3: el snapshot de una orden exige verla; supervisor no asignado → 404 (no se revela)',
-    esperado: { supervisor: 200, supervisor_ajeno: OCULTO, jefe: 200, admin: 200 },
+    esperado: { supervisor: 200, supervisor_ajeno: OCULTO, coordinador: 200, admin: 200 },
     preparar: async (m) => {
       const e = await escena(m);
       return {
@@ -1291,7 +1296,7 @@ export function buscarFila(metodo: string, ruta: string, variante?: string): Fil
 }
 
 /** Usuario con sesión real y un refresh token vigente (para probar la revocación). */
-export async function usuarioConSesion(rol: 'supervisor' | 'jefe' | 'admin') {
+export async function usuarioConSesion(rol: Rol) {
   const usuario = await crearUsuarioConClave(rol);
   const sesionIniciada = await iniciarSesion(usuario);
   return { usuario, sesion: sesionIniciada };

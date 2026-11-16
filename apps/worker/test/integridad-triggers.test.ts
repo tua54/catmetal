@@ -120,7 +120,10 @@ describe('nada se borra (<tabla>_no_delete)', () => {
     ['users', async () => ['id = ?', [await crearUsuario()]]],
     ['devices', async () => ['id = ?', [await crearDispositivo(await crearUsuario())]]],
     ['materials', async () => ['id = ?', [await crearMaterial()]]],
-    ['production_orders', async () => ['id = ?', [await crearOrden(await crearUsuario('jefe'))]]],
+    [
+      'production_orders',
+      async () => ['id = ?', [await crearOrden(await crearUsuario('coordinador_logistica'))]],
+    ],
     [
       'order_supervisors',
       async () => {
@@ -128,7 +131,7 @@ describe('nada se borra (<tabla>_no_delete)', () => {
         await insertar('order_supervisors', {
           order_id: e.orden,
           user_id: e.supervisor,
-          asignado_por: e.jefe,
+          asignado_por: e.admin,
           created_at: ahora(),
           updated_at: ahora(),
         });
@@ -171,7 +174,7 @@ describe('nada se borra (<tabla>_no_delete)', () => {
       async () => {
         const e = await crearEscenario();
         const consumo = await crearConsumo(e);
-        await decidir(consumo, e.jefe, 'aprobado');
+        await decidir(consumo, e.admin, 'aprobado');
         const v = await fila<{ id: string }>(
           'SELECT id FROM validations WHERE consumption_id = ?',
           consumo,
@@ -252,9 +255,9 @@ describe('consumptions', () => {
   });
 
   it.each([
-    ['registrado_por', (e: Escenario) => Promise.resolve(e.jefe)],
-    ['device_id', (e: Escenario) => Promise.resolve(e.dispositivoJefe)],
-    ['order_id', (e: Escenario) => crearOrden(e.jefe)],
+    ['registrado_por', (e: Escenario) => Promise.resolve(e.admin)],
+    ['device_id', (e: Escenario) => Promise.resolve(e.dispositivoAdmin)],
+    ['order_id', (e: Escenario) => crearOrden(e.admin)],
     ['client_created_at', () => Promise.resolve('2020-01-01T00:00:00.000Z')],
     ['server_received_at', () => Promise.resolve('2020-01-01T00:00:00.000Z')],
     ['created_at', () => Promise.resolve('2020-01-01T00:00:00.000Z')],
@@ -274,7 +277,7 @@ describe('consumptions', () => {
   it('cambiar corrige_a falla (autoría inmutable)', async () => {
     const e = await crearEscenario();
     const rechazado = await crearConsumo(e);
-    await decidir(rechazado, e.jefe, 'rechazado');
+    await decidir(rechazado, e.admin, 'rechazado');
     const id = await crearConsumo(e);
     await expect(
       ejecutar(
@@ -303,7 +306,7 @@ describe('consumptions', () => {
     // "rechazado" lo frena consumptions_decidido_inmutable.
     await expect(
       env.DB.batch([
-        sentenciaInsert('validations', valoresValidacion(id, e.jefe, 'aprobado')),
+        sentenciaInsert('validations', valoresValidacion(id, e.admin, 'aprobado')),
         sentenciaDecidir(id, 'rechazado'),
       ]),
     ).rejects.toThrow(/aprobado o rechazado es inmutable|solo cambia con su validación/);
@@ -321,7 +324,7 @@ describe('consumptions', () => {
       const e = await crearEscenario();
       const id = await crearConsumo(e);
       const motivo = decision === 'rechazado' ? 'No corresponde al lote' : null;
-      const validacion = valoresValidacion(id, e.jefe, decision, motivo);
+      const validacion = valoresValidacion(id, e.admin, decision, motivo);
       await insertar('validations', validacion);
       expect(
         await fila('SELECT estado, version, updated_at FROM consumptions WHERE id = ?', id),
@@ -334,7 +337,7 @@ describe('consumptions', () => {
     const id = await crearConsumo(e);
     await expect(
       env.DB.batch([
-        sentenciaInsert('validations', valoresValidacion(id, e.jefe, 'aprobado')),
+        sentenciaInsert('validations', valoresValidacion(id, e.admin, 'aprobado')),
         sentenciaDecidir(id, 'aprobado'),
       ]),
     ).rejects.toThrow(/aprobado o rechazado es inmutable/);
@@ -345,7 +348,7 @@ describe('consumptions', () => {
     async (decision) => {
       const e = await crearEscenario();
       const id = await crearConsumo(e);
-      await decidir(id, e.jefe, decision);
+      await decidir(id, e.admin, decision);
       const otroMaterial = await crearMaterial();
       const cambios: [string, string | number][] = [
         ['cantidad', 99],
@@ -384,7 +387,7 @@ describe('consumptions', () => {
   it('corrige_a a un consumo rechazado funciona', async () => {
     const e = await crearEscenario();
     const rechazado = await crearConsumo(e);
-    await decidir(rechazado, e.jefe, 'rechazado');
+    await decidir(rechazado, e.admin, 'rechazado');
     const correccion = await crearConsumo(e, { corrige_a: rechazado });
     expect(await fila('SELECT corrige_a FROM consumptions WHERE id = ?', correccion)).toEqual({
       corrige_a: rechazado,
@@ -395,7 +398,7 @@ describe('consumptions', () => {
     const e = await crearEscenario();
     const pendiente = await crearConsumo(e);
     const aprobado = await crearConsumo(e);
-    await decidir(aprobado, e.jefe, 'aprobado');
+    await decidir(aprobado, e.admin, 'aprobado');
     for (const objetivo of [pendiente, aprobado]) {
       await expect(crearConsumo(e, { corrige_a: objetivo })).rejects.toThrow(
         /corrige_a solo puede apuntar a un consumo rechazado/,
@@ -411,7 +414,7 @@ describe('consumptions', () => {
   it('dos correcciones del mismo rechazado fallan (índice único parcial)', async () => {
     const e = await crearEscenario();
     const rechazado = await crearConsumo(e);
-    await decidir(rechazado, e.jefe, 'rechazado');
+    await decidir(rechazado, e.admin, 'rechazado');
     await crearConsumo(e, { corrige_a: rechazado });
     await expect(crearConsumo(e, { corrige_a: rechazado })).rejects.toThrow(
       /UNIQUE constraint failed: consumptions\.corrige_a/,
@@ -433,24 +436,25 @@ describe('consumptions', () => {
 describe('validations', () => {
   it('autoaprobación falla (S9)', async () => {
     const e = await crearEscenario();
-    // El jefe registra un consumo y lo intenta aprobar él mismo.
-    const id = await crearConsumo(e, { registrado_por: e.jefe, device_id: e.dispositivoJefe });
+    // El admin aparece como autor de un consumo (por ejemplo, era supervisor y le cambiaron el rol)
+    // y lo intenta aprobar él mismo.
+    const id = await crearConsumo(e, { registrado_por: e.admin, device_id: e.dispositivoAdmin });
     await expect(
-      insertar('validations', valoresValidacion(id, e.jefe, 'aprobado')),
+      insertar('validations', valoresValidacion(id, e.admin, 'aprobado')),
     ).rejects.toThrow(/nadie valida un consumo que registró/);
     await expect(
-      insertar('validations', valoresValidacion(id, e.jefe, 'rechazado', 'Error mío')),
+      insertar('validations', valoresValidacion(id, e.admin, 'rechazado', 'Error mío')),
     ).rejects.toThrow(/nadie valida un consumo que registró/);
   });
 
   it('aprobar con requiere_novedad = 1 sin novedad falla; con novedad funciona', async () => {
     const e = await crearEscenario();
     const id = await crearConsumo(e, { requiere_novedad: 1 });
-    await expect(decidir(id, e.jefe, 'aprobado')).rejects.toThrow(
+    await expect(decidir(id, e.admin, 'aprobado')).rejects.toThrow(
       /no se aprueba un consumo que requiere novedad/,
     );
     await crearNovedad(id, e.supervisor);
-    await decidir(id, e.jefe, 'aprobado');
+    await decidir(id, e.admin, 'aprobado');
     expect(await fila('SELECT estado FROM consumptions WHERE id = ?', id)).toEqual({
       estado: 'aprobado',
     });
@@ -459,7 +463,7 @@ describe('validations', () => {
   it('rechazar con requiere_novedad = 1 sin novedad sí se permite', async () => {
     const e = await crearEscenario();
     const id = await crearConsumo(e, { requiere_novedad: 1 });
-    await decidir(id, e.jefe, 'rechazado');
+    await decidir(id, e.admin, 'rechazado');
     expect(await fila('SELECT estado FROM consumptions WHERE id = ?', id)).toEqual({
       estado: 'rechazado',
     });
@@ -469,34 +473,34 @@ describe('validations', () => {
     const e = await crearEscenario();
     const id = await crearConsumo(e);
     await expect(
-      insertar('validations', valoresValidacion(id, e.jefe, 'rechazado', null)),
+      insertar('validations', valoresValidacion(id, e.admin, 'rechazado', null)),
     ).rejects.toThrow(/validations_motivo_si_rechaza/);
     await expect(
-      insertar('validations', valoresValidacion(id, e.jefe, 'rechazado', 'ok')),
+      insertar('validations', valoresValidacion(id, e.admin, 'rechazado', 'ok')),
     ).rejects.toThrow(/validations_motivo_si_rechaza/);
   });
 
   it('una segunda validación del mismo consumo falla', async () => {
     const e = await crearEscenario();
-    const otroJefe = await crearUsuario('jefe');
+    const otroAdmin = await crearUsuario('admin');
     const id = await crearConsumo(e);
-    await decidir(id, e.jefe, 'aprobado');
+    await decidir(id, e.admin, 'aprobado');
     // Contra un consumo ya decidido, el trigger lo detiene antes que el índice único.
     await expect(
-      insertar('validations', valoresValidacion(id, otroJefe, 'rechazado', 'Cambio de opinión')),
+      insertar('validations', valoresValidacion(id, otroAdmin, 'rechazado', 'Cambio de opinión')),
     ).rejects.toThrow(/solo se validan consumos pendientes/);
   });
 
   it('dos validaciones en el mismo batch: la segunda falla y no queda ninguna', async () => {
     const e = await crearEscenario();
-    const otroJefe = await crearUsuario('jefe');
+    const otroAdmin = await crearUsuario('admin');
     const id = await crearConsumo(e);
     // Desde la ADR 0010 la primera ya deja el consumo decidido, así que la segunda la frena el
     // BEFORE INSERT (validations_reglas) antes de llegar al índice único, que queda como respaldo.
     await expect(
       env.DB.batch([
-        sentenciaInsert('validations', valoresValidacion(id, e.jefe, 'aprobado')),
-        sentenciaInsert('validations', valoresValidacion(id, otroJefe, 'aprobado')),
+        sentenciaInsert('validations', valoresValidacion(id, e.admin, 'aprobado')),
+        sentenciaInsert('validations', valoresValidacion(id, otroAdmin, 'aprobado')),
       ]),
     ).rejects.toThrow(
       /solo se validan consumos pendientes|UNIQUE constraint failed: validations\.consumption_id/,
@@ -510,7 +514,7 @@ describe('validations', () => {
   it('UPDATE de una validación falla', async () => {
     const e = await crearEscenario();
     const id = await crearConsumo(e);
-    await decidir(id, e.jefe, 'rechazado');
+    await decidir(id, e.admin, 'rechazado');
     await expect(
       ejecutar(`UPDATE validations SET motivo = 'Otro motivo' WHERE consumption_id = ?`, id),
     ).rejects.toThrow(/validations es inmutable/);
@@ -640,8 +644,8 @@ describe('evidences', () => {
 
 describe('production_orders', () => {
   it.each(['finalizada', 'cancelada'])('una orden %s no vuelve a en_proceso', async (estado) => {
-    const jefe = await crearUsuario('jefe');
-    const orden = await crearOrden(jefe, estado);
+    const coordinador = await crearUsuario('coordinador_logistica');
+    const orden = await crearOrden(coordinador, estado);
     await expect(
       ejecutar(`UPDATE production_orders SET estado = 'en_proceso' WHERE id = ?`, orden),
       // Lo frenan production_orders_estado_terminal y production_orders_transicion (orden de disparo
@@ -655,8 +659,8 @@ describe('production_orders', () => {
   });
 
   it('planeada → en_proceso → finalizada funciona y otros campos se pueden actualizar', async () => {
-    const jefe = await crearUsuario('jefe');
-    const orden = await crearOrden(jefe, 'planeada');
+    const coordinador = await crearUsuario('coordinador_logistica');
+    const orden = await crearOrden(coordinador, 'planeada');
     await ejecutar(
       `UPDATE production_orders SET estado = 'en_proceso', fecha_inicio = ? WHERE id = ?`,
       ahora(),
@@ -676,7 +680,7 @@ describe('production_orders', () => {
 
   it('un consumo tardío en una orden finalizada se acepta (registro_tardio = 1)', async () => {
     const e = await crearEscenario();
-    const orden = await crearOrden(e.jefe, 'finalizada');
+    const orden = await crearOrden(e.admin, 'finalizada');
     const id = await crearConsumo({ ...e, orden }, { registro_tardio: 1 });
     expect(await fila('SELECT registro_tardio, estado FROM consumptions WHERE id = ?', id)).toEqual(
       {
@@ -690,7 +694,7 @@ describe('production_orders', () => {
 describe('un batch de negocio + auditoría que choca con un trigger no deja nada', () => {
   it('aprobar con autoaprobación revierte también la auditoría', async () => {
     const e = await crearEscenario();
-    const id = await crearConsumo(e, { registrado_por: e.jefe, device_id: e.dispositivoJefe });
+    const id = await crearConsumo(e, { registrado_por: e.admin, device_id: e.dispositivoAdmin });
     const auditoria = uuidv7();
     await expect(
       env.DB.batch([
@@ -703,7 +707,7 @@ describe('un batch de negocio + auditoría que choca con un trigger no deja nada
           created_at: ahora(),
           updated_at: ahora(),
         }),
-        sentenciaInsert('validations', valoresValidacion(id, e.jefe, 'aprobado')),
+        sentenciaInsert('validations', valoresValidacion(id, e.admin, 'aprobado')),
       ]),
     ).rejects.toThrow(/nadie valida un consumo que registró/);
     expect(await fila('SELECT id FROM audit_log WHERE id = ?', auditoria)).toBeNull();
@@ -755,16 +759,16 @@ describe('consumptions_insercion_valida (H3)', () => {
 
   it('rechaza un dispositivo que no es de quien registra', async () => {
     const e = await crearEscenario();
-    await expect(crearConsumo(e, { device_id: e.dispositivoJefe })).rejects.toThrow(
+    await expect(crearConsumo(e, { device_id: e.dispositivoAdmin })).rejects.toThrow(
       /el dispositivo no pertenece a quien registra/,
     );
   });
 
   it('rechaza una corrección de un rechazado de otra orden', async () => {
     const e = await crearEscenario();
-    const otraOrden = await crearOrden(e.jefe);
+    const otraOrden = await crearOrden(e.admin);
     const rechazado = await crearConsumo({ ...e, orden: otraOrden });
-    await decidir(rechazado, e.jefe, 'rechazado');
+    await decidir(rechazado, e.admin, 'rechazado');
     await expect(crearConsumo(e, { corrige_a: rechazado })).rejects.toThrow(
       /corrige_a debe ser un consumo de la misma orden/,
     );
@@ -783,7 +787,7 @@ describe('consumptions_validado_no_se_edita (H1)', () => {
     const id = await crearConsumo(e);
     await ejecutar('DROP TRIGGER validations_aplica_decision');
     try {
-      await insertar('validations', valoresValidacion(id, e.jefe, 'aprobado'));
+      await insertar('validations', valoresValidacion(id, e.admin, 'aprobado'));
       expect(await fila('SELECT estado FROM consumptions WHERE id = ?', id)).toEqual({
         estado: 'pendiente',
       });
@@ -801,17 +805,17 @@ describe('consumptions_validado_no_se_edita (H1)', () => {
 });
 
 describe('validations_validador_jefe (H3)', () => {
-  it('un supervisor, un admin o un jefe inactivo no validan', async () => {
+  it('un supervisor, un coordinador o un admin inactivo no validan (ADR 0031)', async () => {
     const e = await crearEscenario();
     const id = await crearConsumo(e);
     const otroSupervisor = await crearUsuario('supervisor');
-    const admin = await crearUsuario('admin');
-    const jefeInactivo = await crearUsuario('jefe');
-    await ejecutar('UPDATE users SET activo = 0 WHERE id = ?', jefeInactivo);
-    for (const validador of [otroSupervisor, admin, jefeInactivo]) {
+    const coordinador = await crearUsuario('coordinador_logistica');
+    const adminInactivo = await crearUsuario('admin');
+    await ejecutar('UPDATE users SET activo = 0 WHERE id = ?', adminInactivo);
+    for (const validador of [otroSupervisor, coordinador, adminInactivo]) {
       await expect(
         insertar('validations', valoresValidacion(id, validador, 'aprobado')),
-      ).rejects.toThrow(/solo un jefe activo valida consumos/);
+      ).rejects.toThrow(/solo un admin activo valida consumos/);
     }
     expect(await fila('SELECT estado, version FROM consumptions WHERE id = ?', id)).toEqual({
       estado: 'pendiente',
@@ -855,7 +859,7 @@ describe('production_orders_transicion (H3)', () => {
     ['en_proceso', 'finalizada'],
     ['en_proceso', 'cancelada'],
   ])('%s → %s está permitida', async (desde, hacia) => {
-    const orden = await crearOrden(await crearUsuario('jefe'), desde);
+    const orden = await crearOrden(await crearUsuario('coordinador_logistica'), desde);
     await ejecutar('UPDATE production_orders SET estado = ? WHERE id = ?', hacia, orden);
     expect(await fila('SELECT estado FROM production_orders WHERE id = ?', orden)).toEqual({
       estado: hacia,
@@ -866,7 +870,7 @@ describe('production_orders_transicion (H3)', () => {
     ['planeada', 'finalizada'],
     ['en_proceso', 'planeada'],
   ])('%s → %s no está permitida', async (desde, hacia) => {
-    const orden = await crearOrden(await crearUsuario('jefe'), desde);
+    const orden = await crearOrden(await crearUsuario('coordinador_logistica'), desde);
     await expect(
       ejecutar('UPDATE production_orders SET estado = ? WHERE id = ?', hacia, orden),
     ).rejects.toThrow(/transición de estado de orden no permitida/);
@@ -925,7 +929,7 @@ describe('flujos legítimos de planta con todos los triggers (ADR 0010)', () => 
     );
     const novedad = await crearNovedad(id, e.supervisor);
     const evidencia = await crearEvidencia(novedad);
-    await decidir(id, e.jefe, 'aprobado');
+    await decidir(id, e.admin, 'aprobado');
     expect(
       await fila('SELECT estado, version, cantidad FROM consumptions WHERE id = ?', id),
     ).toEqual({ estado: 'aprobado', version: 3, cantidad: 11 });
@@ -945,9 +949,9 @@ describe('flujos legítimos de planta con todos los triggers (ADR 0010)', () => 
   it('rechazo y consumo corregido en la misma orden', async () => {
     const e = await crearEscenario();
     const rechazado = await crearConsumo(e);
-    await decidir(rechazado, e.jefe, 'rechazado');
+    await decidir(rechazado, e.admin, 'rechazado');
     const correccion = await crearConsumo(e, { corrige_a: rechazado });
-    await decidir(correccion, e.jefe, 'aprobado');
+    await decidir(correccion, e.admin, 'aprobado');
     const { results } = await env.DB.prepare(
       'SELECT id, estado, version FROM consumptions WHERE id IN (?, ?) ORDER BY id',
     )
@@ -961,9 +965,9 @@ describe('flujos legítimos de planta con todos los triggers (ADR 0010)', () => 
 
   it('registro tardío en una orden finalizada y validación posterior', async () => {
     const e = await crearEscenario();
-    const orden = await crearOrden(e.jefe, 'finalizada');
+    const orden = await crearOrden(e.admin, 'finalizada');
     const id = await crearConsumo({ ...e, orden }, { registro_tardio: 1 });
-    await decidir(id, e.jefe, 'aprobado');
+    await decidir(id, e.admin, 'aprobado');
     expect(await fila('SELECT estado FROM consumptions WHERE id = ?', id)).toEqual({
       estado: 'aprobado',
     });
@@ -986,7 +990,7 @@ describe('flujos legítimos de planta con todos los triggers (ADR 0010)', () => 
       insertar('order_supervisors', {
         order_id: e.orden,
         user_id: usuario,
-        asignado_por: e.jefe,
+        asignado_por: e.admin,
         created_at: ahora(),
         updated_at: ahora(),
       });

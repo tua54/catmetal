@@ -543,55 +543,57 @@ describe('novedades y fotos', () => {
   });
 });
 
-describe('aprobarLocal / rechazarLocal (jefe con cortes, S5)', () => {
-  const JEFE = uuidv7();
+describe('aprobarLocal / rechazarLocal (admin con cortes, S5)', () => {
+  const ADMIN = uuidv7();
 
   async function consumoAjeno(): Promise<string> {
     const s = consumoServidor({ version: 4 });
-    await aplicarEntidades(JEFE, [{ entidad: 'consumptions', id: s.id, datos: { ...s } }]);
+    await aplicarEntidades(ADMIN, [{ entidad: 'consumptions', id: s.id, datos: { ...s } }]);
     return s.id;
   }
 
   it('aprobar: validación local pendiente, mutación con la versión vista y estado final del servidor', async () => {
     const id = await consumoAjeno();
-    const r = await aprobarLocal(JEFE, { consumption_id: id });
+    const r = await aprobarLocal(ADMIN, { consumption_id: id });
     const m = await mutacion(r.mutation_id);
     expect(m).toMatchObject({ tipo: 'consumo.aprobar', consumo_id: id, entidad_id: r.id });
     expect(m.payload).toMatchObject({ id: r.id, consumption_id: id, version: 4 });
-    expect(await db.consumos.get([JEFE, id])).toMatchObject({ estado_local: 'pendiente_sync' });
-    expect(await db.validaciones.get([JEFE, r.id])).toMatchObject({
+    expect(await db.consumos.get([ADMIN, id])).toMatchObject({ estado_local: 'pendiente_sync' });
+    expect(await db.validaciones.get([ADMIN, r.id])).toMatchObject({
       decision: 'aprobado',
       estado_local: 'pendiente_sync',
     });
 
-    const lote = await enviar(JEFE);
+    const lote = await enviar(ADMIN);
     const consumo = consumoServidor({ id, estado: 'aprobado', version: 5 });
-    const validacion = validacionServidor({ id: r.id, consumption_id: id, validado_por: JEFE });
-    await aplicarResultados(JEFE, lote, [
+    const validacion = validacionServidor({ id: r.id, consumption_id: id, validado_por: ADMIN });
+    await aplicarResultados(ADMIN, lote, [
       resultado(lote, 0, { resultado: 'aplicada', servidor: { consumo, validacion } }),
     ]);
-    expect(await db.consumos.get([JEFE, id])).toMatchObject({
+    expect(await db.consumos.get([ADMIN, id])).toMatchObject({
       estado_local: 'aprobado',
       version: 5,
     });
-    expect(await db.validaciones.get([JEFE, r.id])).toMatchObject({ estado_local: 'sincronizado' });
+    expect(await db.validaciones.get([ADMIN, r.id])).toMatchObject({
+      estado_local: 'sincronizado',
+    });
   });
 
   it('rechazar: el motivo se muestra en el consumo aunque el servidor solo devuelva la validación', async () => {
     const id = await consumoAjeno();
-    const r = await rechazarLocal(JEFE, { consumption_id: id, motivo: 'Lote equivocado' });
+    const r = await rechazarLocal(ADMIN, { consumption_id: id, motivo: 'Lote equivocado' });
     expect((await mutacion(r.mutation_id)).payload).toMatchObject({ motivo: 'Lote equivocado' });
-    const lote = await enviar(JEFE);
+    const lote = await enviar(ADMIN);
     const validacion = validacionServidor({
       id: r.id,
       consumption_id: id,
       decision: 'rechazado',
       motivo: 'Lote equivocado',
     });
-    await aplicarResultados(JEFE, lote, [
+    await aplicarResultados(ADMIN, lote, [
       resultado(lote, 0, { resultado: 'aplicada', servidor: { ...validacion } }),
     ]);
-    expect(await db.consumos.get([JEFE, id])).toMatchObject({
+    expect(await db.consumos.get([ADMIN, id])).toMatchObject({
       estado_local: 'rechazado',
       motivo_rechazo: 'Lote equivocado',
     });
@@ -599,45 +601,45 @@ describe('aprobarLocal / rechazarLocal (jefe con cortes, S5)', () => {
 
   it('una validación rechazada por el servidor no bloquea otra posterior', async () => {
     const id = await consumoAjeno();
-    const r = await aprobarLocal(JEFE, { consumption_id: id });
-    const lote = await enviar(JEFE);
-    await aplicarResultados(JEFE, lote, [
+    const r = await aprobarLocal(ADMIN, { consumption_id: id });
+    const lote = await enviar(ADMIN);
+    await aplicarResultados(ADMIN, lote, [
       resultado(lote, 0, { resultado: 'rechazada', code: 'REQUIERE_NOVEDAD' }),
     ]);
-    expect(await db.validaciones.get([JEFE, r.id])).toMatchObject({
+    expect(await db.validaciones.get([ADMIN, r.id])).toMatchObject({
       estado_local: 'rechazado_sync',
       error_sync: { code: 'REQUIERE_NOVEDAD', message: MENSAJES_ERROR.REQUIERE_NOVEDAD },
     });
-    expect(await db.consumos.get([JEFE, id])).toMatchObject({ estado_local: 'sincronizado' });
+    expect(await db.consumos.get([ADMIN, id])).toMatchObject({ estado_local: 'sincronizado' });
     await expect(
-      rechazarLocal(JEFE, { consumption_id: id, motivo: 'No cuadra' }),
+      rechazarLocal(ADMIN, { consumption_id: id, motivo: 'No cuadra' }),
     ).resolves.toBeDefined();
   });
 
   it('impide autoaprobación, doble validación y consumos desconocidos', async () => {
-    await expect(aprobarLocal(JEFE, { consumption_id: uuidv7() })).rejects.toMatchObject({
+    await expect(aprobarLocal(ADMIN, { consumption_id: uuidv7() })).rejects.toMatchObject({
       code: 'NO_ENCONTRADO',
     });
-    const propio = consumoServidor({ registrado_por: JEFE });
-    await aplicarEntidades(JEFE, [
+    const propio = consumoServidor({ registrado_por: ADMIN });
+    await aplicarEntidades(ADMIN, [
       { entidad: 'consumptions', id: propio.id, datos: { ...propio } },
     ]);
-    await expect(aprobarLocal(JEFE, { consumption_id: propio.id })).rejects.toBeInstanceOf(
+    await expect(aprobarLocal(ADMIN, { consumption_id: propio.id })).rejects.toBeInstanceOf(
       ErrorDatosLocales,
     );
-    await expect(aprobarLocal(JEFE, { consumption_id: propio.id })).rejects.toMatchObject({
+    await expect(aprobarLocal(ADMIN, { consumption_id: propio.id })).rejects.toMatchObject({
       code: 'AUTOAPROBACION',
     });
     const id = await consumoAjeno();
-    await aprobarLocal(JEFE, { consumption_id: id });
+    await aprobarLocal(ADMIN, { consumption_id: id });
     await expect(
-      rechazarLocal(JEFE, { consumption_id: id, motivo: 'Otra vez' }),
+      rechazarLocal(ADMIN, { consumption_id: id, motivo: 'Otra vez' }),
     ).rejects.toMatchObject({ code: 'CONSUMO_NO_PENDIENTE' });
   });
 
   it('valida el motivo del rechazo con el contrato', async () => {
     const id = await consumoAjeno();
-    await expect(rechazarLocal(JEFE, { consumption_id: id, motivo: 'no' })).rejects.toBeInstanceOf(
+    await expect(rechazarLocal(ADMIN, { consumption_id: id, motivo: 'no' })).rejects.toBeInstanceOf(
       ErrorValidacionLocal,
     );
     expect(await db.validaciones.count()).toBe(0);

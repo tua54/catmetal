@@ -182,7 +182,7 @@ export function UsuariosPage() {
     contenido = (
       <EstadoVacio
         titulo="No hay usuarios"
-        texto="Cree los usuarios de supervisores, jefes y administradores."
+        texto="Cree los usuarios de supervisores, coordinadores de logística y administradores."
         accion={
           <Boton onClick={() => setAccion({ tipo: 'crear' })} disabled={!enLinea}>
             Crear el primer usuario

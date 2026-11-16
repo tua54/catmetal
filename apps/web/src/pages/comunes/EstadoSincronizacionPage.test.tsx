@@ -28,7 +28,7 @@ async function registrar(perfil: Perfil, lote: string) {
   });
 }
 
-/** Un pendiente, un rechazado por el servidor, uno rechazado por el jefe y un conflicto. */
+/** Un pendiente, un rechazado por el servidor, uno rechazado por el administrador y un conflicto. */
 async function prepararDatos(perfil: Perfil) {
   await db.materiales.put({
     user_id: perfil.id,
@@ -51,9 +51,9 @@ async function prepararDatos(perfil: Perfil) {
     error_sync: { code: 'ORDEN_NO_EN_PROCESO', message: 'texto del servidor' },
   });
 
-  const delJefe = await registrar(perfil, 'L-JEFE');
-  await db.outbox.update(delJefe.mutation_id, { estado: 'aplicada' });
-  await db.consumos.update([perfil.id, delJefe.id], {
+  const delAdmin = await registrar(perfil, 'L-ADMIN');
+  await db.outbox.update(delAdmin.mutation_id, { estado: 'aplicada' });
+  await db.consumos.update([perfil.id, delAdmin.id], {
     estado_local: 'rechazado',
     motivo_rechazo: 'No coincide con la báscula',
   });
@@ -86,7 +86,7 @@ describe('Estado de sincronización', () => {
     expect(items[0]).toHaveTextContent('Lote L-RECH');
     expect(items[0]).toHaveTextContent(`Motivo: ${MENSAJES_ERROR.ORDEN_NO_EN_PROCESO}`);
     expect(items[0]).toHaveTextContent('Código: ORDEN_NO_EN_PROCESO');
-    expect(items[1]).toHaveTextContent('Rechazado por el jefe');
+    expect(items[1]).toHaveTextContent('Rechazado por el administrador');
     expect(items[1]).toHaveTextContent('Motivo: No coincide con la báscula');
 
     const conflictos = screen.getByRole('list', { name: 'Conflictos' });
@@ -101,7 +101,7 @@ describe('Estado de sincronización', () => {
   });
 
   it('sin registros muestra los estados vacíos', async () => {
-    await entrarSinConexion('jefe');
+    await entrarSinConexion('coordinador_logistica');
     renderizarApp('/sincronizacion');
     expect(await screen.findByText('No hay registros pendientes')).toBeInTheDocument();
     expect(screen.getByText('No hay registros rechazados')).toBeInTheDocument();

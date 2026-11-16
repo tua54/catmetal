@@ -124,7 +124,7 @@ describe('A1: usuarios (editar y desbloquear)', () => {
     const plan = planEditarUsuario(env.DB, {
       actual,
       marcaLeida,
-      datos: { rol: 'jefe' },
+      datos: { rol: 'coordinador_logistica' },
       actor: { userId: u.admin, deviceId: u.adminDevice },
       ahora,
       alertaReloj: false,

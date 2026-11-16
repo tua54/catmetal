@@ -1,6 +1,6 @@
 // Consulta de la auditoría (docs/spec.md §3 "Ver auditoría", §7; docs/plan-fase-2.md tarea 2.4).
 //
-// - `GET /audit`: jefe y admin (`auditoria.ver_todo`) ven todas las filas; el supervisor solo las
+// - `GET /audit`: coordinador y admin (`auditoria.ver_todo`) ven todas las filas; el supervisor solo las
 //   que él hizo (`actor_id` = él). No es un error: se filtra. Orden descendente por `seq`.
 //   Sin `admin.gestionar`, nadie ve `users`, `devices` ni `refresh_tokens` (ADR 0013).
 // - `GET /orders/:id/audit`: línea de tiempo de la orden, cronológica (ascendente por `seq`), con
@@ -183,7 +183,7 @@ export async function listarAuditoria(
 // ---------------------------------------------------------------------------------------------
 
 /**
- * Orden visible en la línea de tiempo, o 404: jefe y admin cualquiera que exista; el supervisor si
+ * Orden visible en la línea de tiempo, o 404: coordinador y admin cualquiera que exista; el supervisor si
  * tiene asignación activa o algún consumo propio en ella (ADR 0005 regla 2).
  */
 async function ordenDeLineaTiempo(ctx: Contexto, orderId: string): Promise<FilaOrden> {

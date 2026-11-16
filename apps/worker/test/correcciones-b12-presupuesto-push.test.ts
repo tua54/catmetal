@@ -39,7 +39,7 @@ import {
 vi.setConfig({ testTimeout: 120_000, hookTimeout: 60_000 });
 
 let supervisor: SesionDeRol;
-let jefe: SesionDeRol;
+let admin: SesionDeRol;
 /** Consultas de la invocación fuera del lote (autenticación, `marcarSincronizado`…). */
 let fueraDelLote: number;
 
@@ -54,7 +54,7 @@ async function pushContado(db: D1Database, conteo: { ejecutadas: number }, mutac
 }
 
 beforeAll(async () => {
-  [supervisor, jefe] = await Promise.all([sesion('supervisor'), sesion('jefe')]);
+  [supervisor, admin] = await Promise.all([sesion('supervisor'), sesion('admin')]);
   // Una mutación sin `mutation_id` legible no consulta D1: lo contado es lo de fuera del lote.
   const { db, conteo } = dbConConteo();
   fueraDelLote = 0;
@@ -86,7 +86,7 @@ function conContencion(orden: string, material: string, interferir: (batch: numb
 
 describe('B12: presupuesto de consultas del push', () => {
   it('peor caso real (correcciones que aplican en su último intento): se corta antes del presupuesto y las restantes quedan sin resultado', async () => {
-    const { orden, material } = await escenarioOrden(jefe, supervisor, { cantidad: 1_000_000 });
+    const { orden, material } = await escenarioOrden(admin, supervisor, { cantidad: 1_000_000 });
     // `consumo.crear` con `corrige_a` es la creación con más lecturas por intento.
     const lote: MutacionPrueba[] = [];
     for (let i = 0; i < MAX_MUTACIONES_POR_LOTE; i += 1) {
@@ -97,7 +97,7 @@ describe('B12: presupuesto de consultas del push', () => {
         deviceId: supervisor.deviceId,
         cantidad: 1,
       });
-      await decidir(original, jefe.usuario.id, 'rechazado');
+      await decidir(original, admin.usuario.id, 'rechazado');
       lote.push(crearConsumo(orden, material, { corrige_a: original }));
     }
     // Interfiere en los intentos 1..MAX_INTENTOS-1 de cada mutación y deja pasar el último.
@@ -133,7 +133,7 @@ describe('B12: presupuesto de consultas del push', () => {
   });
 
   it('contención permanente: la primera agota sus intentos y nada queda escrito', async () => {
-    const { orden, material } = await escenarioOrden(jefe, supervisor, { cantidad: 1_000_000 });
+    const { orden, material } = await escenarioOrden(admin, supervisor, { cantidad: 1_000_000 });
     const { db, conteo } = conContencion(orden, material, () => true);
     const lote = Array.from({ length: MAX_MUTACIONES_POR_LOTE }, () =>
       crearConsumo(orden, material),
@@ -148,7 +148,7 @@ describe('B12: presupuesto de consultas del push', () => {
   });
 
   it('sin contención, un lote completo de las mutaciones más pesadas no se corta', async () => {
-    const { orden, material } = await escenarioOrden(jefe, supervisor, { cantidad: 1_000_000 });
+    const { orden, material } = await escenarioOrden(admin, supervisor, { cantidad: 1_000_000 });
     const [base] = await pushOk(supervisor.token, supervisor.usuario.id, [
       crearConsumo(orden, material),
     ]);

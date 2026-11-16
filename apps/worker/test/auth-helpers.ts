@@ -1,6 +1,13 @@
 // Utilidades para las pruebas de autenticación contra el Worker real (exports.default.fetch) y la
 // D1 local real. Los usuarios se crean con el `hashearContrasena` del Worker.
-import { type Perfil, type RespuestaSesion, type Rol, uuidv7 } from '@catmetal/shared';
+import {
+  CABECERA_VERSION_CLIENTE,
+  type Perfil,
+  type RespuestaSesion,
+  type Rol,
+  uuidv7,
+  VERSION_CLIENTE,
+} from '@catmetal/shared';
 import { env, exports } from 'cloudflare:workers';
 import { expect } from 'vitest';
 import { hashearContrasena } from '../src/auth/contrasenas';
@@ -50,10 +57,29 @@ export interface OpcionesPeticion {
   origen?: string | null;
   ip?: string;
   headers?: Record<string, string>;
+  /**
+   * Valor de `X-Version-Cliente`. Por defecto, el del cliente actual (`VERSION_CLIENTE`): desde la
+   * v2 el Worker exige la versión 3 (ADR 0031) y las pruebas hablan como el cliente vigente.
+   * `null` = sin cabecera (cliente v1.0).
+   */
+  version?: string | null;
+}
+
+/** Cabeceras de un cliente vigente (`X-Version-Cliente`), para las llamadas directas a la app. */
+export function cabecerasCliente(extra: Record<string, string> = {}): Headers {
+  const headers = new Headers(extra);
+  if (!headers.has(CABECERA_VERSION_CLIENTE)) {
+    headers.set(CABECERA_VERSION_CLIENTE, String(VERSION_CLIENTE));
+  }
+  return headers;
 }
 
 export async function peticion(ruta: string, opciones: OpcionesPeticion = {}): Promise<Response> {
   const headers = new Headers(opciones.headers);
+  const version = opciones.version === undefined ? String(VERSION_CLIENTE) : opciones.version;
+  if (version !== null && !headers.has(CABECERA_VERSION_CLIENTE)) {
+    headers.set(CABECERA_VERSION_CLIENTE, version);
+  }
   const origen = opciones.origen === undefined ? ORIGEN : opciones.origen;
   if (origen !== null) {
     headers.set('Origin', origen);

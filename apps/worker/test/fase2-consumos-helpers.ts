@@ -3,7 +3,7 @@ import { type Consumo, type NovedadConEvidencias, type Unidad, uuidv7 } from '@c
 import { exports } from 'cloudflare:workers';
 import { expect } from 'vitest';
 import { sha256Hex } from '../src/dominio/evidencias';
-import { BASE, ORIGEN } from './auth-helpers';
+import { BASE, cabecerasCliente, ORIGEN } from './auth-helpers';
 import {
   api,
   asignar,
@@ -77,14 +77,17 @@ export async function novedadOk(
   return respuesta.json<NovedadConEvidencias>();
 }
 
-/** Escenario: orden en proceso con un material planeado y el supervisor asignado. */
+/**
+ * Escenario: orden en proceso con un material planeado y el supervisor asignado. `creador` crea la
+ * orden y asigna (coordinador o admin desde la v2, ADR 0031).
+ */
 export async function escenarioOrden(
-  jefe: SesionDeRol,
+  creador: SesionDeRol,
   supervisor: SesionDeRol,
   plan: { cantidad?: number; unidadPlan?: Unidad; unidadMaterial?: Unidad; costo?: number } = {},
   estado: 'planeada' | 'en_proceso' | 'finalizada' | 'cancelada' = 'en_proceso',
 ): Promise<{ orden: string; material: string }> {
-  const orden = await nuevaOrden(jefe.usuario.id, estado);
+  const orden = await nuevaOrden(creador.usuario.id, estado);
   const material = await nuevoMaterial({
     unidad: plan.unidadMaterial ?? 'kg',
     costo: plan.costo ?? 1500,
@@ -95,7 +98,7 @@ export async function escenarioOrden(
     plan.cantidad ?? 100,
     plan.unidadPlan ?? plan.unidadMaterial ?? 'kg',
   );
-  await asignar(orden, supervisor.usuario.id, jefe.usuario.id);
+  await asignar(orden, supervisor.usuario.id, creador.usuario.id);
   return { orden, material };
 }
 
@@ -144,7 +147,7 @@ export async function subir(
   cuerpo: BodyInit,
   contentType: string | null,
 ): Promise<Response> {
-  const headers = new Headers({ Origin: ORIGEN });
+  const headers = cabecerasCliente({ Origin: ORIGEN });
   if (contentType !== null) {
     headers.set('Content-Type', contentType);
   }

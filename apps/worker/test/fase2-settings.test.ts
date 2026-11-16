@@ -16,13 +16,13 @@ import {
 } from './fase2-helpers';
 
 let admin: SesionDeRol;
-let jefe: SesionDeRol;
+let coordinador: SesionDeRol;
 let supervisor: SesionDeRol;
 
 beforeAll(async () => {
-  [admin, jefe, supervisor] = await Promise.all([
+  [admin, coordinador, supervisor] = await Promise.all([
     sesion('admin'),
-    sesion('jefe'),
+    sesion('coordinador_logistica'),
     sesion('supervisor'),
   ]);
 });
@@ -32,10 +32,10 @@ function cambiar(token: string | undefined, body: unknown) {
 }
 
 describe('GET /settings', () => {
-  it.each(['supervisor', 'jefe', 'admin'] as const)(
+  it.each(['supervisor', 'coordinador_logistica', 'admin'] as const)(
     'un %s lee solo la tolerancia (sin la época de sync)',
     async (rol) => {
-      const token = { supervisor, jefe, admin }[rol].token;
+      const token = { supervisor, coordinador_logistica: coordinador, admin }[rol].token;
       const respuesta = await api('/settings', { token });
       expect(respuesta.status).toBe(200);
       expect(await respuesta.json<Configuracion>()).toEqual({
@@ -50,8 +50,8 @@ describe('GET /settings', () => {
 });
 
 describe('PATCH /settings/tolerancia', () => {
-  it.each(['supervisor', 'jefe'] as const)('un %s recibe 403', async (rol) => {
-    const token = { supervisor, jefe }[rol].token;
+  it.each(['supervisor', 'coordinador_logistica'] as const)('un %s recibe 403', async (rol) => {
+    const token = { supervisor, coordinador_logistica: coordinador }[rol].token;
     await esperarError(await cambiar(token, { tolerancia_pct: 9 }), 403, 'PERMISO_DENEGADO');
   });
 

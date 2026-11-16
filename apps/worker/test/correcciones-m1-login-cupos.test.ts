@@ -168,7 +168,7 @@ describe('M1 (a): dispositivo conocido', () => {
   it('con la IP agotada en el limitador (NAT compartido), el dispositivo conocido sigue entrando', async () => {
     // El limitador simulado cuenta por ventanas alineadas al reloj (N3, limitador-helpers.ts).
     await enVentanaDelLimitador();
-    const u = await crearUsuarioConClave('jefe');
+    const u = await crearUsuarioConClave('coordinador_logistica');
     const conocida = await loginConocido(u);
     const ipPlanta = ipv4Aleatoria();
     const estados: number[] = [];
@@ -482,21 +482,21 @@ describe('M1 (d): respuesta uniforme', () => {
 
 describe('M1: auditoría de login_cupos', () => {
   it('no llega por /sync/pull y solo la ve el admin en /audit', async () => {
-    const jefe = await sesion('jefe');
+    const coordinador = await sesion('coordinador_logistica');
     const supervisor = await sesion('supervisor');
     const admin = await sesion('admin');
-    const victima = await crearUsuarioConClave('jefe');
+    const victima = await crearUsuarioConClave('coordinador_logistica');
     const red = prefijo64();
     for (let i = 1; i <= MAX_INTENTOS_LOGIN; i += 1) {
       await intentar(victima.email, 'mala', { ip: ipEn(red, i) });
     }
     expect((await auditoriaCupos(victima.id)).length).toBeGreaterThan(0);
 
-    for (const quien of [jefe, supervisor, admin]) {
+    for (const quien of [coordinador, supervisor, admin]) {
       const { cambios } = await pullTodo(quien.token, 0);
       expect(cambios.filter((c) => c.entidad === ('login_cupos' as string))).toEqual([]);
     }
-    for (const quien of [jefe, supervisor]) {
+    for (const quien of [coordinador, supervisor]) {
       const respuesta = await api('/audit?limite=200', { token: quien.token });
       expect(respuesta.status).toBe(200);
       const lista = await respuesta.json<ListaAuditoria>();
@@ -509,10 +509,10 @@ describe('M1: auditoría de login_cupos', () => {
     ).toBe(true);
   }, 30_000);
 
-  it('N3: el admin filtra /audit por entidad=login_cupos; el jefe recibe 200 sin filas', async () => {
-    const jefe = await sesion('jefe');
+  it('N3: el admin filtra /audit por entidad=login_cupos; el coordinador recibe 200 sin filas', async () => {
+    const coordinador = await sesion('coordinador_logistica');
     const admin = await sesion('admin');
-    const victima = await crearUsuarioConClave('jefe');
+    const victima = await crearUsuarioConClave('coordinador_logistica');
     const red = prefijo64();
     for (let i = 1; i <= MAX_INTENTOS_LOGIN; i += 1) {
       await intentar(victima.email, 'mala', { ip: ipEn(red, i) });
@@ -524,9 +524,11 @@ describe('M1: auditoría de login_cupos', () => {
     expect(lista.entradas.every((e) => e.entidad === 'login_cupos')).toBe(true);
     expect(lista.entradas.some((e) => e.entidad_id === victima.id)).toBe(true);
 
-    const delJefe = await api('/audit?entidad=login_cupos&limite=200', { token: jefe.token });
-    expect(delJefe.status).toBe(200);
-    expect((await delJefe.json<ListaAuditoria>()).entradas).toEqual([]);
+    const delCoordinador = await api('/audit?entidad=login_cupos&limite=200', {
+      token: coordinador.token,
+    });
+    expect(delCoordinador.status).toBe(200);
+    expect((await delCoordinador.json<ListaAuditoria>()).entradas).toEqual([]);
   }, 30_000);
 
   it('el desbloqueo del admin reinicia todos los cupos del usuario, con auditoría', async () => {

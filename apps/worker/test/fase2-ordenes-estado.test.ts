@@ -1,4 +1,4 @@
-// Transiciones de orden: POST /orders/:id/start y /finish (jefe y admin, `ordenes.gestionar`).
+// Transiciones de orden: POST /orders/:id/start y /finish (coordinador y admin, `ordenes.gestionar`).
 import { type Orden, uuidv7 } from '@catmetal/shared';
 import { env } from 'cloudflare:workers';
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -21,13 +21,13 @@ import {
 } from './fase2-helpers';
 
 let admin: SesionDeRol;
-let jefe: SesionDeRol;
+let coordinador: SesionDeRol;
 let supervisor: SesionDeRol;
 
 beforeAll(async () => {
-  [admin, jefe, supervisor] = await Promise.all([
+  [admin, coordinador, supervisor] = await Promise.all([
     sesion('admin'),
-    sesion('jefe'),
+    sesion('coordinador_logistica'),
     sesion('supervisor'),
   ]);
 });
@@ -64,7 +64,7 @@ async function conPendientes(orderId: string, cuantos: number) {
 
 describe('permisos', () => {
   it('el supervisor recibe 403 aunque tenga la orden asignada; sin sesión 401', async () => {
-    const id = await nuevaOrden(jefe.usuario.id, 'planeada');
+    const id = await nuevaOrden(coordinador.usuario.id, 'planeada');
     await asignar(id, supervisor.usuario.id, admin.usuario.id);
     await esperarError(await iniciar(supervisor.token, id), 403, 'PERMISO_DENEGADO');
     await esperarError(await finalizar(supervisor.token, id), 403, 'PERMISO_DENEGADO');
@@ -75,11 +75,11 @@ describe('permisos', () => {
 });
 
 describe('start', () => {
-  it.each(['jefe', 'admin'] as const)(
+  it.each(['coordinador_logistica', 'admin'] as const)(
     'un %s inicia una orden planeada y queda auditado',
     async (rol) => {
-      const actor = { jefe, admin }[rol];
-      const id = await nuevaOrden(jefe.usuario.id, 'planeada');
+      const actor = { coordinador_logistica: coordinador, admin }[rol];
+      const id = await nuevaOrden(coordinador.usuario.id, 'planeada');
       const antes = await ultimoSeq();
       const respuesta = await iniciar(actor.token, id);
       expect(respuesta.status).toBe(200);
@@ -108,10 +108,10 @@ describe('start', () => {
   it.each(['en_proceso', 'finalizada', 'cancelada'] as const)(
     'una orden %s no se inicia: 422 ESTADO_ORDEN_INVALIDO',
     async (estado) => {
-      const id = await nuevaOrden(jefe.usuario.id, estado);
+      const id = await nuevaOrden(coordinador.usuario.id, estado);
       const antes = await ultimoSeq();
       const cuerpo = await esperarError(
-        await iniciar(jefe.token, id),
+        await iniciar(coordinador.token, id),
         422,
         'ESTADO_ORDEN_INVALIDO',
       );
@@ -121,13 +121,13 @@ describe('start', () => {
   );
 
   it('404 si no existe y 400 si el id no es válido', async () => {
-    await esperarError(await iniciar(jefe.token, uuidv7()), 404, 'NO_ENCONTRADO');
-    await esperarError(await iniciar(jefe.token, 'x'), 400, 'VALIDACION');
+    await esperarError(await iniciar(coordinador.token, uuidv7()), 404, 'NO_ENCONTRADO');
+    await esperarError(await iniciar(coordinador.token, 'x'), 400, 'VALIDACION');
   });
 
   it('si otra petición la inició entretanto: 409 CONFLICTO y una sola auditoría', async () => {
-    const id = await nuevaOrden(jefe.usuario.id, 'planeada');
-    const plan = await iniciarOrden(await contextoDe('jefe'), id);
+    const id = await nuevaOrden(coordinador.usuario.id, 'planeada');
+    const plan = await iniciarOrden(await contextoDe('coordinador_logistica'), id);
     expect((await iniciar(admin.token, id)).status).toBe(200);
     const antes = await ultimoSeq();
     await expect(ejecutarPlan(env.DB, plan)).rejects.toMatchObject({ code: 'CONFLICTO' });
@@ -137,9 +137,9 @@ describe('start', () => {
 
 describe('finish', () => {
   it('sin pendientes y sin cuerpo: finaliza y audita force=false con 0 pendientes', async () => {
-    const id = await nuevaOrden(jefe.usuario.id, 'en_proceso');
+    const id = await nuevaOrden(coordinador.usuario.id, 'en_proceso');
     const antes = await ultimoSeq();
-    const respuesta = await finalizar(jefe.token, id);
+    const respuesta = await finalizar(coordinador.token, id);
     expect(respuesta.status).toBe(200);
     const orden = await respuesta.json<Orden>();
     expect(orden).toMatchObject({ id, estado: 'finalizada' });
@@ -155,7 +155,7 @@ describe('finish', () => {
   });
 
   it('con consumos pendientes: 409 ORDEN_CON_PENDIENTES con el número, sin cambios', async () => {
-    const id = await nuevaOrden(jefe.usuario.id, 'en_proceso');
+    const id = await nuevaOrden(coordinador.usuario.id, 'en_proceso');
     await conPendientes(id, 2);
     const antes = await ultimoSeq();
     for (const body of [undefined, {}, { force: false }]) {
@@ -171,7 +171,7 @@ describe('finish', () => {
   });
 
   it('con force: true finaliza y audita force y el número de pendientes', async () => {
-    const id = await nuevaOrden(jefe.usuario.id, 'en_proceso');
+    const id = await nuevaOrden(coordinador.usuario.id, 'en_proceso');
     await conPendientes(id, 3);
     const antes = await ultimoSeq();
     const respuesta = await finalizar(admin.token, id, { force: true });
@@ -190,9 +190,9 @@ describe('finish', () => {
   it.each(['planeada', 'finalizada', 'cancelada'] as const)(
     'una orden %s no se finaliza: 422 ESTADO_ORDEN_INVALIDO',
     async (estado) => {
-      const id = await nuevaOrden(jefe.usuario.id, estado);
+      const id = await nuevaOrden(coordinador.usuario.id, estado);
       const cuerpo = await esperarError(
-        await finalizar(jefe.token, id, { force: true }),
+        await finalizar(coordinador.token, id, { force: true }),
         422,
         'ESTADO_ORDEN_INVALIDO',
       );
@@ -201,15 +201,15 @@ describe('finish', () => {
   );
 
   it('valida el cuerpo y el id; 404 si no existe', async () => {
-    const id = await nuevaOrden(jefe.usuario.id, 'en_proceso');
-    await esperarError(await finalizar(jefe.token, id, { force: 'si' }), 400, 'VALIDACION');
-    await esperarError(await finalizar(jefe.token, uuidv7()), 404, 'NO_ENCONTRADO');
-    await esperarError(await finalizar(jefe.token, '123'), 400, 'VALIDACION');
+    const id = await nuevaOrden(coordinador.usuario.id, 'en_proceso');
+    await esperarError(await finalizar(coordinador.token, id, { force: 'si' }), 400, 'VALIDACION');
+    await esperarError(await finalizar(coordinador.token, uuidv7()), 404, 'NO_ENCONTRADO');
+    await esperarError(await finalizar(coordinador.token, '123'), 400, 'VALIDACION');
   });
 
   it('si llega un consumo pendiente entre la lectura y la escritura: 409 y nada escrito', async () => {
-    const id = await nuevaOrden(jefe.usuario.id, 'en_proceso');
-    const plan = await finalizarOrden(await contextoDe('jefe'), id, {});
+    const id = await nuevaOrden(coordinador.usuario.id, 'en_proceso');
+    const plan = await finalizarOrden(await contextoDe('coordinador_logistica'), id, {});
     await conPendientes(id, 1);
     const antes = await ultimoSeq();
     await expect(ejecutarPlan(env.DB, plan)).rejects.toMatchObject({ code: 'CONFLICTO' });

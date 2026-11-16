@@ -24,8 +24,9 @@ export interface OpcionesRutas {
  * `createMemoryRouter` (pruebas).
  *
  * - `/login`: pública.
- * - Con sesión (`online` u `offline`): `/` redirige por rol; `/supervisor`, `/jefe` y `/admin`
- *   exigen el permiso de su área; `/sincronizacion` es de todos.
+ * - Con sesión (`online` u `offline`): `/` redirige por rol; `/supervisor`, `/coordinador` y
+ *   `/admin` exigen el permiso de su área (`/admin/validacion` es la cola de validación de
+ *   consumos, ADR 0031); `/sincronizacion` es de todos.
  * - `/diseno`: solo en desarrollo, sin sesión (usa datos de ejemplo, nunca la API).
  */
 export function crearRutas({ diseno }: OpcionesRutas): RouteObject[] {
@@ -77,7 +78,7 @@ export function crearRutas({ diseno }: OpcionesRutas): RouteObject[] {
                         subtitulo: 'Supervisor · Registro de consumo',
                       } satisfies HandleRuta,
                       // Pantallas del supervisor en un fragmento aparte (carga diferida por rol): el
-                      // jefe y el admin no descargan el formulario ni el compresor de fotos. Los
+                      // coordinador y el admin no descargan el formulario ni el compresor de fotos. Los
                       // fragmentos igual quedan en el precache del Service Worker (funcionan offline).
                       children: [
                         {
@@ -103,44 +104,41 @@ export function crearRutas({ diseno }: OpcionesRutas): RouteObject[] {
                       ],
                     },
                     {
-                      path: 'jefe',
-                      element: <RequiereArea area="jefe" />,
+                      path: 'coordinador',
+                      element: <RequiereArea area="coordinador" />,
                       handle: {
-                        titulo: 'Validación de Consumos',
-                        subtitulo: 'Panel del jefe · Rol: Aprobador',
+                        titulo: 'Órdenes de producción',
+                        subtitulo: 'Coordinación de logística · Gestión de órdenes',
                       } satisfies HandleRuta,
-                      // Pantallas del jefe en su propio fragmento (carga diferida por rol), como las
-                      // del supervisor: también quedan en el precache del Service Worker.
+                      // Pantallas del coordinador en su propio fragmento (carga diferida por rol), como
+                      // las del supervisor: también quedan en el precache del Service Worker. Desde la
+                      // v2 (ADR 0031) reemplazan la gestión de órdenes del antiguo panel del jefe.
                       children: [
                         {
                           index: true,
                           lazy: async () => ({
-                            Component: (await import('../pages/jefe')).ValidacionPage,
+                            Component: (await import('../pages/coordinador')).OrdenesPage,
                           }),
                         },
                         {
                           path: 'ordenes',
-                          handle: {
-                            titulo: 'Órdenes de producción',
-                            subtitulo: 'Panel del jefe · Gestión de órdenes',
-                          } satisfies HandleRuta,
                           children: [
                             {
                               index: true,
                               lazy: async () => ({
-                                Component: (await import('../pages/jefe')).OrdenesPage,
+                                Component: (await import('../pages/coordinador')).OrdenesPage,
                               }),
                             },
                             {
                               path: 'nueva',
                               lazy: async () => ({
-                                Component: (await import('../pages/jefe')).NuevaOrdenPage,
+                                Component: (await import('../pages/coordinador')).NuevaOrdenPage,
                               }),
                             },
                             {
                               path: ':id',
                               lazy: async () => ({
-                                Component: (await import('../pages/jefe')).DetalleOrdenJefePage,
+                                Component: (await import('../pages/coordinador')).DetalleOrdenPage,
                               }),
                             },
                           ],
@@ -203,6 +201,21 @@ export function crearRutas({ diseno }: OpcionesRutas): RouteObject[] {
                               }),
                             },
                           ],
+                        },
+                        {
+                          // Cola de validación de consumos (antes, del jefe; ADR 0031). Fuera del
+                          // AdminLayout: tolera cortes con la copia local (S5), a diferencia de las
+                          // secciones de administración, que trabajan contra el servidor.
+                          path: 'validacion',
+                          handle: {
+                            titulo: 'Validación de Consumos',
+                            subtitulo: 'Administración · Rol: Aprobador',
+                          } satisfies HandleRuta,
+                          lazy: async () => ({
+                            // Fragmento propio: las secciones de administración no lo descargan.
+                            Component: (await import('../pages/admin/ValidacionPage'))
+                              .ValidacionPage,
+                          }),
                         },
                       ],
                     },

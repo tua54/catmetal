@@ -96,7 +96,7 @@ const ESCRITURAS: readonly Escritura[] = [
   },
   {
     nombre: 'POST /orders (con dos materiales planeados)',
-    actor: 'jefe',
+    actor: 'coordinador',
     estadoExito: 201,
     auditoria: [
       { entidad: 'production_orders', accion: 'orden.crear', conOrden: true },
@@ -109,7 +109,7 @@ const ESCRITURAS: readonly Escritura[] = [
   },
   {
     nombre: 'POST /orders/:id/start',
-    actor: 'jefe',
+    actor: 'coordinador',
     estadoExito: 200,
     auditoria: [{ entidad: 'production_orders', accion: 'orden.iniciar', conOrden: true }],
     falla: { entidad: 'production_orders', accion: 'orden.iniciar' },
@@ -118,7 +118,7 @@ const ESCRITURAS: readonly Escritura[] = [
   },
   {
     nombre: 'POST /orders/:id/finish',
-    actor: 'jefe',
+    actor: 'coordinador',
     estadoExito: 200,
     auditoria: [{ entidad: 'production_orders', accion: 'orden.finalizar', conOrden: true }],
     falla: { entidad: 'production_orders', accion: 'orden.finalizar' },
@@ -178,7 +178,7 @@ const ESCRITURAS: readonly Escritura[] = [
   },
   {
     nombre: 'POST /consumptions/:id/approve',
-    actor: 'jefe',
+    actor: 'admin',
     estadoExito: 201,
     auditoria: [
       { entidad: 'validations', accion: 'validacion.crear', conOrden: true },
@@ -190,7 +190,7 @@ const ESCRITURAS: readonly Escritura[] = [
   },
   {
     nombre: 'POST /consumptions/:id/reject',
-    actor: 'jefe',
+    actor: 'admin',
     estadoExito: 201,
     auditoria: [
       { entidad: 'validations', accion: 'validacion.crear', conOrden: true },
@@ -227,7 +227,11 @@ const ESCRITURAS: readonly Escritura[] = [
     fallo: INTERNO,
     preparar: async () => {
       const { usuario } = await usuarioConSesion('supervisor');
-      return { metodo: 'PATCH', ruta: `/users/${usuario.id}`, json: { rol: 'jefe' } };
+      return {
+        metodo: 'PATCH',
+        ruta: `/users/${usuario.id}`,
+        json: { rol: 'coordinador_logistica' },
+      };
     },
   },
 ];
@@ -374,7 +378,7 @@ describe('fallo a mitad del batch: no queda nada escrito', () => {
     const peticion: Peticion = {
       metodo: 'PATCH',
       ruta: `/users/${usuario.id}`,
-      json: { rol: 'jefe' },
+      json: { rol: 'coordinador_logistica' },
     };
     const vigentes = (): Promise<number> =>
       env.DB.prepare(

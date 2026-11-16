@@ -1,7 +1,7 @@
 // Fixtures mínimos y válidos para las pruebas de integridad de D1 (SQL directo sobre la D1 local real).
 // Cada función inserta una fila con ids nuevos y devuelve su id, así las pruebas de un mismo archivo
 // (que comparten base) no chocan entre sí.
-import { uuidv7 } from '@catmetal/shared';
+import { type Rol, uuidv7 } from '@catmetal/shared';
 import { env } from 'cloudflare:workers';
 
 export const ahora = (): string => new Date().toISOString();
@@ -26,7 +26,7 @@ function marcas(): Valores {
   return { created_at: t, updated_at: t };
 }
 
-export async function crearUsuario(rol: 'supervisor' | 'jefe' | 'admin' = 'supervisor') {
+export async function crearUsuario(rol: Rol = 'supervisor') {
   const id = uuidv7();
   await insertar('users', {
     id,
@@ -74,8 +74,9 @@ export async function crearOrden(creadaPor: string, estado = 'en_proceso') {
 export interface Escenario {
   supervisor: string;
   dispositivo: string;
-  jefe: string;
-  dispositivoJefe: string;
+  /** Admin: crea la orden y valida consumos (en la v1 lo hacía el jefe; ADR 0031). */
+  admin: string;
+  dispositivoAdmin: string;
   material: string;
   orden: string;
 }
@@ -83,12 +84,12 @@ export interface Escenario {
 /** Usuarios, dispositivos, material y orden en proceso listos para registrar consumos. */
 export async function crearEscenario(): Promise<Escenario> {
   const supervisor = await crearUsuario('supervisor');
-  const jefe = await crearUsuario('jefe');
+  const admin = await crearUsuario('admin');
   const dispositivo = await crearDispositivo(supervisor);
-  const dispositivoJefe = await crearDispositivo(jefe);
+  const dispositivoAdmin = await crearDispositivo(admin);
   const material = await crearMaterial();
-  const orden = await crearOrden(jefe);
-  return { supervisor, dispositivo, jefe, dispositivoJefe, material, orden };
+  const orden = await crearOrden(admin);
+  return { supervisor, dispositivo, admin, dispositivoAdmin, material, orden };
 }
 
 export function valoresConsumo(e: Escenario, extra: Valores = {}): Valores {

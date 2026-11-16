@@ -46,7 +46,7 @@ const ESCRITURAS = FILAS.filter((f) => f.variante === undefined && f.metodo !== 
 
 /** Actor con el que la petición es válida: el primero con un 2xx esperado, o el primero con token. */
 function actorValido(fila: FilaDeRuta): ActorConSesion {
-  const candidatos = (['jefe', 'admin', 'supervisor'] as const).filter(
+  const candidatos = (['coordinador', 'admin', 'supervisor'] as const).filter(
     (a) => fila.esperado[a] !== undefined,
   );
   const exitoso = candidatos.find((a) => {
@@ -127,7 +127,7 @@ describe('CSRF: casos adicionales', () => {
 
   it('los métodos seguros (GET) no exigen Origin ni se rechazan por uno ajeno', async () => {
     for (const origen of [null, 'https://evil.example']) {
-      const respuesta = await api('/health', { token: mundo.jefe.token });
+      const respuesta = await api('/health', { token: mundo.coordinador.token });
       expect(respuesta.status).toBe(200);
       const conOrigen = await enviar({ metodo: 'GET', ruta: '/health' }, { origen });
       expect(conOrigen.status).toBe(200);
@@ -145,6 +145,6 @@ describe('CSRF: casos adicionales', () => {
     const metodos = new Set(ESCRITURAS.map((f) => f.metodo));
     expect([...metodos].sort()).toEqual(['PATCH', 'POST', 'PUT']);
     const actores = new Set<Actor>(ESCRITURAS.map(actorValido));
-    expect([...actores].sort()).toEqual(['admin', 'jefe', 'supervisor']);
+    expect([...actores].sort()).toEqual(['admin', 'coordinador', 'supervisor']);
   });
 });

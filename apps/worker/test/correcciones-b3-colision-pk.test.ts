@@ -28,15 +28,15 @@ vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
 let supervisor: SesionDeRol;
 let otroSupervisor: SesionDeRol;
-let jefe: SesionDeRol;
-let jefe2: SesionDeRol;
+let admin: SesionDeRol;
+let admin2: SesionDeRol;
 
 beforeAll(async () => {
-  [supervisor, otroSupervisor, jefe, jefe2] = await Promise.all([
+  [supervisor, otroSupervisor, admin, admin2] = await Promise.all([
     sesion('supervisor'),
     sesion('supervisor'),
-    sesion('jefe'),
-    sesion('jefe'),
+    sesion('admin'),
+    sesion('admin'),
   ]);
 });
 
@@ -58,14 +58,14 @@ function sinFiltrar(r: ResultadoMutacion | undefined, ajenos: readonly string[])
 
 /** Consumo de `supervisor` en su propia orden (la fila "ajena" para `otroSupervisor`). */
 async function consumoAjeno(): Promise<Consumo> {
-  const { orden, material } = await escenarioOrden(jefe, supervisor);
+  const { orden, material } = await escenarioOrden(admin, supervisor);
   return registrarOk(supervisor.token, cuerpoConsumo(orden, material, { lote: 'L-AJENO-B3' }));
 }
 
 describe('B3: colisión de PK con una fila ajena → conflicto sin datos de la fila', () => {
   it('consumo.crear con el id de un consumo de otro usuario', async () => {
     const ajeno = await consumoAjeno();
-    const { orden, material } = await escenarioOrden(jefe, otroSupervisor);
+    const { orden, material } = await escenarioOrden(admin, otroSupervisor);
     const m = crearConsumo(orden, material, { id: ajeno.id });
 
     const [r] = await pushOk(otroSupervisor.token, otroSupervisor.usuario.id, [m]);
@@ -88,7 +88,7 @@ describe('B3: colisión de PK con una fila ajena → conflicto sin datos de la f
 
   it('las dependientes de una creación en conflicto se rechazan (en el mismo lote)', async () => {
     const ajeno = await consumoAjeno();
-    const { orden, material } = await escenarioOrden(jefe, otroSupervisor);
+    const { orden, material } = await escenarioOrden(admin, otroSupervisor);
     const crear = crearConsumo(orden, material, { id: ajeno.id });
     const editar = editarConsumoMut(ajeno.id, 1);
     const novedad = crearNovedadMut(ajeno.id);
@@ -119,7 +119,7 @@ describe('B3: colisión de PK con una fila ajena → conflicto sin datos de la f
         { id: uuidv7(), mime: 'image/jpeg', tamano_bytes: 1234, sha256: 'b'.repeat(64) },
       ],
     });
-    const { orden, material } = await escenarioOrden(jefe, otroSupervisor);
+    const { orden, material } = await escenarioOrden(admin, otroSupervisor);
     const [propio] = await pushOk(otroSupervisor.token, otroSupervisor.usuario.id, [
       crearConsumo(orden, material),
     ]);
@@ -148,29 +148,29 @@ describe('B3: colisión de PK con una fila ajena → conflicto sin datos de la f
     expect(await contar('incidents', 'consumption_id = ?', consumoPropio)).toBe(0);
   });
 
-  it('consumo.aprobar con el id de una validación de otro jefe', async () => {
-    const { orden, material } = await escenarioOrden(jefe, supervisor);
+  it('consumo.aprobar con el id de una validación de otro admin', async () => {
+    const { orden, material } = await escenarioOrden(admin, supervisor);
     const [a, b] = await pushOk(supervisor.token, supervisor.usuario.id, [
       crearConsumo(orden, material),
       crearConsumo(orden, material),
     ]);
     const ajena = decidirMut('rechazar', String(a?.servidor?.id), 1);
-    expect((await pushOk(jefe.token, jefe.usuario.id, [ajena]))[0]?.resultado).toBe('aplicada');
+    expect((await pushOk(admin.token, admin.usuario.id, [ajena]))[0]?.resultado).toBe('aplicada');
 
     const m = decidirMut('aprobar', String(b?.servidor?.id), 1);
     m.payload.id = ajena.payload.id;
-    const [r] = await pushOk(jefe2.token, jefe2.usuario.id, [m]);
+    const [r] = await pushOk(admin2.token, admin2.usuario.id, [m]);
 
     expect(r).toMatchObject(COLISION);
-    sinFiltrar(r, [String(a?.servidor?.id), jefe.usuario.id, 'Cantidad no coincide']);
+    sinFiltrar(r, [String(a?.servidor?.id), admin.usuario.id, 'Cantidad no coincide']);
     expect(await contar('validations', 'consumption_id = ?', String(b?.servidor?.id))).toBe(0);
   });
 
   it('un mutation_id que ya usó otro usuario también es conflicto, sin revelar la respuesta guardada', async () => {
-    const { orden, material } = await escenarioOrden(jefe, supervisor);
+    const { orden, material } = await escenarioOrden(admin, supervisor);
     const m = crearConsumo(orden, material);
     const [suya] = await pushOk(supervisor.token, supervisor.usuario.id, [m]);
-    const otra = await escenarioOrden(jefe, otroSupervisor);
+    const otra = await escenarioOrden(admin, otroSupervisor);
     const ajena = { ...crearConsumo(otra.orden, otra.material), mutation_id: m.mutation_id };
 
     const [r] = await pushOk(otroSupervisor.token, otroSupervisor.usuario.id, [ajena]);
@@ -183,7 +183,7 @@ describe('B3: colisión de PK con una fila ajena → conflicto sin datos de la f
 
 describe('B3: lo que NO cambia', () => {
   it('reintento propio con otro mutation_id y la misma clave natural → aplicada (ADR 0016)', async () => {
-    const { orden, material } = await escenarioOrden(jefe, supervisor);
+    const { orden, material } = await escenarioOrden(admin, supervisor);
     const m = crearConsumo(orden, material);
     const [primera] = await pushOk(supervisor.token, supervisor.usuario.id, [m]);
     const reintento = { ...m, mutation_id: uuidv7() };
@@ -196,7 +196,7 @@ describe('B3: lo que NO cambia', () => {
 
   it('REST: el mismo id ajeno responde 409 ID_DUPLICADO sin datos de la fila existente', async () => {
     const ajeno = await consumoAjeno();
-    const { orden, material } = await escenarioOrden(jefe, otroSupervisor);
+    const { orden, material } = await escenarioOrden(admin, otroSupervisor);
     const respuesta = await registrar(
       otroSupervisor.token,
       cuerpoConsumo(orden, material, { id: ajeno.id }),

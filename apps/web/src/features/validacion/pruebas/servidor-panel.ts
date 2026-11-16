@@ -1,4 +1,5 @@
-// API simulada para las pruebas del panel del jefe (solo la red se simula; la sesión, Dexie y el
+// API simulada para las pruebas de la validación de consumos (admin) y de las órdenes de materia
+// prima (coordinador) (solo la red se simula; la sesión, Dexie y el
 // cliente HTTP son los reales). Responde `/auth/refresh` para dar a la sesión un access token y
 // atiende las rutas que cada prueba registre, con el formato de error del contrato.
 
@@ -12,6 +13,7 @@ import {
   type Perfil,
   type ResumenOrden,
   type RespuestaSesion,
+  type Rol,
 } from '@catmetal/shared';
 import { expect, vi } from 'vitest';
 import { sesion } from '../../../auth';
@@ -19,7 +21,7 @@ import { urlDe } from '../../../auth/pruebas/servidor-falso';
 import { consumoServidor } from '../../../datos/pruebas/fabricas';
 import { entrarSinConexion, fijarConexion } from '../../../test/app';
 
-export interface PeticionJefe {
+export interface PeticionPanel {
   metodo: string;
   ruta: string;
   query: URLSearchParams;
@@ -27,7 +29,7 @@ export interface PeticionJefe {
   cuerpo: unknown;
 }
 
-export type Manejador = (peticion: PeticionJefe) => Response | Promise<Response>;
+export type Manejador = (peticion: PeticionPanel) => Response | Promise<Response>;
 
 export function json(cuerpo: unknown, status = 200, cabeceras: HeadersInit = {}): Response {
   return new Response(JSON.stringify(cuerpo), {
@@ -40,24 +42,24 @@ export function errorApi(code: CodigoError, details?: unknown): Response {
   return json(crearError(code, details), ESTADO_HTTP_POR_CODIGO[code]);
 }
 
-export interface ServidorJefe {
+export interface ServidorPanel {
   fetch: typeof fetch;
-  peticiones: PeticionJefe[];
+  peticiones: PeticionPanel[];
   /** Registra el manejador de `METODO /ruta` (ruta sin `/api/v1`, con `:id` literal). */
   en(metodo: string, ruta: string, manejador: Manejador): void;
-  peticionesA(metodo: string, ruta: string): PeticionJefe[];
+  peticionesA(metodo: string, ruta: string): PeticionPanel[];
   /** Simula un corte de red (fetch lanza `TypeError`). */
   caido: boolean;
   /** Usuario al que `/auth/refresh` le entrega la sesión. */
   perfil: Perfil | null;
 }
 
-export const TOKEN = 'jwt.jefe-de-prueba';
+export const TOKEN = 'jwt.panel-de-prueba';
 
-export function crearServidorJefe(): ServidorJefe {
+export function crearServidorPanel(): ServidorPanel {
   const rutas = new Map<string, Manejador>();
-  const peticiones: PeticionJefe[] = [];
-  const servidor: ServidorJefe = {
+  const peticiones: PeticionPanel[] = [];
+  const servidor: ServidorPanel = {
     peticiones,
     caido: false,
     perfil: null,
@@ -67,7 +69,7 @@ export function crearServidorJefe(): ServidorJefe {
       const url = new URL(urlDe(entrada), 'http://localhost');
       const ruta = url.pathname.replace(/^\/api\/v1/, '');
       const texto = typeof init?.body === 'string' ? init.body : null;
-      const peticion: PeticionJefe = {
+      const peticion: PeticionPanel = {
         metodo: init?.method ?? 'GET',
         ruta,
         query: url.searchParams,
@@ -101,12 +103,16 @@ export function crearServidorJefe(): ServidorJefe {
   return servidor;
 }
 
-/** Jefe con sesión del servidor: entra sin conexión (rápido) y luego recupera la sesión online. */
-export async function entrarComoJefeEnLinea(
-  servidor: ServidorJefe,
+/**
+ * Usuario con sesión del servidor: entra sin conexión (rápido) y luego recupera la sesión online.
+ * Desde la v2 (ADR 0031) la cola de validación es del admin y las órdenes, del coordinador.
+ */
+export async function entrarEnLinea(
+  servidor: ServidorPanel,
+  rol: Rol,
   nombre = 'Roberto Méndez',
 ): Promise<Perfil> {
-  const perfil = await entrarSinConexion('jefe', nombre);
+  const perfil = await entrarSinConexion(rol, nombre);
   servidor.perfil = perfil;
   vi.stubGlobal('fetch', servidor.fetch);
   fijarConexion(true);

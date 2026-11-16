@@ -127,7 +127,7 @@ export function AsignacionesPage() {
     contenido = (
       <EstadoVacio
         titulo="No hay órdenes planeadas ni en proceso"
-        texto="Cuando el jefe cree una orden, podrá asignarle supervisores aquí."
+        texto="Cuando el coordinador cree una orden, podrá asignarle supervisores aquí."
         accion={
           <Boton
             variante="secundario"

@@ -1,4 +1,5 @@
-// Tarea 1.4: cada regla de la tabla de docs/spec.md §3 tiene una prueba positiva y una negativa.
+// Tarea 1.4 (actualizada en la v2, ADR 0031): cada regla de la matriz de permisos tiene una prueba
+// positiva y una negativa (cada permiso, con los roles que no lo tienen, responde 403).
 //
 // Se monta una app Hono de prueba con los middlewares REALES (`autenticar` + `requierePermiso`),
 // una ruta por permiso, contra la D1 local real. Cada rol tiene un usuario real con login real.
@@ -7,7 +8,7 @@
 // acción?). Las restricciones de DATOS de la tabla se prueban en la Fase 2, por endpoint:
 //   - "Ver órdenes: solo asignadas" (supervisor) y "Ver auditoría: solo lo propio" (supervisor).
 //   - "Registrar consumo: órdenes asignadas en proceso" (supervisor).
-//   - "Aprobar / rechazar: nunca uno propio" (jefe).
+//   - "Aprobar / rechazar: nunca uno propio" (admin).
 //   - "Editar consumo propio pendiente": solo propio y en estado pendiente.
 // Por eso el supervisor aparece denegado en `ordenes.ver_todas` y `auditoria.ver_todo`: no tiene
 // el permiso "todas", solo la visibilidad restringida que llega con los endpoints de la Fase 2.
@@ -29,38 +30,79 @@ interface FilaTabla {
   permitidos: readonly Rol[];
 }
 
-const ROLES: readonly Rol[] = ['supervisor', 'jefe', 'admin'];
+const ROLES: readonly Rol[] = ['supervisor', 'coordinador_logistica', 'admin'];
+const S = 'supervisor';
+const C = 'coordinador_logistica';
+const A = 'admin';
 
-// Transcripción literal de la tabla de docs/spec.md §3 (solo el permiso por rol).
+// Transcripción literal de la matriz del ADR 0031 (enmendada por el ADR 0038, AR-12), que reemplaza
+// la tabla de docs/spec.md §3: solo el permiso por rol.
 const TABLA_S3: readonly FilaTabla[] = [
-  { fila: 'Ver órdenes (todas)', permiso: 'ordenes.ver_todas', permitidos: ['jefe', 'admin'] },
+  // Producción por etapas (v2)
   {
-    fila: 'Crear / iniciar / finalizar orden',
-    permiso: 'ordenes.gestionar',
-    permitidos: ['jefe', 'admin'],
+    fila: 'Ver producción (tablero, órdenes, detalle)',
+    permiso: 'produccion.ver',
+    permitidos: [S, C, A],
   },
   {
-    fila: 'Registrar consumo',
-    permiso: 'consumos.registrar',
-    permitidos: ['supervisor', 'jefe'],
+    fila: 'Reportar producción (inicio, avance, fin, novedades de etapa)',
+    permiso: 'produccion.reportar',
+    permitidos: [S],
+  },
+  { fila: 'Gestionar tipos de novedad', permiso: 'tipos_novedad.gestionar', permitidos: [S] },
+  {
+    fila: 'Crear órdenes de producción con ruta',
+    permiso: 'ordenes_produccion.gestionar',
+    permitidos: [C],
   },
   {
-    fila: 'Editar consumo propio pendiente',
-    permiso: 'consumos.editar_propio',
-    permitidos: ['supervisor'],
+    fila: 'Crear, modificar e importar productos',
+    permiso: 'productos.gestionar',
+    permitidos: [C],
   },
+  { fila: 'Registrar recepción', permiso: 'recepcion.registrar', permitidos: [C] },
   {
-    fila: 'Registrar novedad + evidencia',
-    permiso: 'novedades.registrar',
-    permitidos: ['supervisor', 'jefe'],
+    fila: 'Registrar órdenes de compra, PDF y asignaciones',
+    permiso: 'ordenes_compra.gestionar',
+    permitidos: [C],
   },
-  { fila: 'Aprobar / rechazar consumo', permiso: 'consumos.validar', permitidos: ['jefe'] },
-  { fila: 'Ver auditoría (todo)', permiso: 'auditoria.ver_todo', permitidos: ['jefe', 'admin'] },
+  { fila: 'Ver órdenes de compra y su PDF', permiso: 'ordenes_compra.ver', permitidos: [C, A] },
+  {
+    fila: 'Aprobar o rechazar novedades y rechazos',
+    permiso: 'novedades.decidir',
+    permitidos: [A],
+  },
+  { fila: 'Registrar correcciones', permiso: 'correcciones.registrar', permitidos: [A] },
+  { fila: 'Ver indicadores', permiso: 'indicadores.ver', permitidos: [C, A] },
+  { fila: 'Ver auditoría (todo)', permiso: 'auditoria.ver_todo', permitidos: [C, A] },
   {
     fila: 'Gestionar usuarios, materiales, asignaciones y tolerancia',
     permiso: 'admin.gestionar',
-    permitidos: ['admin'],
+    permitidos: [A],
   },
+  // Módulo de consumo (remapeado)
+  {
+    fila: 'Ver órdenes de materia prima (todas)',
+    permiso: 'ordenes.ver_todas',
+    permitidos: [C, A],
+  },
+  {
+    fila: 'Crear / iniciar / finalizar orden de materia prima',
+    permiso: 'ordenes.gestionar',
+    permitidos: [C, A],
+  },
+  { fila: 'Registrar consumo', permiso: 'consumos.registrar', permitidos: [S] },
+  {
+    fila: 'Editar consumo propio pendiente',
+    permiso: 'consumos.editar_propio',
+    permitidos: [S],
+  },
+  {
+    fila: 'Registrar novedad de consumo + evidencia',
+    permiso: 'novedades.registrar',
+    permitidos: [S],
+  },
+  { fila: 'Aprobar / rechazar consumo', permiso: 'consumos.validar', permitidos: [A] },
 ];
 
 describe('§3 la tabla de permisos de shared coincide con la spec', () => {

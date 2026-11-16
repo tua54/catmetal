@@ -11,10 +11,10 @@ import { crearConsumo, crearNovedadMut, filaSync, pushOk } from './fase3-helpers
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
 let supervisor: SesionDeRol;
-let jefe: SesionDeRol;
+let admin: SesionDeRol;
 
 beforeAll(async () => {
-  [supervisor, jefe] = await Promise.all([sesion('supervisor'), sesion('jefe')]);
+  [supervisor, admin] = await Promise.all([sesion('supervisor'), sesion('admin')]);
 });
 
 const bytes = (texto: string) => new TextEncoder().encode(texto).length;
@@ -25,7 +25,7 @@ describe('payload_json de las mutaciones no aplicadas (ADR 0020)', () => {
   });
 
   it('un rechazo de ~10 KiB se guarda entero', async () => {
-    const { orden, material } = await escenarioOrden(jefe, supervisor);
+    const { orden, material } = await escenarioOrden(admin, supervisor);
     const m = crearConsumo(orden, material, { lote: 'x'.repeat(10_000) });
     const [r] = await pushOk(supervisor.token, supervisor.usuario.id, [m]);
     expect(r).toMatchObject({ resultado: 'rechazada', code: 'VALIDACION' });
@@ -34,7 +34,7 @@ describe('payload_json de las mutaciones no aplicadas (ADR 0020)', () => {
   });
 
   it('un rechazo de ~20 KiB se guarda reducido, con sus ids, y su dependiente sigue detectándose', async () => {
-    const { orden, material } = await escenarioOrden(jefe, supervisor);
+    const { orden, material } = await escenarioOrden(admin, supervisor);
     const m = crearConsumo(orden, material, { lote: 'x'.repeat(20_000) });
     const id = String(m.payload.id);
     const dependiente = crearNovedadMut(id);

@@ -19,8 +19,9 @@ import {
 import { listarOrdenes } from '../../../features/ordenes/api';
 import { EstadoOrden } from '../../../features/ordenes/EstadoOrden';
 import { NOMBRE_ESTADO_ORDEN } from '../../../features/ordenes/estado-orden';
-import { CLAVES_JEFE } from '../../../features/validacion/api';
+import { CLAVES_PANEL } from '../../../features/validacion/api';
 import { mensajeDeError, reintentarConsulta } from '../../../features/validacion/mensajes';
+import { tienePermisoCacheado } from '../../../rutas/acceso';
 
 const CLASE_ENLACE =
   'inline-flex min-h-11 items-center font-semibold text-brand-600 underline underline-offset-4';
@@ -33,14 +34,16 @@ function estadoDe(valor: string | null): TipoEstadoOrden | null {
     : null;
 }
 
-/** `/jefe/ordenes`: gestión de órdenes de producción (lista con filtro por estado y cursor). */
+/** `/coordinador/ordenes`: gestión de órdenes de materia prima (lista con filtro por estado y cursor). */
 export function OrdenesPage() {
   const [parametros, setParametros] = useSearchParams();
   const estado = estadoDe(parametros.get('estado'));
   const enLinea = useSesion((s) => s.modo === 'online');
+  // El admin llega desde la cola de validación; el coordinador no valida (ADR 0031).
+  const puedeValidar = useSesion((s) => tienePermisoCacheado(s, 'consumos.validar'));
   const consulta = useInfiniteQuery({
     retry: reintentarConsulta,
-    queryKey: CLAVES_JEFE.ordenesCon(estado),
+    queryKey: CLAVES_PANEL.ordenesCon(estado),
     queryFn: ({ pageParam, signal }) => listarOrdenes(estado, pageParam, signal),
     initialPageParam: null as string | null,
     getNextPageParam: (ultima: ListaOrdenes) => ultima.siguiente_cursor,
@@ -52,9 +55,11 @@ export function OrdenesPage() {
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <Link to="/jefe" className={CLASE_ENLACE}>
-            ← Validación de consumos
-          </Link>
+          {puedeValidar && (
+            <Link to="/admin/validacion" className={CLASE_ENLACE}>
+              ← Validación de consumos
+            </Link>
+          )}
           <h1 className="mt-2 text-2xl font-bold text-ink-950">Órdenes de producción</h1>
         </div>
         <Link to="nueva" className={CLASE_ENLACE_PRIMARIO}>

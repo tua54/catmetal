@@ -2,7 +2,7 @@
 // `pnpm db:seed:local`: datos de ejemplo en la D1 LOCAL (docs/spec.md §4 "Seed local", plan de la
 // Fase 1, tarea 1.2).
 //
-// - Crea 1 admin, 1 jefe, 2 supervisores, 10 materiales de fundición y 2 órdenes con sus
+// - Crea 1 admin, 1 coordinador de logística (el antiguo jefe, ADR 0031), 2 supervisores, 10 materiales de fundición y 2 órdenes con sus
 //   supervisores asignados y sus materiales planeados. No crea consumos.
 // - La contraseña de los usuarios sale de SEED_PASSWORD en apps/worker/.dev.vars (nunca del código y
 //   nunca se imprime). Cada usuario tiene su propia sal.
@@ -158,14 +158,19 @@ const id = (grupo, n) => `019a3000-${grupo}-7000-8000-${String(n).padStart(12, '
 
 const U = {
   admin: id('0001', 1),
-  jefe: id('0001', 2),
+  coordinador: id('0001', 2),
   supervisor1: id('0001', 3),
   supervisor2: id('0001', 4),
 };
 
 const USUARIOS = [
   { id: U.admin, nombre: 'Administrador Catmetal', email: 'admin@catmetal.test', rol: 'admin' },
-  { id: U.jefe, nombre: 'Roberto Martínez', email: 'jefe@catmetal.test', rol: 'jefe' },
+  {
+    id: U.coordinador,
+    nombre: 'Roberto Martínez',
+    email: 'coordinador@catmetal.test',
+    rol: 'coordinador_logistica',
+  },
   {
     id: U.supervisor1,
     nombre: 'Juan Sánchez',
@@ -235,7 +240,7 @@ function construirDatos(contrasena, ahora) {
       estado: 'en_proceso',
       fecha_inicio: hoyEnLaManana(ahora),
       fecha_fin: null,
-      creada_por: U.jefe,
+      creada_por: U.coordinador,
       ...marcas,
     },
     {
@@ -245,7 +250,7 @@ function construirDatos(contrasena, ahora) {
       estado: 'planeada',
       fecha_inicio: null,
       fecha_fin: null,
-      creada_por: U.jefe,
+      creada_por: U.coordinador,
       ...marcas,
     },
   ];

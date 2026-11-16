@@ -89,7 +89,7 @@ describe('retención de la tablet al arrancar (F4-04, ADR 0017 §5)', () => {
     expect(DIAS_CADUCIDAD_PERFIL).toBe(30);
     const caducado = await perfil('supervisor', haceDias(31), { verificador: true });
     const conPendientes = await perfil('supervisor', haceDias(45), { verificador: true });
-    const reciente = await perfil('jefe', haceDias(29), { verificador: true });
+    const reciente = await perfil('coordinador_logistica', haceDias(29), { verificador: true });
     const sinAccesoNunca = await perfil('supervisor', null);
     const activo = await perfil('supervisor', haceDias(60));
     const conRechazo = await perfil('supervisor', haceDias(31));
@@ -119,14 +119,14 @@ describe('retención de la tablet al arrancar (F4-04, ADR 0017 §5)', () => {
 
   it('borra el verificador que haya quedado de un admin (el admin no trabaja offline)', async () => {
     const admin = await perfil('admin', haceDias(1), { verificador: true });
-    const jefe = await perfil('jefe', haceDias(1), { verificador: true });
+    const coordinador = await perfil('coordinador_logistica', haceDias(1), { verificador: true });
     await db.perfiles.update(admin, { intentos_offline: 3 });
 
     const r = await aplicarRetencionDelDispositivo({ ahora: AHORA });
 
     expect(r.verificadores_admin).toBe(1);
     expect(await db.perfiles.get(admin)).toMatchObject({ verificador: null, intentos_offline: 0 });
-    expect((await db.perfiles.get(jefe))!.verificador).not.toBeNull();
+    expect((await db.perfiles.get(coordinador))!.verificador).not.toBeNull();
   });
 
   it('sin datos no hace nada', async () => {

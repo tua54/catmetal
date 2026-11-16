@@ -47,12 +47,12 @@
   // Variables no secretas del entorno local. `ORIGENES_DEV` lista los orígenes que, solo en desarrollo,
   // se aceptan además del propio en la verificación de `Origin` (proxy de Vite, ADR 0002).
   // `VERSION_MINIMA_CLIENTE` (B5, ADR 0026): versión de contrato mínima del cliente (`X-Version-Cliente`);
-  // menor → 426 `CLIENTE_DESACTUALIZADO`. Vale "1" (no bloquea a nadie) hasta que un cambio de
-  // contrato exija actualizar las tablets; se repite en cada entorno (docs/despliegue.md).
+  // menor → 426 `CLIENTE_DESACTUALIZADO`. Vale "3" desde la v2 (roles y permisos nuevos, ADR 0031):
+  // un cliente v1.0 o v1.1 recibe 426 y conserva su outbox. Se repite en cada entorno (docs/despliegue.md).
   "vars": {
     "ENTORNO": "local",
     "ORIGENES_DEV": "http://localhost:5173,http://127.0.0.1:5173",
-    "VERSION_MINIMA_CLIENTE": "1",
+    "VERSION_MINIMA_CLIENTE": "3",
   },
 
   // Secretos que el Worker exige (no se heredan: se repiten en cada entorno). Con esta lista,
@@ -117,7 +117,7 @@
         "ENTORNO": "staging",
         // Vacío: fuera de desarrollo solo se acepta el propio origen.
         "ORIGENES_DEV": "",
-        "VERSION_MINIMA_CLIENTE": "1",
+        "VERSION_MINIMA_CLIENTE": "3",
       },
       "secrets": {
         "required": ["JWT_SECRET", "REFRESH_SECRET"],
@@ -168,7 +168,7 @@
       "vars": {
         "ENTORNO": "production",
         "ORIGENES_DEV": "",
-        "VERSION_MINIMA_CLIENTE": "1",
+        "VERSION_MINIMA_CLIENTE": "3",
       },
       "secrets": {
         "required": ["JWT_SECRET", "REFRESH_SECRET"],

@@ -1,4 +1,4 @@
-// Llamadas REST de órdenes, reportes y auditoría para el jefe (docs/spec.md §7). Contratos de
+// Llamadas REST de órdenes, reportes y auditoría para el coordinador y el admin (docs/spec.md §7). Contratos de
 // packages/shared: `ListaOrdenes`, `DetalleOrden`, `OrdenCreada`, `ResumenOrden`,
 // `LineaTiempoOrden`, `ListaMateriales`, `crearOrdenSchema` y `finalizarOrdenSchema`.
 

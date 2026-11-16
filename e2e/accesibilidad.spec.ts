@@ -14,7 +14,7 @@ import {
   MATERIAL,
   registrarConsumoPorApi,
 } from './apoyo/fase5';
-import { abrirLogin, iniciarSesionPorUI } from './apoyo/ui';
+import { abrirLogin, abrirValidacion, iniciarSesionPorUI } from './apoyo/ui';
 import { ORDEN_0587 } from './apoyo/usuarios';
 
 const ETIQUETAS_WCAG = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
@@ -118,14 +118,14 @@ test.describe('Accesibilidad (axe, WCAG 2.1 AA)', () => {
     await analizar(page, 'Estado de sincronización');
   });
 
-  test('jefe: validación con el diálogo de rechazo abierto y órdenes', async ({
+  test('admin: validación con el diálogo de rechazo abierto y órdenes', async ({
     page,
     request,
   }) => {
-    const supervisor = await crearUsuarioPorApi(request, 'supervisor', 'AxeJefe');
-    const jefe = await crearUsuarioPorApi(request, 'jefe', 'Axe');
+    const supervisor = await crearUsuarioPorApi(request, 'supervisor', 'AxeValida');
+    const validador = await crearUsuarioPorApi(request, 'admin', 'AxeValida');
     await asignarSupervisoresPorApi(request, ORDEN_0587.id, [supervisor]);
-    const lote = loteUnico('AXEJEFE');
+    const lote = loteUnico('AXEVALIDA');
     const respuesta = await registrarConsumoPorApi(request, supervisor, {
       ordenId: ORDEN_0587.id,
       materialId: MATERIAL.nodulizante.id,
@@ -135,8 +135,8 @@ test.describe('Accesibilidad (axe, WCAG 2.1 AA)', () => {
     });
     expect(respuesta.status()).toBe(201);
 
-    await iniciarSesionPorUI(page, jefe);
-    await expect(page.getByRole('heading', { name: 'Validación de consumos' })).toBeVisible();
+    await iniciarSesionPorUI(page, validador);
+    await abrirValidacion(page);
     const tarjeta = page
       .getByRole('list', { name: 'Consumos por validar' })
       .getByRole('listitem')
@@ -145,19 +145,19 @@ test.describe('Accesibilidad (axe, WCAG 2.1 AA)', () => {
     await expect(
       page.getByRole('list', { name: 'Trazabilidad completa de la orden' }),
     ).toBeVisible();
-    await analizar(page, 'Jefe · Validación de consumos');
+    await analizar(page, 'Admin · Validación de consumos');
 
     await tarjeta.getByRole('button', { name: `Rechazar ${MATERIAL.nodulizante.nombre}` }).click();
     const dialogo = page.getByRole('alertdialog', { name: 'Rechazar consumo' });
     await expect(dialogo).toBeVisible();
-    await analizar(page, 'Jefe · Diálogo "Rechazar consumo"');
+    await analizar(page, 'Admin · Diálogo "Rechazar consumo"');
     await dialogo.getByRole('button', { name: 'Cancelar' }).click();
     await expect(dialogo).toHaveCount(0);
 
     await page.getByRole('link', { name: 'Órdenes de producción' }).click();
-    await expect(page).toHaveURL(/\/jefe\/ordenes$/);
+    await expect(page).toHaveURL(/\/coordinador\/ordenes$/);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-    await analizar(page, 'Jefe · Órdenes de producción');
+    await analizar(page, 'Admin · Órdenes de producción');
   });
 
   test('admin: usuarios y diálogo de creación', async ({ page, request }) => {

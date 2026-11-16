@@ -1,7 +1,7 @@
 // Órdenes de producción (docs/spec.md §3, §7; docs/plan-fase-2.md "Órdenes").
 //
-// - Ver: supervisor solo las asignadas activas (lo demás → 404); jefe y admin todas.
-// - Crear / iniciar / finalizar: jefe y admin (`ordenes.gestionar`). Transiciones:
+// - Ver: supervisor solo las asignadas activas (lo demás → 404); coordinador y admin todas.
+// - Crear / iniciar / finalizar: coordinador y admin (`ordenes.gestionar`). Transiciones:
 //   planeada → en_proceso (`start`); en_proceso → finalizada (`finish`). No se expone cancelar (P16).
 // - Toda escritura es un plan con sentencia principal guardada y auditoría condicionada a la marca
 //   de escritura que fija esa principal (`plan.ts`, ADR 0028), y toda fila de auditoría lleva
@@ -63,7 +63,7 @@ async function ordenVisible(ctx: Contexto, id: string): Promise<FilaOrden> {
   return orden;
 }
 
-/** Orden existente (para jefe y admin, que ven todas), o 404. */
+/** Orden existente (para coordinador y admin, que ven todas), o 404. */
 async function ordenExistente(ctx: Contexto, id: string): Promise<FilaOrden> {
   const orden = await buscarOrden(ctx.db, id);
   if (orden === null) {

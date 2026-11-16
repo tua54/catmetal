@@ -8,7 +8,7 @@ export interface PropsPantallaEnConstruccion {
 }
 
 /**
- * Marcador accesible de una pantalla de negocio que todavía no existe (supervisor: tarea 4.3; jefe
+ * Marcador accesible de una pantalla de negocio que todavía no existe (supervisor: tarea 4.3; coordinador y admin
  * y admin: Fase 5). La ruta, la guarda y la barra superior ya funcionan.
  */
 export function PantallaEnConstruccion({ titulo, descripcion }: PropsPantallaEnConstruccion) {

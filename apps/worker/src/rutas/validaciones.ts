@@ -1,4 +1,4 @@
-// Rutas de validación del jefe (docs/spec.md §3 y §7; tarea 2.3). Reglas en `dominio/validaciones.ts`.
+// Rutas de validación de consumos (admin desde la v2, ADR 0031) (docs/spec.md §3 y §7; tarea 2.3). Reglas en `dominio/validaciones.ts`.
 //
 // Esta sub-app se monta en la RAÍZ de `/api/v1` (app.ts) y declara sus rutas completas. Los
 // middlewares van POR RUTA, no con `use('*')`: los prefijos `/consumptions` y `/orders` los

@@ -1,5 +1,5 @@
-// Cola de validación leída de la copia local del jefe (Dexie), para cuando no hay servidor (S5: el
-// jefe trabaja normalmente con conexión, pero su app tolera cortes). Reproduce la forma de
+// Cola de validación leída de la copia local del admin (Dexie), para cuando no hay servidor (S5: el
+// admin trabaja normalmente con conexión, pero su app tolera cortes). Reproduce la forma de
 // `ElementoCola` del contrato con lo que trajo la última sincronización; la UI avisa que es la
 // copia de la tablet.
 
@@ -42,7 +42,7 @@ function evidenciaDe(e: EvidenciaLocal): Evidencia {
 }
 
 /**
- * Consumos `pendiente` (según el servidor) de la partición del jefe, con los mismos filtros que
+ * Consumos `pendiente` (según el servidor) de la partición del admin, con los mismos filtros que
  * `GET /validations/queue` y en el mismo orden (por id).
  */
 export async function colaLocal(userId: string, filtros: FiltrosCola): Promise<ElementoCola[]> {
@@ -134,7 +134,7 @@ export async function colaLocal(userId: string, filtros: FiltrosCola): Promise<E
 }
 
 /**
- * Decisiones del jefe guardadas en esta tablet y aún sin confirmar por el servidor:
+ * Decisiones del admin guardadas en esta tablet y aún sin confirmar por el servidor:
  * `consumption_id` → decisión. La tarjeta muestra "Pendiente de sync" y oculta los botones.
  */
 export async function decisionesPendientesLocales(

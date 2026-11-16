@@ -52,15 +52,15 @@ function marcas() {
 
 describe('traducirErrorD1 con errores reales de D1', () => {
   it('PK propia repetida → ID_DUPLICADO con entidad y campo', async () => {
-    const jefe = await crearUsuario('jefe');
-    const id = await nuevaOrden(jefe);
+    const coordinador = await crearUsuario('coordinador_logistica');
+    const id = await nuevaOrden(coordinador);
     const error = await errorDe(() =>
       insertar('production_orders', {
         id,
         codigo: `OP-X-${uuidv7()}`,
         linea: 'Moldeo',
         estado: 'planeada',
-        creada_por: jefe,
+        creada_por: coordinador,
         ...marcas(),
       }),
     );
@@ -93,13 +93,13 @@ describe('traducirErrorD1 con errores reales de D1', () => {
       details: { entidad: 'materials', campos: ['codigo'] },
     });
 
-    const jefe = await crearUsuario('jefe');
-    const orden = await nuevaOrden(jefe);
+    const coordinador = await crearUsuario('coordinador_logistica');
+    const orden = await nuevaOrden(coordinador);
     const supervisor = await crearUsuario('supervisor');
     const valores = {
       order_id: orden,
       user_id: supervisor,
-      asignado_por: jefe,
+      asignado_por: coordinador,
       ...marcas(),
     };
     await insertar('order_supervisors', valores);
@@ -111,8 +111,8 @@ describe('traducirErrorD1 con errores reales de D1', () => {
   });
 
   it('triggers → su código de negocio o CONFLICTO', async () => {
-    const jefe = await crearUsuario('jefe');
-    const finalizada = await nuevaOrden(jefe, 'finalizada');
+    const coordinador = await crearUsuario('coordinador_logistica');
+    const finalizada = await nuevaOrden(coordinador, 'finalizada');
     const reabrir = await errorDe(() =>
       env.DB.prepare(`UPDATE production_orders SET estado = 'en_proceso' WHERE id = ?`)
         .bind(finalizada)
@@ -120,7 +120,7 @@ describe('traducirErrorD1 con errores reales de D1', () => {
     );
     expect(traducirErrorD1(reabrir)?.code).toBe('ESTADO_ORDEN_INVALIDO');
 
-    const planeada = await nuevaOrden(jefe, 'planeada');
+    const planeada = await nuevaOrden(coordinador, 'planeada');
     const salto = await errorDe(() =>
       env.DB.prepare(`UPDATE production_orders SET estado = 'finalizada' WHERE id = ?`)
         .bind(planeada)
@@ -128,18 +128,19 @@ describe('traducirErrorD1 con errores reales de D1', () => {
     );
     expect(traducirErrorD1(salto)?.code).toBe('ESTADO_ORDEN_INVALIDO');
 
-    // Un jefe que valida su propio consumo.
+    // Un admin (el que valida desde la v2, ADR 0031) que valida su propio consumo.
+    const admin = await crearUsuario('admin');
     const material = await nuevoMaterial();
-    const orden = await nuevaOrden(jefe);
-    const dispositivoJefe = await crearDispositivo(jefe);
+    const orden = await nuevaOrden(coordinador);
+    const dispositivoAdmin = await crearDispositivo(admin);
     const propio = await nuevoConsumo({
       orderId: orden,
       materialId: material,
-      registradoPor: jefe,
-      deviceId: dispositivoJefe,
+      registradoPor: admin,
+      deviceId: dispositivoAdmin,
       cantidad: 1,
     });
-    const autoaprobacion = await errorDe(() => decidir(propio, jefe, 'aprobado'));
+    const autoaprobacion = await errorDe(() => decidir(propio, admin, 'aprobado'));
     expect(traducirErrorD1(autoaprobacion)?.code).toBe('AUTOAPROBACION');
 
     // Un consumo ya decidido no admite cambios.
@@ -151,7 +152,7 @@ describe('traducirErrorD1 con errores reales de D1', () => {
       deviceId: s.deviceId,
       cantidad: 1,
     });
-    await decidir(decidido, jefe, 'aprobado');
+    await decidir(decidido, admin, 'aprobado');
     const editarDecidido = await errorDe(() =>
       env.DB.prepare('UPDATE consumptions SET lote = ?, version = version + 1 WHERE id = ?')
         .bind('L-2', decidido)
@@ -200,8 +201,8 @@ describe('traducirErrorD1 con errores reales de D1', () => {
     );
     expect(traducirErrorD1(notNull)?.code).toBe('VALIDACION');
 
-    const jefe = await crearUsuario('jefe');
-    const orden = await nuevaOrden(jefe);
+    const coordinador = await crearUsuario('coordinador_logistica');
+    const orden = await nuevaOrden(coordinador);
     const fk = await errorDe(() =>
       insertar('order_planned_materials', {
         order_id: orden,
@@ -249,7 +250,7 @@ describe('ejecutarPlan', () => {
   }
 
   it('un fallo forzado a mitad del batch de un comando no deja datos parciales', async () => {
-    const ctx = await contextoDe('jefe');
+    const ctx = await contextoDe('coordinador_logistica');
     const plan = await planDeOrden(ctx);
     expect(plan.sentencias).toHaveLength(4); // orden, su auditoría, plan, su auditoría
     // Después de la orden y su auditoría, una sentencia que choca con un trigger de inmutabilidad.
@@ -275,7 +276,7 @@ describe('ejecutarPlan', () => {
   });
 
   it('un error que no es de restricción se relanza tal cual y tampoco deja nada', async () => {
-    const ctx = await contextoDe('jefe');
+    const ctx = await contextoDe('coordinador_logistica');
     const plan = await planDeOrden(ctx);
     const roto = { ...plan, sentencias: [...plan.sentencias, env.DB.prepare(`SELECT json('x')`)] };
     const error = await errorDe(() => ejecutarPlan(env.DB, roto));
@@ -284,7 +285,7 @@ describe('ejecutarPlan', () => {
   });
 
   it('si la principal no aplica, la cadena condicional no escribe y lanza el error del plan', async () => {
-    const ctx = await contextoDe('jefe');
+    const ctx = await contextoDe('coordinador_logistica');
     const plan = await planDeOrden(ctx);
     // Mismo plan con la principal neutralizada: un INSERT condicionado que no inserta nada.
     const sinPrincipal: PlanDeEscritura<unknown> = {
@@ -301,7 +302,7 @@ describe('ejecutarPlan', () => {
   });
 
   it('ejecuta las sentencias adicionales al final del mismo batch (uso de /sync/push)', async () => {
-    const ctx = await contextoDe('jefe');
+    const ctx = await contextoDe('coordinador_logistica');
     const plan = await planDeOrden(ctx);
     const marca = await crearAuditoria();
     const adicional = env.DB.prepare(
@@ -327,17 +328,17 @@ describe('ejecutarPlan', () => {
 });
 
 describe('visibilidad', () => {
-  it('jefe y admin ven todo; el supervisor solo lo asignado activo y sus propios consumos', async () => {
-    const jefe = await contextoDe('jefe');
+  it('coordinador y admin ven todo; el supervisor solo lo asignado activo y sus propios consumos', async () => {
+    const coordinador = await contextoDe('coordinador_logistica');
     const admin = await contextoDe('admin');
     const supervisor = await contextoDe('supervisor');
-    const asignada = await nuevaOrden(jefe.actor.id);
-    const quitada = await nuevaOrden(jefe.actor.id);
-    const ajena = await nuevaOrden(jefe.actor.id);
+    const asignada = await nuevaOrden(coordinador.actor.id);
+    const quitada = await nuevaOrden(coordinador.actor.id);
+    const ajena = await nuevaOrden(coordinador.actor.id);
     await asignar(asignada, supervisor.actor.id, admin.actor.id);
     await asignar(quitada, supervisor.actor.id, admin.actor.id, 0);
 
-    for (const ctx of [jefe, admin]) {
+    for (const ctx of [coordinador, admin]) {
       expect(veTodasLasOrdenes(ctx)).toBe(true);
       expect(await ordenesVisibles(ctx)).toEqual({ todas: true });
       expect(filtroOrdenVisible(ctx, 'o.id')).toEqual({ sql: '1 = 1', parametros: [] });
@@ -363,7 +364,9 @@ describe('visibilidad', () => {
     expect(await puedeVerConsumo(supervisor, { order_id: asignada, registrado_por: otro })).toBe(
       true,
     );
-    expect(await puedeVerConsumo(jefe, { order_id: ajena, registrado_por: otro })).toBe(true);
+    expect(await puedeVerConsumo(coordinador, { order_id: ajena, registrado_por: otro })).toBe(
+      true,
+    );
   });
 
   it('filtroOrdenVisible solo acepta nombres de columna', async () => {
@@ -374,7 +377,7 @@ describe('visibilidad', () => {
   it('contextoDesdeHono toma actor, rol y dispositivo de la sesión, y la alerta de X-Hora-Dispositivo', () => {
     const sesion = {
       userId: uuidv7(),
-      rol: 'jefe' as const,
+      rol: 'coordinador_logistica' as const,
       deviceId: uuidv7(),
       familiaId: uuidv7(),
     };
@@ -391,7 +394,7 @@ describe('visibilidad', () => {
     const desfasada = new Date(Date.now() + 15 * 60_000).toISOString();
     const ctx = contextoDesdeHono(peticion('POST', desfasada));
     expect(ctx).toMatchObject({
-      actor: { id: sesion.userId, rol: 'jefe' },
+      actor: { id: sesion.userId, rol: 'coordinador_logistica' },
       deviceId: sesion.deviceId,
       alertaReloj: true,
     });

@@ -1,4 +1,4 @@
-// Textos de error y de estado del panel del jefe, en español y sin detalles técnicos.
+// Textos de error y de estado de la validación y las órdenes, en español y sin detalles técnicos.
 
 import { MENSAJES_ERROR } from '@catmetal/shared';
 import { ErrorApi, esErrorDeRed } from '../../auth';
@@ -50,7 +50,7 @@ export function textoPendientes(cantidad: number): string {
 }
 
 /**
- * Política de reintento de las consultas del jefe: un reintento solo ante un error 5xx. Un 4xx no
+ * Política de reintento de las consultas de la validación y las órdenes: un reintento solo ante un error 5xx. Un 4xx no
  * cambia al repetirlo y un corte de red ya se maneja (copia de la tablet o aviso "Sin conexión").
  */
 export function reintentarConsulta(fallos: number, error: unknown): boolean {

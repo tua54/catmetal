@@ -19,7 +19,7 @@ vi.setConfig({ testTimeout: 120_000, hookTimeout: 120_000 });
 
 let supervisor: SesionDeRol;
 let otroSupervisor: SesionDeRol;
-let jefe: SesionDeRol;
+let admin: SesionDeRol;
 let orden: string;
 let ajena: string;
 let sinAsignar: string;
@@ -45,8 +45,8 @@ async function consumosValidados(
   const escena = {
     supervisor: s.usuario.id,
     dispositivo: s.deviceId,
-    jefe: jefe.usuario.id,
-    dispositivoJefe: jefe.deviceId,
+    admin: admin.usuario.id,
+    dispositivoAdmin: admin.deviceId,
     material,
     orden: orderId,
   };
@@ -60,29 +60,29 @@ async function consumosValidados(
       .slice(0, validados)
       .reverse()
       .map((id) =>
-        sentenciaInsert('validations', valoresValidacion(id, jefe.usuario.id, 'aprobado')),
+        sentenciaInsert('validations', valoresValidacion(id, admin.usuario.id, 'aprobado')),
       ),
   );
   return ids;
 }
 
 beforeAll(async () => {
-  [supervisor, otroSupervisor, jefe] = await Promise.all([
+  [supervisor, otroSupervisor, admin] = await Promise.all([
     sesion('supervisor'),
     sesion('supervisor'),
-    sesion('jefe'),
+    sesion('admin'),
   ]);
-  const escena = await escenarioOrden(jefe, supervisor, { cantidad: 1_000_000 });
+  const escena = await escenarioOrden(admin, supervisor, { cantidad: 1_000_000 });
   orden = escena.orden;
   material = escena.material;
-  ajena = (await escenarioOrden(jefe, otroSupervisor)).orden;
-  sinAsignar = await nuevaOrden(jefe.usuario.id);
+  ajena = (await escenarioOrden(admin, otroSupervisor)).orden;
+  sinAsignar = await nuevaOrden(admin.usuario.id);
   await consumosValidados(supervisor, orden, CONSUMOS_ASIGNADA, VALIDADOS_ASIGNADA);
   await consumosValidados(otroSupervisor, ajena, 30, 30);
   await consumosValidados(supervisor, sinAsignar, CONSUMOS_PROPIOS_SIN_ASIGNAR, 20);
 });
 
-function contexto(s: SesionDeRol, rol: 'supervisor' | 'jefe'): Contexto {
+function contexto(s: SesionDeRol, rol: 'supervisor' | 'admin'): Contexto {
   return {
     db: env.DB,
     actor: { id: s.usuario.id, rol },
@@ -104,7 +104,7 @@ describe('plan de consulta de las validaciones (EXPLAIN QUERY PLAN en la D1 loca
 
   it.each([
     ['supervisor, alcance inicial', 'supervisor', 'inicial', 'validations_consumption_id_unico'],
-    ['jefe, alcance inicial', 'jefe', 'inicial', 'validations_consumption_id_unico'],
+    ['admin, alcance inicial', 'admin', 'inicial', 'validations_consumption_id_unico'],
     ['supervisor, alcance orden', 'supervisor', 'orden', 'consumptions_order_id_id'],
   ] as const)(
     '%s: sigue un índice y no usa TEMP B-TREE FOR ORDER BY',
@@ -112,7 +112,7 @@ describe('plan de consulta de las validaciones (EXPLAIN QUERY PLAN en la D1 loca
       if (validaciones === undefined) {
         throw new Error('falta el descriptor de validations');
       }
-      const s = rol === 'jefe' ? jefe : supervisor;
+      const s = rol === 'admin' ? admin : supervisor;
       const query = alcance === 'orden' ? { alcance, order_id: orden } : ({ alcance } as const);
       for (const ultimo of [null, '0']) {
         const { sql, parametros } = consultaDePagina(

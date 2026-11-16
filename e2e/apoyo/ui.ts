@@ -67,6 +67,18 @@ export async function iniciarSesionPorUI(
   await expect(botonCuenta(page, usuario)).toBeVisible();
 }
 
+/**
+ * Abre la cola de validación de consumos del admin (`/admin/validacion`, ADR 0031) desde la pestaña de
+ * la administración, como lo haría el usuario.
+ */
+export async function abrirValidacion(page: Page): Promise<void> {
+  await page.getByRole('link', { name: 'Validación de consumos' }).click();
+  await expect(page).toHaveURL(/\/admin\/validacion$/);
+  await expect(
+    page.getByRole('heading', { name: 'Validación de consumos', level: 1 }),
+  ).toBeVisible();
+}
+
 /** Abre el menú de la cuenta y el diálogo de confirmación de "Cerrar sesión". */
 export async function abrirDialogoCerrarSesion(page: Page, usuario: UsuarioSeed): Promise<Locator> {
   await botonCuenta(page, usuario).click();

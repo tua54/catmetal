@@ -1,4 +1,4 @@
-// Apoyo de las pruebas de la Fase 5 (jefe y admin): usuarios nuevos por API, llamadas autenticadas
+// Apoyo de las pruebas de la Fase 5 (coordinador y admin): usuarios nuevos por API, llamadas autenticadas
 // y lectura de la auditoría.
 //
 // Cada archivo de prueba crea sus propios usuarios (por API, como admin): así ningún correo del seed
@@ -12,13 +12,13 @@ import {
   ENCABEZADOS_ORIGEN,
   ENV_TOKEN_ADMIN,
   ENV_TOKEN_ADMIN_RENOVAR_EN,
-  getCrudoComoJefe,
+  getCrudoComoCoordinador,
   iniciarSesionApi,
   sesionDelEntorno,
   uuidV7,
   type SesionApi,
 } from './api';
-import { ADMIN, CONTRASENA, JEFE, type UsuarioSeed } from './usuarios';
+import { ADMIN, CONTRASENA, COORDINADOR, type UsuarioSeed } from './usuarios';
 
 /** Materiales del seed (scripts/seed.mjs: `019a3000-0002-7000-8000-<n>`, n = posición en la lista). */
 export const MATERIAL = {
@@ -30,6 +30,11 @@ export const MATERIAL = {
 export const ORDEN_0588 = { id: '019a3000-0003-7000-8000-000000000002', codigo: 'OP-2026-0588' };
 
 const sesiones = new Map<string, SesionApi>();
+
+/** Descarta la sesión de API guardada de un usuario (por ejemplo, tras cambiarle el rol, que la revoca). */
+export function olvidarSesion(usuario: UsuarioSeed): void {
+  sesiones.delete(usuario.email);
+}
 
 /** Sesión de API de un usuario (se reutiliza mientras el token no esté por vencer). */
 export async function sesionDe(
@@ -58,14 +63,14 @@ export async function llamarApi(
   ruta: string,
   data?: unknown,
 ): Promise<APIResponse> {
-  const sesion = usuario.email === JEFE.email ? null : await sesionDe(request, usuario);
+  const sesion = usuario.email === COORDINADOR.email ? null : await sesionDe(request, usuario);
   if (sesion === null) {
     if (metodo !== 'GET') {
       throw new Error(
-        'Use llamarApi con un jefe nuevo para las mutaciones: el del seed es solo de lectura.',
+        'Use llamarApi con un coordinador nuevo para las mutaciones: el del seed es solo de lectura.',
       );
     }
-    return await getCrudoComoJefe(request, ruta);
+    return await getCrudoComoCoordinador(request, ruta);
   }
   return await request.fetch(`/api/v1${ruta}`, {
     method: metodo,
@@ -97,17 +102,23 @@ export async function codigoDeError(respuesta: APIResponse): Promise<string | un
   return cuerpo.code;
 }
 
-export type RolNuevo = 'supervisor' | 'jefe' | 'admin';
+export type RolNuevo = 'supervisor' | 'coordinador_logistica' | 'admin';
 
 const INICIO: Record<RolNuevo, string> = {
   supervisor: '/supervisor',
-  jefe: '/jefe',
+  coordinador_logistica: '/coordinador',
   admin: '/admin',
 };
 const NOMBRES: Record<RolNuevo, string> = {
   supervisor: 'Supervisor',
-  jefe: 'Jefe',
+  coordinador_logistica: 'Coordinador',
   admin: 'Admin',
+};
+/** Prefijo del correo (sin guiones bajos). */
+const PREFIJO_CORREO: Record<RolNuevo, string> = {
+  supervisor: 'supervisor',
+  coordinador_logistica: 'coordinador',
+  admin: 'admin',
 };
 
 /** Crea un usuario activo (como admin, por API) con la contraseña de prueba E2E. */
@@ -119,7 +130,7 @@ export async function crearUsuarioPorApi(
   const sufijo = randomBytes(3).toString('hex');
   // El nombre incluye una etiqueta sin tildes ni espacios dobles: se busca tal cual en la interfaz.
   const nombre = `${NOMBRES[rol]} ${etiqueta} ${sufijo}`;
-  const email = `${rol}.${etiqueta.toLowerCase()}.${sufijo}@catmetal.test`;
+  const email = `${PREFIJO_CORREO[rol]}.${etiqueta.toLowerCase()}.${sufijo}@catmetal.test`;
   const creado = await llamarApiOk<{ id: string }>(request, ADMIN, 'POST', '/users', {
     nombre,
     email,
@@ -129,15 +140,23 @@ export async function crearUsuarioPorApi(
   return { id: creado.id, email, nombre, rol, inicio: INICIO[rol] };
 }
 
-/** Inicia la orden (la deja en proceso) si todavía está planeada. Lo hace un jefe nuevo (no el del seed). */
+/**
+ * Inicia la orden (la deja en proceso) si todavía está planeada. Lo hace un coordinador nuevo (no el
+ * del seed).
+ */
 export async function iniciarOrdenPorApi(
   request: APIRequestContext,
-  jefe: UsuarioSeed,
+  coordinador: UsuarioSeed,
   ordenId: string,
 ): Promise<void> {
-  const orden = await llamarApiOk<{ estado: string }>(request, jefe, 'GET', `/orders/${ordenId}`);
+  const orden = await llamarApiOk<{ estado: string }>(
+    request,
+    coordinador,
+    'GET',
+    `/orders/${ordenId}`,
+  );
   if (orden.estado === 'planeada') {
-    await llamarApiOk(request, jefe, 'POST', `/orders/${ordenId}/start`);
+    await llamarApiOk(request, coordinador, 'POST', `/orders/${ordenId}/start`);
   }
 }
 
@@ -153,7 +172,22 @@ export async function asignarSupervisoresPorApi(
     'GET',
     `/orders/${ordenId}`,
   );
-  const ids = new Set(detalle.supervisores.map((s) => s.user_id));
+  // Se conservan solo los asignados que siguen siendo supervisores: otra prueba pudo ascender a uno
+  // (la v2 exige el rol supervisor en cada asignación).
+  const supervisores = new Set<string>();
+  let cursor: string | null = null;
+  do {
+    const consulta: string = cursor === null ? '' : `&cursor=${encodeURIComponent(cursor)}`;
+    const pagina: { usuarios: { id: string; rol: string }[]; siguiente_cursor: string | null } =
+      await llamarApiOk(request, ADMIN, 'GET', `/users?limite=100${consulta}`);
+    for (const u of pagina.usuarios) {
+      if (u.rol === 'supervisor') supervisores.add(u.id);
+    }
+    cursor = pagina.siguiente_cursor;
+  } while (cursor !== null);
+  const ids = new Set(
+    detalle.supervisores.map((s) => s.user_id).filter((id) => supervisores.has(id)),
+  );
   for (const usuario of nuevos) {
     ids.add(usuario.id);
   }
@@ -195,7 +229,7 @@ export async function lineaDeTiempo(
     const consulta: string = cursor === null ? '' : `?cursor=${cursor}`;
     const pagina: LineaTiempoOrden = await llamarApiOk<LineaTiempoOrden>(
       request,
-      JEFE,
+      COORDINADOR,
       'GET',
       `/orders/${ordenId}/audit${consulta}`,
     );

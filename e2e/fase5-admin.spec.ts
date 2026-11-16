@@ -1,5 +1,5 @@
 // Fase 5: el admin crea un supervisor, lo asigna a una orden y ese supervisor la ve en su tablet.
-// Chromium. El admin y el jefe de apoyo se crean por API para no gastar intentos de login de los
+// Chromium. El admin y el coordinador de apoyo se crean por API para no gastar intentos de login de los
 // usuarios del seed.
 
 import { expect, test } from '@playwright/test';
@@ -15,9 +15,10 @@ test.describe('Administración', () => {
     request,
   }) => {
     const admin = await crearUsuarioPorApi(request, 'admin', 'Asigna');
-    const jefe = await crearUsuarioPorApi(request, 'jefe', 'Inicia');
-    // La orden solo aparece en "Mis órdenes en proceso" cuando está en proceso: la inicia un jefe.
-    await iniciarOrdenPorApi(request, jefe, ORDEN_0588.id);
+    const coordinador = await crearUsuarioPorApi(request, 'coordinador_logistica', 'Inicia');
+    // La orden solo aparece en "Mis órdenes en proceso" cuando está en proceso: la inicia un
+    // coordinador (ADR 0031).
+    await iniciarOrdenPorApi(request, coordinador, ORDEN_0588.id);
 
     const sufijo = randomBytes(3).toString('hex');
     const nuevo: UsuarioSeed = {

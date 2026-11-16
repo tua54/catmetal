@@ -59,8 +59,12 @@ export default defineConfig({
       miniflare: {
         // Segunda D1 local, SOLO de pruebas: la base limpia donde la prueba de restauración importa
         // el NDJSON del backup (ADR 0021, punto 9), y otra para probar la guardia (R-05). No existen
-        // en wrangler.jsonc.
-        d1Databases: { DB_RESTAURADA: 'restauracion-pruebas', DB_GUARDIA: 'guardia-pruebas' },
+        // en wrangler.jsonc. `DB_MIGRACION`: base donde se prueba una migración sobre datos viejos (F1.1).
+        d1Databases: {
+          DB_RESTAURADA: 'restauracion-pruebas',
+          DB_GUARDIA: 'guardia-pruebas',
+          DB_MIGRACION: 'migracion-pruebas',
+        },
         bindings: {
           ...SECRETOS_DE_PRUEBA,
           TEST_MIGRATIONS: migraciones,

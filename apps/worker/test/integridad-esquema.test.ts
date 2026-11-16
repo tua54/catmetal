@@ -289,17 +289,18 @@ describe('CHECK', () => {
         nombre: 'Prueba',
         email: `${uuidv7()}@catmetal.test`,
         password_hash: 'x',
-        rol: 'jefe',
+        rol: 'coordinador_logistica',
         created_at: t,
         updated_at: t,
       };
     };
-    await expect(insertar('users', { ...base(), email: 'Jefe@Catmetal.test' })).rejects.toThrow(
-      /users_email_minusculas/,
-    );
-    await expect(insertar('users', { ...base(), rol: 'gerente' })).rejects.toThrow(
-      /users_rol_valido/,
-    );
+    await expect(
+      insertar('users', { ...base(), email: 'Coordinador@Catmetal.test' }),
+    ).rejects.toThrow(/users_email_minusculas/);
+    // El rol `jefe` de la v1 ya no es válido (ADR 0031, migración 0010).
+    for (const rol of ['gerente', 'jefe']) {
+      await expect(insertar('users', { ...base(), rol })).rejects.toThrow(/users_rol_valido/);
+    }
     await expect(insertar('users', { ...base(), activo: 2 })).rejects.toThrow(
       /users_activo_booleano/,
     );
@@ -330,7 +331,7 @@ describe('CHECK', () => {
         nombre: 'Prueba',
         email: `${uuidv7()}@catmetal.test`,
         password_hash: 'x',
-        rol: 'jefe',
+        rol: 'coordinador_logistica',
         bloqueado_hasta: 'mañana',
         created_at: ahora(),
         updated_at: ahora(),
@@ -369,7 +370,7 @@ describe('CHECK', () => {
       consumption_id: consumo,
       decision: 'rechazado',
       motivo,
-      validado_por: e.jefe,
+      validado_por: e.admin,
       client_created_at: ahora(),
       server_received_at: ahora(),
       created_at: ahora(),
@@ -743,6 +744,16 @@ function problemasDeReconstruccion(contenido: string): string[] {
   ];
   for (const drop of drops) {
     const tabla = drop[1] ?? '';
+    // Una tabla auxiliar creada antes en la MISMA migración (la copia `__copia_users` de la 0010)
+    // se puede descartar: no existía antes, así que su DROP no pierde datos ni triggers.
+    const antes = sql.slice(0, drop.index ?? 0);
+    const creadaAntes = new RegExp(
+      `\\bCREATE\\s+TABLE\\s+(?:IF\\s+NOT\\s+EXISTS\\s+)?[\`"\\[]?${tabla}[\`"\\]]?[\\s(]`,
+      'i',
+    );
+    if (creadaAntes.test(antes)) {
+      continue;
+    }
     const resto = sql.slice((drop.index ?? 0) + drop[0].length);
     const rename = new RegExp(
       `\\bALTER\\s+TABLE\\s+[\`"\\[]?__new_${tabla}[\`"\\]]?\\s+RENAME\\s+TO\\s+[\`"\\[]?${tabla}[\`"\\]]?`,
@@ -803,5 +814,27 @@ describe('prueba estática: reconstrucción de tablas (ADR 0010)', () => {
       ),
     ).toEqual(['DROP TABLE users sin RENAME de __new_users']);
     expect(problemasDeReconstruccion('-- DROP TABLE users;')).toEqual([]);
+    // Copia auxiliar de la misma migración (0010): su DROP vale; un DROP de una tabla que la
+    // migración no creó sigue exigiendo el RENAME, y la copia no cuenta si se crea después.
+    const conCopia = [
+      'PRAGMA defer_foreign_keys = on;',
+      'CREATE TABLE `__copia_users` AS SELECT * FROM `users`;',
+      'DROP TABLE `users`;',
+      'CREATE TABLE `__new_users` (id text);',
+      'ALTER TABLE `__new_users` RENAME TO `users`;',
+      'INSERT INTO `users` SELECT id FROM `__copia_users`;',
+      'DROP TABLE `__copia_users`;',
+    ].join('\n');
+    expect(problemasDeReconstruccion(conCopia)).toEqual([]);
+    expect(
+      problemasDeReconstruccion(
+        'PRAGMA defer_foreign_keys = on;\nDROP TABLE `__copia_users`;\nCREATE TABLE `__copia_users` (id text);',
+      ),
+    ).toEqual(['DROP TABLE __copia_users sin RENAME de __new___copia_users']);
+    expect(
+      problemasDeReconstruccion(
+        'PRAGMA defer_foreign_keys = on;\nCREATE TABLE `users_x` (id text);\nDROP TABLE `users`;',
+      ),
+    ).toEqual(['DROP TABLE users sin RENAME de __new_users']);
   });
 });

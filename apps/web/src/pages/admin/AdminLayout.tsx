@@ -8,6 +8,9 @@ const SECCIONES = [
   { ruta: '/admin/materiales', texto: 'Materiales', exacta: false },
   { ruta: '/admin/asignaciones', texto: 'Asignaciones', exacta: false },
   { ruta: '/admin/tolerancia', texto: 'Tolerancia', exacta: false },
+  // La cola de validación de consumos es del admin desde la v2 (ADR 0031). Va fuera de este layout
+  // (tolera cortes con la copia local), así que la pestaña lleva a otra pantalla.
+  { ruta: '/admin/validacion', texto: 'Validación de consumos', exacta: false },
 ] as const;
 
 /**

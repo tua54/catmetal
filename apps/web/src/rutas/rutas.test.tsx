@@ -12,10 +12,10 @@ const h1 = (nombre: string) => screen.findByRole('heading', { level: 1, name: no
 
 describe('guardas de sesión', () => {
   it('sin sesión, una ruta protegida manda al login', async () => {
-    const { router } = renderizarApp('/jefe');
+    const { router } = renderizarApp('/coordinador');
     expect(await h1('Control de Materia Prima')).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/login');
-    expect(router.state.location.state).toEqual({ desde: '/jefe' });
+    expect(router.state.location.state).toEqual({ desde: '/coordinador' });
   });
 
   it('mientras se restaura la sesión muestra "Cargando…" y no redirige', async () => {
@@ -29,7 +29,7 @@ describe('guardas de sesión', () => {
 describe('redirección inicial por rol', () => {
   it.each([
     ['supervisor', '/supervisor', 'Mis órdenes en proceso', 'Mis órdenes en proceso'],
-    ['jefe', '/jefe', 'Validación de consumos', 'Validación de Consumos'],
+    ['coordinador_logistica', '/coordinador', 'Órdenes de producción', 'Órdenes de producción'],
     ['admin', '/admin', 'Administración', 'Administración'],
   ] as const)('%s → %s', async (rol, ruta, titulo, tituloBarra) => {
     await entrarSinConexion(rol);
@@ -38,7 +38,7 @@ describe('redirección inicial por rol', () => {
     expect(router.state.location.pathname).toBe(ruta);
     // La barra superior toma el título del `handle` de la ruta.
     expect(screen.getByRole('banner')).toHaveTextContent(tituloBarra);
-    // Las pantallas de jefe y admin ya existen (Fase 5): ningún marcador "en construcción".
+    // Las pantallas de coordinador y admin ya existen (Fase 5): ningún marcador "en construcción".
     expect(
       screen.queryByRole('heading', { name: 'Pantalla en construcción' }),
     ).not.toBeInTheDocument();
@@ -55,23 +55,42 @@ describe('redirección inicial por rol', () => {
 });
 
 describe('guardas por permiso', () => {
-  it.each(['/jefe', '/admin'])('el supervisor no entra a %s', async (ruta) => {
-    await entrarSinConexion('supervisor');
-    renderizarApp(ruta);
-    expect(await h1('No tiene acceso a esta pantalla')).toBeInTheDocument();
-    expect(
-      screen.getByText('Su rol (Supervisor) no permite abrir esta sección.'),
-    ).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Ir a mi inicio' })).toHaveAttribute(
-      'href',
-      '/supervisor',
-    );
+  it.each(['/coordinador', '/admin', '/admin/validacion'])(
+    'el supervisor no entra a %s',
+    async (ruta) => {
+      await entrarSinConexion('supervisor');
+      renderizarApp(ruta);
+      expect(await h1('No tiene acceso a esta pantalla')).toBeInTheDocument();
+      expect(
+        screen.getByText('Su rol (Supervisor) no permite abrir esta sección.'),
+      ).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'Ir a mi inicio' })).toHaveAttribute(
+        'href',
+        '/supervisor',
+      );
+    },
+  );
+
+  it.each(['/supervisor', '/admin', '/admin/validacion'])(
+    'el coordinador no entra a %s',
+    async (ruta) => {
+      await entrarSinConexion('coordinador_logistica');
+      renderizarApp(ruta);
+      expect(await h1('No tiene acceso a esta pantalla')).toBeInTheDocument();
+    },
+  );
+
+  it('el admin abre la cola de validación de consumos (ADR 0031)', async () => {
+    await entrarSinConexion('admin');
+    renderizarApp('/admin/validacion');
+    expect(await h1('Validación de consumos')).toBeInTheDocument();
+    expect(screen.getByRole('banner')).toHaveTextContent('Validación de Consumos');
   });
 
-  it.each(['/supervisor', '/admin'])('el jefe no entra a %s', async (ruta) => {
-    await entrarSinConexion('jefe');
-    renderizarApp(ruta);
-    expect(await h1('No tiene acceso a esta pantalla')).toBeInTheDocument();
+  it('/jefe ya no existe (ADR 0031): con sesión es un 404', async () => {
+    await entrarSinConexion('admin');
+    renderizarApp('/jefe');
+    expect(await h1('Página no encontrada')).toBeInTheDocument();
   });
 
   it('la pantalla de sincronización es de todos los roles', async () => {

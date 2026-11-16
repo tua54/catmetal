@@ -19,14 +19,14 @@ import {
 import { decidir } from './fixtures-db';
 
 let admin: SesionDeRol;
-let jefe: SesionDeRol;
+let coordinador: SesionDeRol;
 let supervisor: SesionDeRol;
 let otroSupervisor: SesionDeRol;
 
 beforeAll(async () => {
-  [admin, jefe, supervisor, otroSupervisor] = await Promise.all([
+  [admin, coordinador, supervisor, otroSupervisor] = await Promise.all([
     sesion('admin'),
-    sesion('jefe'),
+    sesion('coordinador_logistica'),
     sesion('supervisor'),
     sesion('supervisor'),
   ]);
@@ -35,7 +35,7 @@ beforeAll(async () => {
 const ahora = () => new Date().toISOString();
 
 async function consumoPendiente(extra: Record<string, unknown> = {}, plan = 100) {
-  const esc = await escenarioOrden(jefe, supervisor, { cantidad: plan });
+  const esc = await escenarioOrden(coordinador, supervisor, { cantidad: plan });
   const consumo = await registrarOk(
     supervisor.token,
     cuerpoConsumo(esc.orden, esc.material, extra),
@@ -48,9 +48,9 @@ function cambios(consumo: Consumo, extra: Record<string, unknown>) {
 }
 
 describe('permisos', () => {
-  it('jefe y admin reciben 403; sin sesión 401', async () => {
+  it('coordinador y admin reciben 403; sin sesión 401', async () => {
     const { consumo } = await consumoPendiente();
-    for (const token of [jefe.token, admin.token]) {
+    for (const token of [coordinador.token, admin.token]) {
       await esperarError(
         await editar(token, consumo.id, cambios(consumo, { lote: 'X' })),
         403,
@@ -228,7 +228,7 @@ describe('edición', () => {
     'un consumo %s no se edita: 409 CONSUMO_NO_PENDIENTE',
     async (decision) => {
       const { consumo } = await consumoPendiente();
-      await decidir(consumo.id, jefe.usuario.id, decision);
+      await decidir(consumo.id, admin.usuario.id, decision);
       const cuerpo = await esperarError(
         await editar(supervisor.token, consumo.id, cambios(consumo, { lote: 'X' })),
         409,
@@ -238,7 +238,7 @@ describe('edición', () => {
     },
   );
 
-  it('si el jefe lo valida mientras se edita: al reintentar responde CONSUMO_NO_PENDIENTE', async () => {
+  it('si el admin lo valida mientras se edita: al reintentar responde CONSUMO_NO_PENDIENTE', async () => {
     const { consumo } = await consumoPendiente();
     const ctx: Contexto = {
       db: env.DB,
@@ -249,7 +249,7 @@ describe('edición', () => {
     };
     const entrada = { id: consumo.id, version: 1, client_created_at: ahora(), lote: 'TARDE' };
     const viejo = await editarConsumo(ctx, entrada);
-    await decidir(consumo.id, jefe.usuario.id, 'aprobado');
+    await decidir(consumo.id, admin.usuario.id, 'aprobado');
     let llamadas = 0;
     await expect(
       ejecutarConReintento(env.DB, async () => {

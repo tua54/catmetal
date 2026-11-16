@@ -18,13 +18,13 @@ import {
 import { crearUsuario } from './fixtures-db';
 
 let admin: SesionDeRol;
-let jefe: SesionDeRol;
+let coordinador: SesionDeRol;
 let supervisor: SesionDeRol;
 
 beforeAll(async () => {
-  [admin, jefe, supervisor] = await Promise.all([
+  [admin, coordinador, supervisor] = await Promise.all([
     sesion('admin'),
-    sesion('jefe'),
+    sesion('coordinador_logistica'),
     sesion('supervisor'),
   ]);
 });
@@ -43,9 +43,9 @@ async function asignacionesDe(orderId: string) {
 }
 
 describe('permisos', () => {
-  it.each(['supervisor', 'jefe'] as const)('un %s recibe 403', async (rol) => {
-    const token = { supervisor, jefe }[rol].token;
-    const orden = await nuevaOrden(jefe.usuario.id);
+  it.each(['supervisor', 'coordinador_logistica'] as const)('un %s recibe 403', async (rol) => {
+    const token = { supervisor, coordinador_logistica: coordinador }[rol].token;
+    const orden = await nuevaOrden(coordinador.usuario.id);
     await esperarError(
       await asignarPorApi(token, orden, [supervisor.usuario.id]),
       403,
@@ -61,7 +61,7 @@ describe('permisos', () => {
 
 describe('reemplazar la lista', () => {
   it('crea, desactiva, reactiva y audita una fila por asignación cambiada (con order_id)', async () => {
-    const orden = await nuevaOrden(jefe.usuario.id);
+    const orden = await nuevaOrden(coordinador.usuario.id);
     const a = await crearUsuario('supervisor');
     const b = await crearUsuario('supervisor');
     const c = await crearUsuario('supervisor');
@@ -132,7 +132,7 @@ describe('reemplazar la lista', () => {
   });
 
   it('la asignación da y quita la visibilidad de la orden al supervisor', async () => {
-    const orden = await nuevaOrden(jefe.usuario.id);
+    const orden = await nuevaOrden(coordinador.usuario.id);
     await esperarError(
       await api(`/orders/${orden}`, { token: supervisor.token }),
       404,
@@ -149,14 +149,14 @@ describe('reemplazar la lista', () => {
   });
 
   it('solo acepta supervisores activos existentes (400 VALIDACION con detalles)', async () => {
-    const orden = await nuevaOrden(jefe.usuario.id);
+    const orden = await nuevaOrden(coordinador.usuario.id);
     const valido = await crearUsuario('supervisor');
-    const unJefe = await crearUsuario('jefe');
+    const unCoordinador = await crearUsuario('coordinador_logistica');
     const inactivo = await crearUsuario('supervisor');
     await env.DB.prepare('UPDATE users SET activo = 0 WHERE id = ?').bind(inactivo).run();
     const antes = await ultimoSeq();
     const cuerpo = await esperarError(
-      await asignarPorApi(admin.token, orden, [valido, unJefe, inactivo, uuidv7()]),
+      await asignarPorApi(admin.token, orden, [valido, unCoordinador, inactivo, uuidv7()]),
       400,
       'VALIDACION',
     );
@@ -172,7 +172,7 @@ describe('reemplazar la lista', () => {
   it('valida el cuerpo y responde 404 si la orden no existe', async () => {
     const s = await crearUsuario('supervisor');
     await esperarError(await asignarPorApi(admin.token, uuidv7(), [s]), 404, 'NO_ENCONTRADO');
-    const orden = await nuevaOrden(jefe.usuario.id);
+    const orden = await nuevaOrden(coordinador.usuario.id);
     await esperarError(await asignarPorApi(admin.token, orden, [s, s]), 400, 'VALIDACION');
     await esperarError(await asignarPorApi(admin.token, orden, ['x']), 400, 'VALIDACION');
     await esperarError(
@@ -183,7 +183,7 @@ describe('reemplazar la lista', () => {
   });
 
   it('si otro admin cambió las asignaciones entretanto: 409 y nada escrito a medias', async () => {
-    const orden = await nuevaOrden(jefe.usuario.id);
+    const orden = await nuevaOrden(coordinador.usuario.id);
     const a = await crearUsuario('supervisor');
     const b = await crearUsuario('supervisor');
     const c = await crearUsuario('supervisor');
@@ -203,7 +203,7 @@ describe('reemplazar la lista', () => {
   });
 
   it('si un supervisor pedido se desactiva entretanto: 409 y nada escrito', async () => {
-    const orden = await nuevaOrden(jefe.usuario.id);
+    const orden = await nuevaOrden(coordinador.usuario.id);
     const a = await crearUsuario('supervisor');
     const plan = await reemplazarSupervisores(await contextoDe('admin'), orden, {
       supervisores: [a],

@@ -33,16 +33,16 @@ import {
 import { decidir } from './fixtures-db';
 
 let admin: SesionDeRol;
-let jefe: SesionDeRol;
-let jefe2: SesionDeRol;
+let coordinador: SesionDeRol;
+let coordinador2: SesionDeRol;
 let supervisor: SesionDeRol;
 let otroSupervisor: SesionDeRol;
 
 beforeAll(async () => {
-  [admin, jefe, jefe2, supervisor, otroSupervisor] = await Promise.all([
+  [admin, coordinador, coordinador2, supervisor, otroSupervisor] = await Promise.all([
     sesion('admin'),
-    sesion('jefe'),
-    sesion('jefe'),
+    sesion('coordinador_logistica'),
+    sesion('coordinador_logistica'),
     sesion('supervisor'),
     sesion('supervisor'),
   ]);
@@ -69,11 +69,15 @@ async function contarConsumos(orderId: string): Promise<number> {
 }
 
 describe('permisos', () => {
-  it('el supervisor asignado y cualquier jefe registran; el admin recibe 403; sin sesión 401', async () => {
-    const { orden, material } = await escenarioOrden(jefe, supervisor);
+  it('el supervisor asignado registra; coordinador y admin reciben 403; sin sesión 401', async () => {
+    const { orden, material } = await escenarioOrden(coordinador, supervisor);
     await registrarOk(supervisor.token, cuerpoConsumo(orden, material));
-    // P12: el jefe registra en cualquier orden, aunque no la supervise.
-    await registrarOk(jefe2.token, cuerpoConsumo(orden, material));
+    // ADR 0031: desde la v2 solo el supervisor registra consumos (en la v1, P12, también el jefe).
+    await esperarError(
+      await registrar(coordinador2.token, cuerpoConsumo(orden, material)),
+      403,
+      'PERMISO_DENEGADO',
+    );
     await esperarError(
       await registrar(admin.token, cuerpoConsumo(orden, material)),
       403,
@@ -84,17 +88,17 @@ describe('permisos', () => {
       401,
       'NO_AUTENTICADO',
     );
-    expect(await contarConsumos(orden)).toBe(2);
+    expect(await contarConsumos(orden)).toBe(1);
   });
 
   it('un supervisor sin asignación activa recibe 404 (no se revela la orden)', async () => {
-    const { orden, material } = await escenarioOrden(jefe, supervisor);
+    const { orden, material } = await escenarioOrden(coordinador, supervisor);
     await esperarError(
       await registrar(otroSupervisor.token, cuerpoConsumo(orden, material)),
       404,
       'NO_ENCONTRADO',
     );
-    const quitada = await nuevaOrden(jefe.usuario.id);
+    const quitada = await nuevaOrden(coordinador.usuario.id);
     await planear(quitada, material, 10);
     await asignar(quitada, otroSupervisor.usuario.id, admin.usuario.id, 0);
     await esperarError(
@@ -103,7 +107,7 @@ describe('permisos', () => {
       'NO_ENCONTRADO',
     );
     await esperarError(
-      await registrar(jefe.token, cuerpoConsumo(uuidv7(), material)),
+      await registrar(supervisor.token, cuerpoConsumo(uuidv7(), material)),
       404,
       'NO_ENCONTRADO',
     );
@@ -127,7 +131,7 @@ describe('permisos', () => {
 
 describe('registro', () => {
   it('guarda el consumo pendiente con dispositivo de la sesión, horas y su auditoría', async () => {
-    const { orden, material } = await escenarioOrden(jefe, supervisor);
+    const { orden, material } = await escenarioOrden(coordinador, supervisor);
     const body = cuerpoConsumo(orden, material, {
       cantidad: 12.5,
       client_created_at: '2026-10-29T15:00:00Z',
@@ -183,14 +187,17 @@ describe('registro', () => {
   });
 
   it('convierte a la unidad del plan: g → kg y l → ml', async () => {
-    const enKg = await escenarioOrden(jefe, supervisor, { unidadMaterial: 'kg', unidadPlan: 'kg' });
+    const enKg = await escenarioOrden(coordinador, supervisor, {
+      unidadMaterial: 'kg',
+      unidadPlan: 'kg',
+    });
     const a = await registrarOk(
       supervisor.token,
       cuerpoConsumo(enKg.orden, enKg.material, { cantidad: 2500, unidad: 'g' }),
     );
     expect(a).toMatchObject({ cantidad: 2500, unidad: 'g', cantidad_en_unidad_plan: 2.5 });
 
-    const enMl = await escenarioOrden(jefe, supervisor, {
+    const enMl = await escenarioOrden(coordinador, supervisor, {
       unidadMaterial: 'l',
       unidadPlan: 'ml',
       cantidad: 5000,
@@ -204,7 +211,7 @@ describe('registro', () => {
   });
 
   it('una unidad no convertible responde 422 UNIDAD_INCOMPATIBLE', async () => {
-    const { orden, material } = await escenarioOrden(jefe, supervisor);
+    const { orden, material } = await escenarioOrden(coordinador, supervisor);
     for (const unidad of ['l', 'ml', 'und', 'm']) {
       const cuerpo = await esperarError(
         await registrar(supervisor.token, cuerpoConsumo(orden, material, { unidad })),
@@ -217,7 +224,7 @@ describe('registro', () => {
   });
 
   it('material inexistente → 400; inactivo → 422 MATERIAL_INACTIVO', async () => {
-    const { orden } = await escenarioOrden(jefe, supervisor);
+    const { orden } = await escenarioOrden(coordinador, supervisor);
     await esperarError(
       await registrar(supervisor.token, cuerpoConsumo(orden, uuidv7())),
       400,
@@ -232,7 +239,7 @@ describe('registro', () => {
   });
 
   it('valida el cuerpo con Zod', async () => {
-    const { orden, material } = await escenarioOrden(jefe, supervisor);
+    const { orden, material } = await escenarioOrden(coordinador, supervisor);
     for (const extra of [{ cantidad: 0 }, { cantidad: 1.2345 }, { lote: '' }, { id: 'x' }]) {
       await esperarError(
         await registrar(supervisor.token, cuerpoConsumo(orden, material, extra)),
@@ -243,7 +250,7 @@ describe('registro', () => {
   });
 
   it('congela el costo: cambiar el precio del material después no cambia el snapshot', async () => {
-    const { orden, material } = await escenarioOrden(jefe, supervisor, { costo: 1000 });
+    const { orden, material } = await escenarioOrden(coordinador, supervisor, { costo: 1000 });
     const primero = await registrarOk(supervisor.token, cuerpoConsumo(orden, material));
     const cambio = await api(`/materials/${material}`, {
       method: 'PATCH',
@@ -257,12 +264,14 @@ describe('registro', () => {
   });
 
   it('un id del cliente repetido responde 409 ID_DUPLICADO sin sobrescribir', async () => {
-    const { orden, material } = await escenarioOrden(jefe, supervisor);
+    const { orden, material } = await escenarioOrden(coordinador, supervisor);
     const body = cuerpoConsumo(orden, material, { cantidad: 7 });
     await registrarOk(supervisor.token, body);
+    // Otro supervisor de la misma orden reutiliza el id (desde la v2 solo registra el supervisor).
+    await asignar(orden, otroSupervisor.usuario.id, admin.usuario.id);
     const antes = await ultimoSeq();
     const cuerpo = await esperarError(
-      await registrar(jefe.token, { ...body, cantidad: 99 }),
+      await registrar(otroSupervisor.token, { ...body, cantidad: 99 }),
       409,
       'ID_DUPLICADO',
     );
@@ -274,7 +283,7 @@ describe('registro', () => {
 
 describe('estado de la orden (registro tardío)', () => {
   it('una orden planeada responde 422 ORDEN_NO_EN_PROCESO', async () => {
-    const { orden, material } = await escenarioOrden(jefe, supervisor, {}, 'planeada');
+    const { orden, material } = await escenarioOrden(coordinador, supervisor, {}, 'planeada');
     await esperarError(
       await registrar(supervisor.token, cuerpoConsumo(orden, material)),
       422,
@@ -286,7 +295,7 @@ describe('estado de la orden (registro tardío)', () => {
   it.each(['finalizada', 'cancelada'] as const)(
     'en una orden %s se acepta con registro_tardio y queda pendiente',
     async (estado) => {
-      const { orden, material } = await escenarioOrden(jefe, supervisor, {}, estado);
+      const { orden, material } = await escenarioOrden(coordinador, supervisor, {}, estado);
       const consumo = await registrarOk(supervisor.token, cuerpoConsumo(orden, material));
       expect(consumo).toMatchObject({ registro_tardio: true, estado: 'pendiente' });
     },
@@ -295,9 +304,9 @@ describe('estado de la orden (registro tardío)', () => {
 
 describe('tolerancia (S7)', () => {
   it('justo en el límite no marca; por encima marca requiere_novedad y se acepta igual', async () => {
-    const { orden, material } = await escenarioOrden(jefe, supervisor, { cantidad: 100 });
+    const { orden, material } = await escenarioOrden(coordinador, supervisor, { cantidad: 100 });
     const a = await registrarOk(supervisor.token, cuerpoConsumo(orden, material, { cantidad: 60 }));
-    const b = await registrarOk(jefe.token, cuerpoConsumo(orden, material, { cantidad: 45 }));
+    const b = await registrarOk(supervisor.token, cuerpoConsumo(orden, material, { cantidad: 45 }));
     expect([a.requiere_novedad, b.requiere_novedad]).toEqual([false, false]); // 105 = 100 + 5 %
     const c = await registrarOk(
       supervisor.token,
@@ -308,12 +317,12 @@ describe('tolerancia (S7)', () => {
   });
 
   it('los consumos rechazados no cuentan en el acumulado', async () => {
-    const { orden, material } = await escenarioOrden(jefe, supervisor, { cantidad: 100 });
+    const { orden, material } = await escenarioOrden(coordinador, supervisor, { cantidad: 100 });
     const grande = await registrarOk(
       supervisor.token,
       cuerpoConsumo(orden, material, { cantidad: 90 }),
     );
-    await decidir(grande.id, jefe.usuario.id, 'rechazado');
+    await decidir(grande.id, admin.usuario.id, 'rechazado');
     const nuevo = await registrarOk(
       supervisor.token,
       cuerpoConsumo(orden, material, { cantidad: 90 }),
@@ -322,7 +331,7 @@ describe('tolerancia (S7)', () => {
   });
 
   it('usa la tolerancia vigente', async () => {
-    const { orden, material } = await escenarioOrden(jefe, supervisor, { cantidad: 100 });
+    const { orden, material } = await escenarioOrden(coordinador, supervisor, { cantidad: 100 });
     const cambio = await api('/settings/tolerancia', {
       method: 'PATCH',
       token: admin.token,
@@ -350,7 +359,7 @@ describe('tolerancia (S7)', () => {
   });
 
   it('un material fuera del plan se acepta en la unidad del material con requiere_novedad', async () => {
-    const { orden } = await escenarioOrden(jefe, supervisor);
+    const { orden } = await escenarioOrden(coordinador, supervisor);
     const fuera = await nuevoMaterial({ unidad: 'kg' });
     const consumo = await registrarOk(
       supervisor.token,
@@ -361,7 +370,7 @@ describe('tolerancia (S7)', () => {
 
   describe('carrera entre dos registros que leen el mismo acumulado (H4)', () => {
     async function preparar() {
-      const { orden, material } = await escenarioOrden(jefe, supervisor, { cantidad: 100 });
+      const { orden, material } = await escenarioOrden(coordinador, supervisor, { cantidad: 100 });
       const ctx: Contexto = await contextoDe('supervisor');
       await asignar(orden, ctx.actor.id, admin.usuario.id);
       const entrada = (cantidad: number) => ({
@@ -473,9 +482,9 @@ describe('tolerancia (S7)', () => {
 
 describe('corrección (S3)', () => {
   async function rechazadoDe(autor: SesionDeRol) {
-    const esc = await escenarioOrden(jefe, autor);
+    const esc = await escenarioOrden(coordinador, autor);
     const original = await registrarOk(autor.token, cuerpoConsumo(esc.orden, esc.material));
-    await decidir(original.id, jefe.usuario.id, 'rechazado');
+    await decidir(original.id, admin.usuario.id, 'rechazado');
     return { ...esc, original };
   }
 
@@ -496,7 +505,7 @@ describe('corrección (S3)', () => {
   it('no corrige un consumo pendiente, inexistente, de otra orden ni de otro supervisor', async () => {
     const { orden, material, original } = await rechazadoDe(supervisor);
     const pendiente = await registrarOk(supervisor.token, cuerpoConsumo(orden, material));
-    const otra = await escenarioOrden(jefe, supervisor);
+    const otra = await escenarioOrden(coordinador, supervisor);
     const casos = [
       cuerpoConsumo(orden, material, { corrige_a: pendiente.id }),
       cuerpoConsumo(orden, material, { corrige_a: uuidv7() }),
@@ -516,13 +525,25 @@ describe('corrección (S3)', () => {
     );
   });
 
-  it('un jefe puede corregir el rechazado de un supervisor', async () => {
+  it('ni el coordinador ni el admin corrigen el rechazado de un supervisor (ADR 0031)', async () => {
+    // En la v1 un jefe podía corregir el rechazado de otro; desde la v2 solo registra (y corrige)
+    // el supervisor autor.
     const { orden, material, original } = await rechazadoDe(supervisor);
+    for (const quien of [coordinador2, admin]) {
+      await esperarError(
+        await registrar(quien.token, cuerpoConsumo(orden, material, { corrige_a: original.id })),
+        403,
+        'PERMISO_DENEGADO',
+      );
+    }
     const correccion = await registrarOk(
-      jefe2.token,
+      supervisor.token,
       cuerpoConsumo(orden, material, { corrige_a: original.id }),
     );
-    expect(correccion).toMatchObject({ corrige_a: original.id, registrado_por: jefe2.usuario.id });
+    expect(correccion).toMatchObject({
+      corrige_a: original.id,
+      registrado_por: supervisor.usuario.id,
+    });
   });
 });
 
@@ -531,26 +552,31 @@ describe('GET /orders/:id/consumptions', () => {
     return api(`/orders/${orden}/consumptions${query}`, { token });
   }
 
-  it('supervisor asignado y jefe ven todos, con novedades, validación y falta_novedad', async () => {
-    const { orden, material } = await escenarioOrden(jefe, supervisor, { cantidad: 10 });
+  it('supervisor asignado y coordinador ven todos, con novedades, validación y falta_novedad', async () => {
+    const { orden, material } = await escenarioOrden(coordinador, supervisor, { cantidad: 10 });
     const propio = await registrarOk(
       supervisor.token,
       cuerpoConsumo(orden, material, { cantidad: 5 }),
     );
-    const delJefe = await registrarOk(jefe.token, cuerpoConsumo(orden, material, { cantidad: 20 }));
+    // Consumo de otro supervisor de la orden (desde la v2 el coordinador no registra, ADR 0031).
+    await asignar(orden, otroSupervisor.usuario.id, admin.usuario.id);
+    const delOtro = await registrarOk(
+      otroSupervisor.token,
+      cuerpoConsumo(orden, material, { cantidad: 20 }),
+    );
     const conNovedad = await registrarOk(
       supervisor.token,
       cuerpoConsumo(orden, material, { cantidad: 1 }),
     );
     await novedadOk(supervisor.token, conNovedad.id, cuerpoNovedad(conNovedad.id));
-    await decidir(propio.id, jefe2.usuario.id, 'rechazado');
+    await decidir(propio.id, admin.usuario.id, 'rechazado');
 
-    for (const token of [supervisor.token, jefe.token, admin.token]) {
+    for (const token of [supervisor.token, coordinador.token, admin.token]) {
       const respuesta = await listar(token, orden);
       expect(respuesta.status).toBe(200);
       const { consumos, siguiente_cursor } = await respuesta.json<ListaConsumos>();
       expect(siguiente_cursor).toBeNull();
-      expect(consumos.map((c) => c.id)).toEqual([propio.id, delJefe.id, conNovedad.id]);
+      expect(consumos.map((c) => c.id)).toEqual([propio.id, delOtro.id, conNovedad.id]);
       const [a, b, c] = consumos;
       expect(a).toMatchObject({ estado: 'rechazado', falta_novedad: false, novedades: [] });
       expect(a?.validacion).toMatchObject({
@@ -565,24 +591,27 @@ describe('GET /orders/:id/consumptions', () => {
   });
 
   it('pagina por cursor', async () => {
-    const { orden, material } = await escenarioOrden(jefe, supervisor, { cantidad: 1000 });
+    const { orden, material } = await escenarioOrden(coordinador, supervisor, { cantidad: 1000 });
     const ids: string[] = [];
     for (let i = 0; i < 3; i += 1) {
       ids.push((await registrarOk(supervisor.token, cuerpoConsumo(orden, material))).id);
     }
-    const p1 = await (await listar(jefe.token, orden, '?limite=2')).json<ListaConsumos>();
+    const p1 = await (await listar(coordinador.token, orden, '?limite=2')).json<ListaConsumos>();
     expect(p1.consumos.map((c) => c.id)).toEqual(ids.slice(0, 2));
     const p2 = await (
-      await listar(jefe.token, orden, `?limite=2&cursor=${p1.siguiente_cursor ?? ''}`)
+      await listar(coordinador.token, orden, `?limite=2&cursor=${p1.siguiente_cursor ?? ''}`)
     ).json<ListaConsumos>();
     expect(p2.consumos.map((c) => c.id)).toEqual(ids.slice(2));
     expect(p2.siguiente_cursor).toBeNull();
-    await esperarError(await listar(jefe.token, orden, '?limite=0'), 400, 'VALIDACION');
+    await esperarError(await listar(coordinador.token, orden, '?limite=0'), 400, 'VALIDACION');
   });
 
   it('sin asignación el supervisor ve solo los suyos; sin ninguno, 404', async () => {
-    const { orden, material } = await escenarioOrden(jefe, otroSupervisor);
-    await registrarOk(jefe.token, cuerpoConsumo(orden, material));
+    const { orden, material } = await escenarioOrden(coordinador, otroSupervisor);
+    // Un consumo ajeno de un tercer supervisor de la orden.
+    const tercero = await sesion('supervisor');
+    await asignar(orden, tercero.usuario.id, admin.usuario.id);
+    await registrarOk(tercero.token, cuerpoConsumo(orden, material));
     const suyo = await registrarOk(otroSupervisor.token, cuerpoConsumo(orden, material));
     // Pierde la asignación: sigue viendo lo que registró (ADR 0005 regla 2).
     await env.DB.prepare(
@@ -593,11 +622,11 @@ describe('GET /orders/:id/consumptions', () => {
     const lista = await (await listar(otroSupervisor.token, orden)).json<ListaConsumos>();
     expect(lista.consumos.map((c) => c.id)).toEqual([suyo.id]);
     await esperarError(await listar(supervisor.token, orden), 404, 'NO_ENCONTRADO');
-    await esperarError(await listar(jefe.token, uuidv7()), 404, 'NO_ENCONTRADO');
+    await esperarError(await listar(coordinador.token, uuidv7()), 404, 'NO_ENCONTRADO');
   });
 
   it('sin sesión 401; id inválido 400', async () => {
     await esperarError(await listar(undefined, uuidv7()), 401, 'NO_AUTENTICADO');
-    await esperarError(await listar(jefe.token, 'x'), 400, 'VALIDACION');
+    await esperarError(await listar(coordinador.token, 'x'), 400, 'VALIDACION');
   });
 });

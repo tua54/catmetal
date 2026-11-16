@@ -86,13 +86,14 @@ const CASOS: readonly Caso[] = [
     nombre: 'id de ruta que no es un UUID v7',
     estado: 400,
     code: 'VALIDACION',
-    ejecutar: (m) => llamar({ metodo: 'GET', ruta: '/orders/abc' }, { token: m.jefe.token }),
+    ejecutar: (m) => llamar({ metodo: 'GET', ruta: '/orders/abc' }, { token: m.coordinador.token }),
   },
   {
     nombre: 'query fuera de rango (limite=0)',
     estado: 400,
     code: 'VALIDACION',
-    ejecutar: (m) => llamar({ metodo: 'GET', ruta: '/orders?limite=0' }, { token: m.jefe.token }),
+    ejecutar: (m) =>
+      llamar({ metodo: 'GET', ruta: '/orders?limite=0' }, { token: m.coordinador.token }),
   },
   {
     nombre: 'JSON con un valor que no es un objeto (null)',
@@ -187,16 +188,16 @@ const CASOS: readonly Caso[] = [
       ),
   },
   {
-    nombre: 'jefe que valida su propio consumo',
+    nombre: 'admin que valida su propio consumo',
     estado: 403,
     code: 'AUTOAPROBACION',
     ejecutar: async (m) => {
       const peticion = await buscarFila(
         'POST',
         '/consumptions/:id/approve',
-        'consumo propio del jefe',
+        'consumo propio del admin',
       ).preparar(m);
-      return llamar(peticion, { token: m.jefe.token });
+      return llamar(peticion, { token: m.admin.token });
     },
   },
 
@@ -218,7 +219,7 @@ const CASOS: readonly Caso[] = [
     estado: 404,
     code: 'NO_ENCONTRADO',
     ejecutar: (m) =>
-      llamar({ metodo: 'GET', ruta: `/orders/${uuidv7()}` }, { token: m.jefe.token }),
+      llamar({ metodo: 'GET', ruta: `/orders/${uuidv7()}` }, { token: m.coordinador.token }),
   },
   {
     nombre: 'evidencia que el servidor no conoce',
@@ -324,7 +325,7 @@ const CASOS: readonly Caso[] = [
       await consumoPendiente(m, e);
       return llamar(
         { metodo: 'POST', ruta: `/orders/${e.orden}/finish`, json: {} },
-        { token: m.jefe.token },
+        { token: m.coordinador.token },
       );
     },
     detalle: (cuerpo) => {
@@ -337,11 +338,12 @@ const CASOS: readonly Caso[] = [
     code: 'CONSUMO_NO_PENDIENTE',
     ejecutar: async (m) => {
       const peticion = await buscarFila('POST', '/consumptions/:id/approve').preparar(m);
-      const primera = await enviar(peticion, { token: m.jefe.token });
+      const primera = await enviar(peticion, { token: m.admin.token });
       expect(primera.status).toBe(201);
+      // Desde la v2 valida el admin (ADR 0031); el mundo tiene uno: lo reintenta con otro id.
       return llamar(
         { ...peticion, json: { ...(peticion.json as object), id: uuidv7() } },
-        { token: m.jefe2.token },
+        { token: m.admin.token },
       );
     },
   },
@@ -430,7 +432,7 @@ const CASOS: readonly Caso[] = [
     estado: 422,
     code: 'MATERIAL_INACTIVO',
     ejecutar: async (m) => {
-      const orden = await nuevaOrden(m.jefe.usuario.id);
+      const orden = await nuevaOrden(m.coordinador.usuario.id);
       const material = await nuevoMaterial({ activo: 0 });
       await planear(orden, material, 100);
       await asignar(orden, m.supervisor.usuario.id, m.admin.usuario.id);
@@ -467,7 +469,7 @@ const CASOS: readonly Caso[] = [
             client_created_at: new Date().toISOString(),
           },
         },
-        { token: m.jefe.token },
+        { token: m.admin.token },
       );
     },
   },
@@ -477,7 +479,10 @@ const CASOS: readonly Caso[] = [
     code: 'ESTADO_ORDEN_INVALIDO',
     ejecutar: async (m) => {
       const e = await escena(m);
-      return llamar({ metodo: 'POST', ruta: `/orders/${e.orden}/start` }, { token: m.jefe.token });
+      return llamar(
+        { metodo: 'POST', ruta: `/orders/${e.orden}/start` },
+        { token: m.coordinador.token },
+      );
     },
   },
   {
@@ -608,7 +613,7 @@ describe('JSON mal formado: 400 VALIDACION en cada ruta que recibe un cuerpo JSO
 
   /** Primer actor con token para el que la petición es válida. */
   function actorDe(fila: FilaDeRuta): ActorConSesion {
-    const candidatos = (['jefe', 'admin', 'supervisor'] as const).filter((a) => {
+    const candidatos = (['coordinador', 'admin', 'supervisor'] as const).filter((a) => {
       const celda = fila.esperado[a];
       return celda !== undefined && normalizar(celda).estado < 300;
     });

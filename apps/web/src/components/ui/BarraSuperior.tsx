@@ -5,7 +5,7 @@ import logoCatmetal from '../../assets/brand/logo-catmetal.png';
 export interface PropsBarraSuperior {
   /** Título de la pantalla: "Registro de Consumo", "Validación de Consumos". */
   titulo: string;
-  /** "Orden OP-2026-0587 · Línea Moldeo 1" o "Panel del jefe · Rol: Aprobador". */
+  /** "Orden OP-2026-0587 · Línea Moldeo 1" o "Administración · Rol: Aprobador". */
   subtitulo?: string;
   /** Hueco para la `<PildoraConexion>`. */
   conexion?: ReactNode;

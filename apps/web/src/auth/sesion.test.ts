@@ -65,7 +65,12 @@ beforeEach(async () => {
   sessionStorage.clear();
   servidor = crearServidorFalso();
   ana = servidor.agregarUsuario('Ana Gómez', 'ana@catmetal.co', CLAVE_ANA);
-  beto = servidor.agregarUsuario('Beto Ruiz', 'beto@catmetal.co', CLAVE_BETO, 'jefe');
+  beto = servidor.agregarUsuario(
+    'Beto Ruiz',
+    'beto@catmetal.co',
+    CLAVE_BETO,
+    'coordinador_logistica',
+  );
   enLinea = true;
   reloj = Date.parse('2026-10-29T15:00:00.000Z');
 });

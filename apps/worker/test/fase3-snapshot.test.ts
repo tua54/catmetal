@@ -29,14 +29,14 @@ vi.setConfig({ testTimeout: 120_000, hookTimeout: 60_000 });
 
 let supervisor: SesionDeRol;
 let otroSupervisor: SesionDeRol;
-let jefe: SesionDeRol;
+let coordinador: SesionDeRol;
 let admin: SesionDeRol;
 
 beforeAll(async () => {
-  [supervisor, otroSupervisor, jefe, admin] = await Promise.all([
+  [supervisor, otroSupervisor, coordinador, admin] = await Promise.all([
     sesion('supervisor'),
     sesion('supervisor'),
-    sesion('jefe'),
+    sesion('coordinador_logistica'),
     sesion('admin'),
   ]);
 });
@@ -66,7 +66,7 @@ describe('snapshot inicial', () => {
     const materiales = await muchosMateriales(MAX_ENTIDADES_SNAPSHOT + 150);
     const maxAntes = await ultimoSeq();
 
-    const primera = await snapshotOk(jefe.token, 'alcance=inicial');
+    const primera = await snapshotOk(coordinador.token, 'alcance=inicial');
     expect(snapshotResponseSchema.safeParse(primera).success).toBe(true);
     expect(primera.cursor).toBe(maxAntes);
     expect(primera.entidades).toHaveLength(MAX_ENTIDADES_SNAPSHOT);
@@ -86,7 +86,7 @@ describe('snapshot inicial', () => {
     const nuevo = (await creado.json<{ id: string }>()).id;
 
     const resto = await snapshotCompleto(
-      jefe.token,
+      coordinador.token,
       `alcance=inicial&pagina=${encodeURIComponent(String(primera.siguiente_pagina))}`,
     );
     const paginas = [primera, ...resto.paginas];
@@ -103,13 +103,13 @@ describe('snapshot inicial', () => {
     expect(todas.some((e) => e.entidad === 'settings' && e.id === 'tolerancia_pct')).toBe(true);
 
     // Lo escrito después del cursor del snapshot llega por el pull.
-    const { cambios } = await pullTodo(jefe.token, primera.cursor);
+    const { cambios } = await pullTodo(coordinador.token, primera.cursor);
     expect(cambios.filter((c) => c.entidad === 'materials' && c.id === nuevo)).toHaveLength(1);
   });
 
-  it('el supervisor solo recibe lo visible: órdenes asignadas, sus consumos y usuarios jefe/admin', async () => {
-    const { orden, material } = await escenarioOrden(jefe, supervisor);
-    const ajena = await escenarioOrden(jefe, otroSupervisor);
+  it('el supervisor solo recibe lo visible: órdenes asignadas, sus consumos y usuarios coordinador/admin', async () => {
+    const { orden, material } = await escenarioOrden(coordinador, supervisor);
+    const ajena = await escenarioOrden(coordinador, otroSupervisor);
     const [propio] = await pushOk(supervisor.token, supervisor.usuario.id, [
       crearConsumo(orden, material),
     ]);
@@ -117,7 +117,7 @@ describe('snapshot inicial', () => {
       crearConsumo(ajena.orden, ajena.material),
     ]);
     // Consumo propio en una orden que ya no tiene asignada: se sigue viendo (ADR 0005 regla 2).
-    const sinAsignar = await nuevaOrden(jefe.usuario.id);
+    const sinAsignar = await nuevaOrden(coordinador.usuario.id);
     const propioSinOrden = await nuevoConsumo({
       orderId: sinAsignar,
       materialId: material,
@@ -140,7 +140,7 @@ describe('snapshot inicial', () => {
     expect(ids('order_supervisors')).not.toContain(`${ajena.orden}:${otroSupervisor.usuario.id}`);
     const usuarios = entidades.filter((e) => e.entidad === 'users');
     expect(usuarios.map((u) => u.id)).toEqual(
-      expect.arrayContaining([supervisor.usuario.id, jefe.usuario.id, admin.usuario.id]),
+      expect.arrayContaining([supervisor.usuario.id, coordinador.usuario.id, admin.usuario.id]),
     );
     expect(usuarios.map((u) => u.id)).not.toContain(otroSupervisor.usuario.id);
     expect(
@@ -160,9 +160,9 @@ describe('snapshot inicial', () => {
 });
 
 describe('snapshot de una orden', () => {
-  it('jefe ve cualquier orden; el supervisor solo las asignadas (si no, 404)', async () => {
-    const { orden } = await escenarioOrden(jefe, supervisor);
-    const r = await snapshotOk(jefe.token, `alcance=orden&order_id=${orden}`);
+  it('coordinador ve cualquier orden; el supervisor solo las asignadas (si no, 404)', async () => {
+    const { orden } = await escenarioOrden(coordinador, supervisor);
+    const r = await snapshotOk(coordinador.token, `alcance=orden&order_id=${orden}`);
     expect(r.entidades.filter((e) => e.entidad === 'production_orders').map((e) => e.id)).toEqual([
       orden,
     ]);
@@ -177,14 +177,16 @@ describe('snapshot de una orden', () => {
       'NO_ENCONTRADO',
     );
     await esperarError(
-      await snapshotDe(jefe.token, `alcance=orden&order_id=${uuidv7()}`),
+      await snapshotDe(coordinador.token, `alcance=orden&order_id=${uuidv7()}`),
       404,
       'NO_ENCONTRADO',
     );
   });
 
   it('pagina las entidades de la orden con el mismo cursor', async () => {
-    const { orden, material } = await escenarioOrden(jefe, supervisor, { cantidad: 1_000_000 });
+    const { orden, material } = await escenarioOrden(coordinador, supervisor, {
+      cantidad: 1_000_000,
+    });
     for (let i = 0; i < 6; i += 1) {
       await pushOk(
         supervisor.token,
@@ -215,29 +217,34 @@ describe('snapshot de una orden', () => {
 describe('validación del snapshot', () => {
   it('sin token 401; alcance u order_id inválidos 400; página manipulada 400', async () => {
     await esperarError(await snapshotDe(undefined, 'alcance=inicial'), 401, 'NO_AUTENTICADO');
-    await esperarError(await snapshotDe(jefe.token, 'alcance=todo'), 400, 'VALIDACION');
-    await esperarError(await snapshotDe(jefe.token, 'alcance=orden'), 400, 'VALIDACION');
+    await esperarError(await snapshotDe(coordinador.token, 'alcance=todo'), 400, 'VALIDACION');
+    await esperarError(await snapshotDe(coordinador.token, 'alcance=orden'), 400, 'VALIDACION');
     const malas = [
       'xyz',
       aBase64Url(new TextEncoder().encode('no es json')),
       aBase64Url(new TextEncoder().encode('[1,2]')),
-      codificarPagina({ cursor: -1, entidad: 'materials', ultimo_id: 'a', ...deJefe() }),
-      codificarPagina({ cursor: 1, entidad: 'audit_log', ultimo_id: 'a', ...deJefe() }),
-      codificarPagina({ cursor: 1, entidad: 'materials', ultimo_id: "' OR 1=1 --", ...deJefe() }),
+      codificarPagina({ cursor: -1, entidad: 'materials', ultimo_id: 'a', ...deCoordinador() }),
+      codificarPagina({ cursor: 1, entidad: 'audit_log', ultimo_id: 'a', ...deCoordinador() }),
+      codificarPagina({
+        cursor: 1,
+        entidad: 'materials',
+        ultimo_id: "' OR 1=1 --",
+        ...deCoordinador(),
+      }),
     ];
     for (const pagina of malas) {
       await esperarError(
-        await snapshotDe(jefe.token, `alcance=inicial&pagina=${pagina}`),
+        await snapshotDe(coordinador.token, `alcance=inicial&pagina=${pagina}`),
         400,
         'VALIDACION',
       );
     }
     // Un token de una entidad que no existe en el alcance de orden.
-    const { orden } = await escenarioOrden(jefe, supervisor);
+    const { orden } = await escenarioOrden(coordinador, supervisor);
     await esperarError(
       await snapshotDe(
-        jefe.token,
-        `alcance=orden&order_id=${orden}&pagina=${codificarPagina({ cursor: 1, entidad: 'materials', ultimo_id: 'a', ...deJefe() })}`,
+        coordinador.token,
+        `alcance=orden&order_id=${orden}&pagina=${codificarPagina({ cursor: 1, entidad: 'materials', ultimo_id: 'a', ...deCoordinador() })}`,
       ),
       400,
       'VALIDACION',
@@ -249,21 +256,21 @@ describe('validación del snapshot', () => {
       cursor: 42,
       entidad: 'order_supervisors',
       ultimo_id: `${uuidv7()}:${uuidv7()}`,
-      ...deJefe(),
+      ...deCoordinador(),
     });
     expect(token).toMatch(/^[A-Za-z0-9_-]+$/);
     expect(decodificarPagina(token)).toMatchObject({
       cursor: 42,
       entidad: 'order_supervisors',
-      ...deJefe(),
+      ...deCoordinador(),
     });
   });
 });
 
 /**
- * Identidad del jefe para los tokens fabricados (A6, ADR 0029): así una página manipulada se
+ * Identidad del coordinador para los tokens fabricados (A6, ADR 0029): así una página manipulada se
  * rechaza por lo que se quiere probar (cursor, entidad, `ultimo_id`) y no por ser de otro usuario.
  */
-function deJefe(): { user_id: string; rol: 'jefe' } {
-  return { user_id: jefe.usuario.id, rol: 'jefe' };
+function deCoordinador(): { user_id: string; rol: 'coordinador_logistica' } {
+  return { user_id: coordinador.usuario.id, rol: 'coordinador_logistica' };
 }

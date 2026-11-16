@@ -26,19 +26,20 @@ import {
   subir,
 } from './fase2-consumos-helpers';
 import { auditoriaDesde, sesion, type SesionDeRol, ultimoSeq } from './fase2-helpers';
+import { cabecerasCliente } from './auth-helpers';
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
-let jefe: SesionDeRol;
+let admin: SesionDeRol;
 let supervisor: SesionDeRol;
 
 beforeAll(async () => {
-  [jefe, supervisor] = await Promise.all([sesion('jefe'), sesion('supervisor')]);
+  [admin, supervisor] = await Promise.all([sesion('admin'), sesion('supervisor')]);
 });
 
 /** Novedad del supervisor con la foto declarada (todavía sin subir). */
 async function declarar(foto: Archivo): Promise<void> {
-  const esc = await escenarioOrden(jefe, supervisor);
+  const esc = await escenarioOrden(admin, supervisor);
   const consumo = await registrarOk(supervisor.token, cuerpoConsumo(esc.orden, esc.material));
   await novedadOk(supervisor.token, consumo.id, cuerpoNovedad(consumo.id, [foto]));
 }
@@ -70,7 +71,10 @@ function subirCon(app: Hono<AppEnv>, foto: Archivo): Promise<Response> {
       `/api/v1/evidences/${foto.id}`,
       {
         method: 'PUT',
-        headers: { Authorization: `Bearer ${supervisor.token}`, 'Content-Type': foto.mime },
+        headers: cabecerasCliente({
+          Authorization: `Bearer ${supervisor.token}`,
+          'Content-Type': foto.mime,
+        }),
         body: foto.bytes,
       },
       env,

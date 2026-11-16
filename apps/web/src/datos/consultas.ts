@@ -68,7 +68,7 @@ export function consumosPendientesDeSync(userId: string): Promise<ConsumoLocal[]
 }
 
 /**
- * Consumos rechazados: por el jefe (`rechazado`, con `motivo_rechazo`) o por el servidor al
+ * Consumos rechazados: por el administrador (`rechazado`, con `motivo_rechazo`) o por el servidor al
  * sincronizar (`rechazado_sync`, con `error_sync`). La UI ofrece crear un consumo corregido (S3).
  */
 export function consumosRechazados(userId: string): Promise<ConsumoLocal[]> {

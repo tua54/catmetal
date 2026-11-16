@@ -10,6 +10,16 @@ import { sesionReal, type SesionDeRol } from './permisos-helpers';
 
 export type { SesionDeRol };
 
+/**
+ * Cambia el rol de un usuario en la base, sin pasar por la API (que revocaría sus sesiones). El
+ * middleware lee el rol de D1 en cada petición, así que la misma sesión pasa a actuar con el rol
+ * nuevo. Desde la v2 solo el supervisor registra consumos (ADR 0031): un admin con consumos
+ * "propios" es un supervisor ascendido, el caso que cubre la regla de no autovalidar.
+ */
+export async function cambiarRolDirecto(usuarioId: string, rol: Rol): Promise<void> {
+  await env.DB.prepare('UPDATE users SET rol = ? WHERE id = ?').bind(rol, usuarioId).run();
+}
+
 /** Sesión real (login por la API) de un usuario nuevo del rol. */
 export async function sesion(rol: Rol): Promise<SesionDeRol> {
   return sesionReal(rol);
@@ -19,6 +29,8 @@ export interface Llamada {
   token?: string;
   method?: string;
   body?: unknown;
+  /** `X-Version-Cliente`; por defecto la del cliente vigente, `null` = sin cabecera (ver `peticion`). */
+  version?: string | null;
 }
 
 /** Llama a `/api/v1<ruta>` con el Worker real. */

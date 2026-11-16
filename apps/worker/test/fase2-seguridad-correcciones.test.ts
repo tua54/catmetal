@@ -19,6 +19,7 @@ import { diagnosticarSecretos, LONGITUD_MINIMA_SECRETO } from '../src/middleware
 import { TIEMPO_MINIMO_LOGIN_FALLIDO_MS } from '../src/rutas/auth';
 import {
   BASE,
+  cabecerasCliente,
   crearUsuarioConClave,
   iniciarSesion,
   ORIGEN,
@@ -310,14 +311,14 @@ describe('H-03: edición concurrente de usuarios', () => {
 
 describe('H-04: GET /audit sin entidades de administración para quien no es admin', () => {
   let admin: SesionDeRol;
-  let jefe: SesionDeRol;
+  let coordinador: SesionDeRol;
   let supervisor: SesionDeRol;
   const ADMINISTRACION = ['users', 'devices', 'refresh_tokens'];
 
   beforeAll(async () => {
-    [admin, jefe, supervisor] = await Promise.all([
+    [admin, coordinador, supervisor] = await Promise.all([
       sesion('admin'),
-      sesion('jefe'),
+      sesion('coordinador_logistica'),
       sesion('supervisor'),
     ]);
     // Genera auditoría de `users` (creación por la API).
@@ -347,12 +348,12 @@ describe('H-04: GET /audit sin entidades de administración para quien no es adm
     return entradas;
   }
 
-  it('el jefe no ve users, devices ni refresh_tokens; pedirlas por ?entidad= da lista vacía', async () => {
-    const entradas = await todas(jefe.token);
+  it('el coordinador no ve users, devices ni refresh_tokens; pedirlas por ?entidad= da lista vacía', async () => {
+    const entradas = await todas(coordinador.token);
     expect(entradas.length).toBeGreaterThan(0);
     expect(entradas.filter((e) => ADMINISTRACION.includes(e.entidad))).toEqual([]);
     for (const entidad of ADMINISTRACION) {
-      const respuesta = await api(`/audit?entidad=${entidad}`, { token: jefe.token });
+      const respuesta = await api(`/audit?entidad=${entidad}`, { token: coordinador.token });
       expect(respuesta.status).toBe(200);
       expect(await respuesta.json()).toEqual({ entradas: [], siguiente_cursor: null });
     }
@@ -437,7 +438,7 @@ describe('H-05: límite de tamaño del cuerpo en /api/v1/*', () => {
     const respuesta = await app.fetch(
       new Request(`${BASE}/api/v1/auth/login`, {
         method: 'POST',
-        headers: { Origin: ORIGEN, 'Content-Type': 'application/json' },
+        headers: cabecerasCliente({ Origin: ORIGEN, 'Content-Type': 'application/json' }),
         body: cuerpo,
       }),
       env,
@@ -465,15 +466,18 @@ describe('H-05: límite de tamaño del cuerpo en /api/v1/*', () => {
   });
 
   describe('PUT /evidences/:id queda fuera del límite de 64 KB', () => {
-    let jefe: SesionDeRol;
+    let coordinador: SesionDeRol;
     let supervisor: SesionDeRol;
     beforeAll(async () => {
-      [jefe, supervisor] = await Promise.all([sesion('jefe'), sesion('supervisor')]);
+      [coordinador, supervisor] = await Promise.all([
+        sesion('coordinador_logistica'),
+        sesion('supervisor'),
+      ]);
     });
 
     it('una evidencia de 1 MB se sube', async () => {
       const foto = await archivo('image/jpeg', jpeg(1024 * 1024));
-      const esc = await escenarioOrden(jefe, supervisor);
+      const esc = await escenarioOrden(coordinador, supervisor);
       const consumo = await registrarOk(supervisor.token, cuerpoConsumo(esc.orden, esc.material));
       await novedadOk(supervisor.token, consumo.id, cuerpoNovedad(consumo.id, [foto]));
       const respuesta = await subir(supervisor.token, foto.id, foto.bytes, 'image/jpeg');
@@ -485,7 +489,7 @@ describe('H-05: límite de tamaño del cuerpo en /api/v1/*', () => {
       const real = jpeg(2048);
       const sha256 = await sha256Hex(real);
       const id = uuidv7();
-      const esc = await escenarioOrden(jefe, supervisor);
+      const esc = await escenarioOrden(coordinador, supervisor);
       const consumo = await registrarOk(supervisor.token, cuerpoConsumo(esc.orden, esc.material));
       // Declarada con 4096 bytes pero con el sha256 del archivo real de 2048.
       await novedadOk(
@@ -563,7 +567,7 @@ describe('H-07: validación de JWT_SECRET y REFRESH_SECRET', () => {
     const login = await app.fetch(
       new Request(`${BASE}/api/v1/auth/login`, {
         method: 'POST',
-        headers: { Origin: ORIGEN, 'Content-Type': 'application/json' },
+        headers: cabecerasCliente({ Origin: ORIGEN, 'Content-Type': 'application/json' }),
         body: JSON.stringify({ email: 'a@b.co', password: 'x', device_id: uuidv7() }),
       }),
       { ...env, ...sec },

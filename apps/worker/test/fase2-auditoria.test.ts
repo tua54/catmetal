@@ -33,7 +33,7 @@ import {
 import { crearAuditoria } from './fixtures-db';
 
 let admin: SesionDeRol;
-let jefe: SesionDeRol;
+let coordinador: SesionDeRol;
 let sup: SesionDeRol;
 let sup2: SesionDeRol;
 let supAjeno: SesionDeRol;
@@ -59,9 +59,9 @@ async function ok<T>(respuesta: Response): Promise<T> {
 }
 
 beforeAll(async () => {
-  [admin, jefe, sup, sup2, supAjeno, supSinAsignacion] = await Promise.all([
+  [admin, coordinador, sup, sup2, supAjeno, supSinAsignacion] = await Promise.all([
     sesion('admin'),
-    sesion('jefe'),
+    sesion('coordinador_logistica'),
     sesion('supervisor'),
     sesion('supervisor'),
     sesion('supervisor'),
@@ -69,13 +69,15 @@ beforeAll(async () => {
   ]);
   await renombrar(sup.usuario.id, 'Laura Gómez');
   await renombrar(sup2.usuario.id, 'Pedro Ruiz');
-  await renombrar(jefe.usuario.id, 'Carlos Jefe');
+  await renombrar(coordinador.usuario.id, 'Carlos Coordinador');
+  // Desde la v2 las decisiones de consumo son del admin (ADR 0031).
+  await renombrar(admin.usuario.id, 'Alba Admin');
   resina = await materialConNombre('Resina furánica', 'kg', 9800);
   arena = await materialConNombre('Arena sílice', 'kg', 350);
 
   // Orden por la API real: su auditoría (crear, planear, iniciar, asignar) la escribe el dominio.
   const creada = await api('/orders', {
-    token: jefe.token,
+    token: coordinador.token,
     body: {
       codigo: codigoOrden(),
       linea: 'Fundición nodular',
@@ -88,7 +90,7 @@ beforeAll(async () => {
   expect(creada.status).toBe(201);
   orden = await creada.json<OrdenCreada>();
   expect(
-    (await api(`/orders/${orden.id}/start`, { method: 'POST', token: jefe.token })).status,
+    (await api(`/orders/${orden.id}/start`, { method: 'POST', token: coordinador.token })).status,
   ).toBe(200);
   const asignacion = await api(`/orders/${orden.id}/supervisors`, {
     method: 'PUT',
@@ -111,21 +113,21 @@ beforeAll(async () => {
     autor: autor(sup),
     cantidad: 300,
   });
-  await decidirConsumo(c2, autor(jefe), 'aprobado');
+  await decidirConsumo(c2, autor(admin), 'aprobado');
   c3 = await registrarConsumo({
     orderId: orden.id,
     materialId: arena.id,
     autor: autor(sup),
     cantidad: 50,
   });
-  await decidirConsumo(c3, autor(jefe), 'rechazado', 'Lote equivocado');
+  await decidirConsumo(c3, autor(admin), 'rechazado', 'Lote equivocado');
   c4 = await registrarConsumo({
     orderId: orden.id,
     materialId: arena.id,
     autor: autor(sup2),
     cantidad: 10,
   });
-  await decidirConsumo(c4, autor(jefe), 'aprobado');
+  await decidirConsumo(c4, autor(admin), 'aprobado');
   c5 = await registrarConsumo({
     orderId: orden.id,
     materialId: arena.id,
@@ -145,7 +147,7 @@ beforeAll(async () => {
     alertaReloj: true,
   });
 
-  ordenPerdida = await nuevaOrden(jefe.usuario.id);
+  ordenPerdida = await nuevaOrden(coordinador.usuario.id);
   await asignar(ordenPerdida, supSinAsignacion.usuario.id, admin.usuario.id, 0);
   await registrarConsumo({
     orderId: ordenPerdida,
@@ -183,10 +185,10 @@ describe('GET /audit: permisos y contenido', () => {
     await esperarError(await api('/audit'), 401, 'NO_AUTENTICADO');
   });
 
-  it.each(['jefe', 'admin'] as const)(
+  it.each(['coordinador_logistica', 'admin'] as const)(
     '%s ve cualquier fila con actor, order_id y datos parseados',
     async (rol) => {
-      const token = rol === 'jefe' ? jefe.token : admin.token;
+      const token = rol === 'coordinador_logistica' ? coordinador.token : admin.token;
       const lista: ListaAuditoria = await ok(
         await api(`/audit?entidad=consumptions&entidad_id=${String(c1.id)}`, { token }),
       );
@@ -232,7 +234,9 @@ describe('GET /audit: permisos y contenido', () => {
 
   it('expone alerta_reloj = true en la fila que su petición marcó (ADR 0019)', async () => {
     const lista: ListaAuditoria = await ok(
-      await api(`/audit?entidad=consumptions&entidad_id=${String(c6.id)}`, { token: jefe.token }),
+      await api(`/audit?entidad=consumptions&entidad_id=${String(c6.id)}`, {
+        token: coordinador.token,
+      }),
     );
     expect(lista.entradas[0]?.alerta_reloj).toBe(true);
   });
@@ -274,7 +278,7 @@ describe('GET /audit: supervisor solo lo propio', () => {
       total += pagina.entradas.length;
       cursor = pagina.siguiente_cursor;
     } while (cursor !== null);
-    // Sus consumos sí; las validaciones del jefe y los consumos de otro supervisor no.
+    // Sus consumos sí; las validaciones del admin y los consumos de otro supervisor no.
     for (const consumo of [c1, c2, c3, c5, c6]) {
       expect(entidades.has(`consumptions:${String(consumo.id)}`)).toBe(true);
     }
@@ -298,7 +302,9 @@ describe('GET /audit: supervisor solo lo propio', () => {
 describe('GET /audit: orden, cursor y filtros', () => {
   it('orden descendente por seq y cursor por seq', async () => {
     const todas: ListaAuditoria = await ok(
-      await api(`/audit?entidad=production_orders&entidad_id=${orden.id}`, { token: jefe.token }),
+      await api(`/audit?entidad=production_orders&entidad_id=${orden.id}`, {
+        token: coordinador.token,
+      }),
     );
     expect(todas.entradas.map((e) => e.accion)).toEqual(['orden.iniciar', 'orden.crear']);
     const [primera, segunda] = todas.entradas;
@@ -306,7 +312,7 @@ describe('GET /audit: orden, cursor y filtros', () => {
 
     const p1: ListaAuditoria = await ok(
       await api(`/audit?entidad=production_orders&entidad_id=${orden.id}&limite=1`, {
-        token: jefe.token,
+        token: coordinador.token,
       }),
     );
     expect(p1.entradas.map((e) => e.seq)).toEqual([primera?.seq]);
@@ -314,7 +320,7 @@ describe('GET /audit: orden, cursor y filtros', () => {
     const p2: ListaAuditoria = await ok(
       await api(
         `/audit?entidad=production_orders&entidad_id=${orden.id}&limite=1&cursor=${String(p1.siguiente_cursor)}`,
-        { token: jefe.token },
+        { token: coordinador.token },
       ),
     );
     expect(p2.entradas.map((e) => e.seq)).toEqual([segunda?.seq]);
@@ -346,7 +352,7 @@ describe('GET /audit: orden, cursor y filtros', () => {
     }
     const consultar = async (filtro: string): Promise<string[]> => {
       const lista: ListaAuditoria = await ok(
-        await api(`/audit?entidad_id=${entidadId}${filtro}`, { token: jefe.token }),
+        await api(`/audit?entidad_id=${entidadId}${filtro}`, { token: coordinador.token }),
       );
       return lista.entradas.map((e) => e.accion);
     };
@@ -372,7 +378,11 @@ describe('GET /audit: orden, cursor y filtros', () => {
     'desde=ayer',
     'desde=2026-10-30T00:00:00Z&hasta=2026-10-29T00:00:00Z',
   ])('query inválida (%s) → 400 VALIDACION', async (query) => {
-    await esperarError(await api(`/audit?${query}`, { token: jefe.token }), 400, 'VALIDACION');
+    await esperarError(
+      await api(`/audit?${query}`, { token: coordinador.token }),
+      400,
+      'VALIDACION',
+    );
   });
 });
 
@@ -380,9 +390,9 @@ describe('GET /audit: orden, cursor y filtros', () => {
 // GET /orders/:id/audit
 // ---------------------------------------------------------------------------------------------
 
-describe('GET /orders/:id/audit: línea de tiempo del jefe y del admin', () => {
+describe('GET /orders/:id/audit: línea de tiempo del coordinador y del admin', () => {
   it('es cronológica, con descripciones en español, tipos y actor', async () => {
-    const eventos = await lineaCompleta(jefe.token, orden.id);
+    const eventos = await lineaCompleta(coordinador.token, orden.id);
     const seqs = eventos.map((e) => e.seq);
     expect(seqs).toEqual([...seqs].sort((a, b) => a - b));
     expect(new Set(seqs).size).toBe(seqs.length);
@@ -425,12 +435,16 @@ describe('GET /orders/:id/audit: línea de tiempo del jefe y del admin', () => {
     ]);
 
     const creacion = eventos[0];
-    expect(creacion?.actor).toEqual({ id: jefe.usuario.id, nombre: 'Carlos Jefe', rol: 'jefe' });
+    expect(creacion?.actor).toEqual({
+      id: coordinador.usuario.id,
+      nombre: 'Carlos Coordinador',
+      rol: 'coordinador_logistica',
+    });
     const asignaciones = eventos.filter((e) => e.entidad === 'order_supervisors');
     expect(asignaciones.every((e) => e.actor?.rol === 'admin')).toBe(true);
     const rechazo = eventos.find((e) => e.tipo === 'rechazo');
     expect(rechazo?.consumption_id).toBe(c3.id);
-    expect(rechazo?.actor?.nombre).toBe('Carlos Jefe');
+    expect(rechazo?.actor?.nombre).toBe('Alba Admin');
     const tardio = eventos.at(-1);
     expect(tardio?.alerta_reloj).toBe(true);
     // La fila del consumo que escribe la validación no se repite en la línea de tiempo.
@@ -440,11 +454,11 @@ describe('GET /orders/:id/audit: línea de tiempo del jefe y del admin', () => {
   });
 
   it('el admin ve la misma línea de tiempo y la paginación no pierde ni repite eventos', async () => {
-    const delJefe = await lineaCompleta(jefe.token, orden.id, 200);
+    const delCoordinador = await lineaCompleta(coordinador.token, orden.id, 200);
     const delAdmin = await lineaCompleta(admin.token, orden.id, 1);
-    expect(delAdmin).toEqual(delJefe);
+    expect(delAdmin).toEqual(delCoordinador);
     const pagina: LineaTiempoOrden = await ok(
-      await api(`/orders/${orden.id}/audit?limite=5`, { token: jefe.token }),
+      await api(`/orders/${orden.id}/audit?limite=5`, { token: coordinador.token }),
     );
     expect(pagina.codigo).toBe(orden.codigo);
     expect(pagina.eventos).toHaveLength(5);
@@ -483,7 +497,7 @@ describe('GET /orders/:id/audit: línea de tiempo del jefe y del admin', () => {
         server_at: ahora,
       }),
     ]);
-    const eventos = await lineaCompleta(jefe.token, orden.id, 200);
+    const eventos = await lineaCompleta(coordinador.token, orden.id, 200);
     expect(eventos.at(-1)).toMatchObject({
       tipo: 'registro',
       descripcion: 'Editó el consumo de Arena sílice: 20 kg → 22 kg',
@@ -494,22 +508,22 @@ describe('GET /orders/:id/audit: línea de tiempo del jefe y del admin', () => {
 
   it('orden inexistente → 404; id inválido o cursor inválido → 400; sin token → 401', async () => {
     await esperarError(
-      await api(`/orders/${uuidv7()}/audit`, { token: jefe.token }),
+      await api(`/orders/${uuidv7()}/audit`, { token: coordinador.token }),
       404,
       'NO_ENCONTRADO',
     );
     await esperarError(
-      await api('/orders/no-es-uuid/audit', { token: jefe.token }),
+      await api('/orders/no-es-uuid/audit', { token: coordinador.token }),
       400,
       'VALIDACION',
     );
     await esperarError(
-      await api(`/orders/${orden.id}/audit?cursor=abc`, { token: jefe.token }),
+      await api(`/orders/${orden.id}/audit?cursor=abc`, { token: coordinador.token }),
       400,
       'VALIDACION',
     );
     await esperarError(
-      await api(`/orders/${orden.id}/audit?limite=201`, { token: jefe.token }),
+      await api(`/orders/${orden.id}/audit?limite=201`, { token: coordinador.token }),
       400,
       'VALIDACION',
     );
@@ -521,7 +535,7 @@ describe('GET /orders/:id/audit: supervisor', () => {
   it('ve solo sus eventos y las validaciones de sus propios consumos', async () => {
     const eventos = await lineaCompleta(sup.token, orden.id);
     const ajenos = eventos.filter((e) => e.actor?.id !== sup.usuario.id);
-    // Lo ajeno que ve son solo las decisiones del jefe sobre sus consumos (c2 aprobado, c3 rechazado).
+    // Lo ajeno que ve son solo las decisiones del admin sobre sus consumos (c2 aprobado, c3 rechazado).
     expect(ajenos.map((e) => [e.entidad, e.consumption_id, e.tipo])).toEqual([
       ['validations', c2.id, 'validacion'],
       ['validations', c3.id, 'rechazo'],

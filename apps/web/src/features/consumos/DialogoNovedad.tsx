@@ -102,7 +102,7 @@ function Contenido({
         Justificar novedad
       </h2>
       <p className="mt-2 text-ink-700">
-        {nombreMaterial}: el consumo supera lo planeado más la tolerancia. El jefe no puede
+        {nombreMaterial}: el consumo supera lo planeado más la tolerancia. El administrador no puede
         validarlo hasta que tenga una novedad.
       </p>
       <form

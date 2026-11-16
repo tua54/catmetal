@@ -77,7 +77,7 @@ describe('LineaTiempo', () => {
       id: '2',
       fechaHora: '2026-10-29T14:48:00Z',
       actor: 'Roberto M.',
-      rol: 'jefe',
+      rol: 'administrador',
       descripcion: 'Rechazó el consumo.',
       tipo: 'rechazo',
     },

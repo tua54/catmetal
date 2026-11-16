@@ -1,6 +1,6 @@
 // M4 (ADR 0021): restaurar el backup de R2 deja la base CONSISTENTE entre tablas.
 //
-// Escenario de la auditoría: el jefe aprueba un consumo después de que el backup exportó
+// Escenario de la auditoría: el admin aprueba un consumo después de que el backup exportó
 // `validations` y antes de que exporte `consumptions`. Restaurado tal cual, el consumo queda
 // `aprobado` sin su validación, y lo escrito durante la ventana del backup queda sin su auditoría.
 //
@@ -92,13 +92,13 @@ async function auditarSemillas(): Promise<void> {
 }
 
 interface Escenario {
-  jefe: SesionDeRol;
+  admin: SesionDeRol;
   supervisor: SesionDeRol;
   orden: string;
   material: string;
   /** Pendiente; el supervisor lo edita durante la ventana. */
   a: string;
-  /** Pendiente; el jefe lo aprueba entre la exportación de validations y la de consumptions. */
+  /** Pendiente; el admin lo aprueba entre la exportación de validations y la de consumptions. */
   b: string;
   /** Aprobado antes del corte; una edición durante la ventana queda rechazada o en conflicto. */
   d: string;
@@ -145,13 +145,13 @@ function terminadas(progreso: Fila | null): string[] {
 }
 
 beforeAll(async () => {
-  const [jefe, supervisor] = await Promise.all([sesion('jefe'), sesion('supervisor')]);
-  const { orden, material } = await escenarioOrden(jefe, supervisor);
+  const [admin, supervisor] = await Promise.all([sesion('admin'), sesion('supervisor')]);
+  const { orden, material } = await escenarioOrden(admin, supervisor);
   await auditarSemillas();
   const consumoA = await registrarOk(supervisor.token, cuerpoConsumo(orden, material));
   const consumoB = await registrarOk(supervisor.token, cuerpoConsumo(orden, material));
   const consumoD = await registrarOk(supervisor.token, cuerpoConsumo(orden, material));
-  expect((await aprobar(jefe.token, consumoD)).status).toBe(201);
+  expect((await aprobar(admin.token, consumoD)).status).toBe(201);
 
   // 1. Corte: la primera invocación toma la marca y se pausa sin exportar ninguna tabla.
   const inicio = await ejecutarBackup(env, a(8), {
@@ -180,8 +180,8 @@ beforeAll(async () => {
   expect(terminadas(durante)).not.toContain('consumptions');
   expect((durante?.en_curso as { tabla: string } | null)?.tabla).not.toBe('consumptions');
 
-  // 4. Escenario de la auditoría: el jefe aprueba B. Y el supervisor edita A (versión 2).
-  expect((await aprobar(jefe.token, consumoB)).status).toBe(201);
+  // 4. Escenario de la auditoría: el admin aprueba B. Y el supervisor edita A (versión 2).
+  expect((await aprobar(admin.token, consumoB)).status).toBe(201);
   const edicion = await editar(supervisor.token, consumoA.id, {
     id: consumoA.id,
     version: consumoA.version,
@@ -194,7 +194,7 @@ beforeAll(async () => {
   await continuarHasta((p) => p === null);
   expect((await leerManifest(FECHA))?.estado).toBe('completo');
   escenario = {
-    jefe,
+    admin,
     supervisor,
     orden,
     material,
@@ -343,7 +343,7 @@ describe('restauración del backup de R2 (M4)', () => {
     expect(plan.informe.refresh_tokens_omitidos).toBeGreaterThan(0);
   });
 
-  it('después de la restauración los triggers están vivos y el jefe puede volver a aprobar B', async () => {
+  it('después de la restauración los triggers están vivos y el admin puede volver a aprobar B', async () => {
     const db = env.DB_RESTAURADA;
     await ejecutarEn(db, plan.postRestauracion);
     // R-02: tras el cambio de época la auditoría pasa del corte (V5): la verificación autofallante
@@ -379,7 +379,7 @@ describe('restauración del backup de R2 (M4)', () => {
            client_created_at, server_received_at, created_at, updated_at)
          VALUES (?, ?, 'aprobado', NULL, ?, ?, ?, ?, ?)`,
       )
-      .bind(uuidv7(), escenario.b, escenario.jefe.usuario.id, t, t, t, t)
+      .bind(uuidv7(), escenario.b, escenario.admin.usuario.id, t, t, t, t)
       .run();
     expect(
       await db

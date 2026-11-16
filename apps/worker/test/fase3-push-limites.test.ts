@@ -25,10 +25,10 @@ const LIMITE_CONSULTAS = 1000;
 const LIMITE_PARAMETROS = 100;
 
 let supervisor: SesionDeRol;
-let jefe: SesionDeRol;
+let admin: SesionDeRol;
 
 beforeAll(async () => {
-  [supervisor, jefe] = await Promise.all([sesion('supervisor'), sesion('jefe')]);
+  [supervisor, admin] = await Promise.all([sesion('supervisor'), sesion('admin')]);
 });
 
 async function pushContado(s: SesionDeRol, mutaciones: MutacionPrueba[]) {
@@ -44,7 +44,7 @@ async function pushContado(s: SesionDeRol, mutaciones: MutacionPrueba[]) {
 
 describe('lote de 25 mutaciones dentro de los límites de D1', () => {
   it('supervisor: 10 creaciones, 8 ediciones y 7 novedades', async () => {
-    const { orden, material } = await escenarioOrden(jefe, supervisor, { cantidad: 10_000 });
+    const { orden, material } = await escenarioOrden(admin, supervisor, { cantidad: 10_000 });
     const previos = await pushOk(
       supervisor.token,
       supervisor.usuario.id,
@@ -77,23 +77,26 @@ describe('lote de 25 mutaciones dentro de los límites de D1', () => {
     ).toBe(25);
   });
 
-  it('jefe: creaciones, novedades, aprobaciones y rechazos', async () => {
-    const { orden, material } = await escenarioOrden(jefe, supervisor, { cantidad: 10_000 });
+  // En la v1 el jefe mezclaba creaciones, novedades y decisiones en un mismo lote. Desde la v2
+  // (ADR 0031) ningún rol hace las tres cosas: el lote más pesado de quien decide es de 25
+  // decisiones (las creaciones y novedades las cubre la prueba del supervisor).
+  it('admin: 25 aprobaciones y rechazos (sobre consumos con y sin novedad)', async () => {
+    const { orden, material } = await escenarioOrden(admin, supervisor, { cantidad: 10_000 });
     const previos = await pushOk(
       supervisor.token,
       supervisor.usuario.id,
-      Array.from({ length: 12 }, () => crearConsumo(orden, material)),
+      Array.from({ length: 25 }, () => crearConsumo(orden, material)),
     );
     const ids = previos.map((r) => String(r.servidor?.id));
-    const lote = [
-      ...Array.from({ length: 7 }, () => crearConsumo(orden, material)),
-      ...ids.slice(0, 6).map((id) => crearNovedadMut(id)),
-      ...ids.slice(6, 12).map((id, i) => decidirMut(i % 2 === 0 ? 'aprobar' : 'rechazar', id, 1)),
-      ...ids.slice(0, 6).map((id) => decidirMut('aprobar', id, 1)),
-    ];
+    await pushOk(
+      supervisor.token,
+      supervisor.usuario.id,
+      ids.slice(0, 6).map((id) => crearNovedadMut(id)),
+    );
+    const lote = ids.map((id, i) => decidirMut(i % 2 === 0 ? 'aprobar' : 'rechazar', id, 1));
     expect(lote).toHaveLength(MAX_MUTACIONES_POR_LOTE);
 
-    const { resultados, conteo } = await pushContado(jefe, lote);
+    const { resultados, conteo } = await pushContado(admin, lote);
 
     expect(resultados.map((r) => r.resultado)).toEqual(Array(25).fill('aplicada'));
     expect(conteo.ejecutadas, JSON.stringify(conteo)).toBeLessThanOrEqual(LIMITE_CONSULTAS);
@@ -102,7 +105,7 @@ describe('lote de 25 mutaciones dentro de los límites de D1', () => {
   });
 
   it('un lote de 25 rechazos (camino de error) también cabe en los límites', async () => {
-    const { orden, material } = await escenarioOrden(jefe, supervisor);
+    const { orden, material } = await escenarioOrden(admin, supervisor);
     const lote = Array.from({ length: 25 }, () =>
       // Edición de un consumo que no existe: NO_ENCONTRADO + búsqueda de creación rechazada.
       editarConsumoMut(crearConsumo(orden, material).payload.id as string, 1),

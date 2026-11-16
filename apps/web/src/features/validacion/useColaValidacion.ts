@@ -1,4 +1,4 @@
-// Datos de la cola de validación del jefe: del servidor (`GET /validations/queue`, paginada por
+// Datos de la cola de validación del admin: del servidor (`GET /validations/queue`, paginada por
 // cursor) cuando hay sesión del servidor y, si no la hay y nunca se cargó, de la copia de la tablet
 // (Dexie, S5). También expone las decisiones guardadas en la tablet sin sincronizar.
 
@@ -7,7 +7,7 @@ import { useInfiniteQuery } from '@tanstack/react-query';
 import { useCallback } from 'react';
 import { useConsultaLocal } from '../../app/useConsultaLocal';
 import { useSesion } from '../../auth';
-import { CLAVES_JEFE, FILTROS_VACIOS, obtenerCola, type FiltrosCola } from './api';
+import { CLAVES_PANEL, FILTROS_VACIOS, obtenerCola, type FiltrosCola } from './api';
 import { colaLocal, decisionesPendientesLocales } from './cola-local';
 import { esFaltaDeServidor, reintentarConsulta } from './mensajes';
 
@@ -17,7 +17,7 @@ export type FuenteCola = 'servidor' | 'tablet';
 function useConsultaCola(filtros: FiltrosCola, habilitada: boolean) {
   return useInfiniteQuery({
     retry: reintentarConsulta,
-    queryKey: CLAVES_JEFE.colaCon(filtros),
+    queryKey: CLAVES_PANEL.colaCon(filtros),
     queryFn: ({ pageParam, signal }) => obtenerCola(filtros, pageParam, signal),
     initialPageParam: null as string | null,
     getNextPageParam: (ultima: ColaValidacion) => ultima.siguiente_cursor,

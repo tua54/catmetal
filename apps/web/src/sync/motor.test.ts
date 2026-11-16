@@ -800,7 +800,7 @@ describe('snapshot en un área temporal (M5) y autoridad del servidor (M6)', () 
     const { id, mutation_id } = await registrarConsumoLocal(ana.id, consumo());
     await m.sincronizar('apertura');
     const creado = { ...servidor.entidades('consumptions')[0]! };
-    // El jefe aprueba en línea: el servidor escribe la validación y el consumo v2.
+    // El admin aprueba en línea: el servidor escribe la validación y el consumo v2.
     const validacionId = uuidv7();
     servidor.upsert('validations', validacionId, {
       id: validacionId,

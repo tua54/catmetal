@@ -9,7 +9,7 @@ import {
 import { env } from 'cloudflare:workers';
 import { expect } from 'vitest';
 import { app } from '../src/app';
-import { BASE, ORIGEN } from './auth-helpers';
+import { BASE, cabecerasCliente, ORIGEN } from './auth-helpers';
 import { api } from './fase2-helpers';
 import { insertar } from './fixtures-db';
 
@@ -309,7 +309,7 @@ export async function llamarConDb(
   ruta: string,
   opciones: { token: string; body?: unknown },
 ): Promise<Response> {
-  const headers = new Headers({ Origin: ORIGEN, Authorization: `Bearer ${opciones.token}` });
+  const headers = cabecerasCliente({ Origin: ORIGEN, Authorization: `Bearer ${opciones.token}` });
   if (opciones.body !== undefined) {
     headers.set('Content-Type', 'application/json');
   }

@@ -57,7 +57,7 @@ afterEach(() => {
 describe('clasificarErrorRuta', () => {
   it('distingue 404, fragmento no descargado (con y sin red) e inesperado', () => {
     const fragmento = new TypeError(
-      'Failed to fetch dynamically imported module: https://x/assets/jefe.js',
+      'Failed to fetch dynamically imported module: https://x/assets/coordinador.js',
     );
     expect(clasificarErrorRuta(fragmento, false)).toBe('sin_conexion');
     expect(clasificarErrorRuta(fragmento, true)).toBe('carga');

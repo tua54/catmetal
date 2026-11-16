@@ -2,7 +2,7 @@
 // escritos con SQL directo sobre la D1 local real, cada uno con su fila de auditoría escrita por el
 // `sentenciaAuditoria` REAL en el mismo batch (como lo hacen los comandos de dominio). Respetan los
 // triggers: el consumo nace pendiente y con version 1, el dispositivo es del autor, decidir es
-// insertar en `validations` (el trigger aplica estado y version + 1) y valida un jefe activo.
+// insertar en `validations` (el trigger aplica estado y version + 1) y valida un admin activo (ADR 0031).
 // No dependen de los endpoints de la tarea 2.2.
 import { type Decision, type TipoNovedad, type Unidad, uuidv7 } from '@catmetal/shared';
 import { env } from 'cloudflare:workers';
@@ -171,7 +171,7 @@ export async function registrarEvidencia(
  */
 export async function decidirConsumo(
   consumo: FilaConsumo,
-  jefe: Autor,
+  validador: Autor,
   decision: Decision,
   motivo: string | null = decision === 'rechazado' ? 'Cantidad mal digitada' : null,
 ): Promise<string> {
@@ -181,7 +181,7 @@ export async function decidirConsumo(
     consumption_id: String(consumo.id),
     decision,
     motivo,
-    validado_por: jefe.id,
+    validado_por: validador.id,
     client_created_at: ahora,
     server_received_at: ahora,
     created_at: ahora,
@@ -189,8 +189,8 @@ export async function decidirConsumo(
   };
   const comun = {
     order_id: String(consumo.order_id),
-    actor_id: jefe.id,
-    device_id: jefe.deviceId,
+    actor_id: validador.id,
+    device_id: validador.deviceId,
     server_at: ahora,
   };
   await env.DB.batch([

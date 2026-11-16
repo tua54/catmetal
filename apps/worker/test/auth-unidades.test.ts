@@ -183,9 +183,9 @@ describe('auditoría', () => {
         email: 'a@b.co',
         password_hash: 'secreto',
         password: 'secreto',
-        rol: 'jefe',
+        rol: 'coordinador_logistica',
       }),
-    ).toEqual({ id: 'u1', rol: 'jefe' });
+    ).toEqual({ id: 'u1', rol: 'coordinador_logistica' });
     expect(
       filtrarDatos('refresh_tokens', {
         id: 't1',

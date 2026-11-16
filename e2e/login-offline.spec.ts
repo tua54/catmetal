@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { cortarRed, restablecerRed } from './apoyo/red';
-import { JEFE, SUPERVISOR_1, SUPERVISOR_2 } from './apoyo/usuarios';
+import { COORDINADOR, SUPERVISOR_1, SUPERVISOR_2 } from './apoyo/usuarios';
 import {
   abrirLogin,
   botonCuenta,
@@ -24,12 +24,12 @@ test.describe('Login sin conexión (verificador local, ADR 0012)', () => {
     context,
   }, testInfo) => {
     // 1. Login con conexión y cierre de sesión: el dispositivo conserva el perfil y el verificador.
-    await iniciarSesionPorUI(page, JEFE);
+    await iniciarSesionPorUI(page, COORDINADOR);
     await esperarShellPrecacheado(page);
-    await cerrarSesionPorUI(page, JEFE);
+    await cerrarSesionPorUI(page, COORDINADOR);
     // Desde la revisión de seguridad F4-04 el correo se muestra enmascarado y la indicación de que el
     // perfil puede entrar sin conexión aparece al elegirlo.
-    await page.getByRole('button', { name: /Roberto Martínez\s*j\*\*\*@catmetal\.test/ }).click();
+    await page.getByRole('button', { name: /Roberto Martínez\s*c\*\*\*@catmetal\.test/ }).click();
     await expect(page.getByText(/Puede entrar sin conexión/)).toBeVisible();
 
     // 2. Sin red (se recarga para comprobar que el shell también abre sin conexión).
@@ -39,16 +39,16 @@ test.describe('Login sin conexión (verificador local, ADR 0012)', () => {
       await expect(page.getByText('Solo pueden entrar quienes ya iniciaron sesión')).toBeVisible();
 
       // 3. Contraseña incorrecta: el mismo mensaje genérico, sin entrar.
-      await enviarLogin(page, JEFE.email, 'contraseña-equivocada-1');
+      await enviarLogin(page, COORDINADOR.email, 'contraseña-equivocada-1');
       await expect(page.getByRole('alert').filter({ hasText: MENSAJE_CREDENCIALES })).toBeVisible();
       await expect(page).toHaveURL(/\/login$/);
-      await expect(botonCuenta(page, JEFE)).toHaveCount(0);
+      await expect(botonCuenta(page, COORDINADOR)).toHaveCount(0);
 
       // 4. Contraseña correcta: entra. Se mide el tiempo del verificador (600.000 iteraciones).
       const inicio = Date.now();
-      await enviarLogin(page, JEFE.email);
-      await expect(page).toHaveURL(new RegExp(`${JEFE.inicio}$`));
-      await expect(botonCuenta(page, JEFE)).toBeVisible();
+      await enviarLogin(page, COORDINADOR.email);
+      await expect(page).toHaveURL(new RegExp(`${COORDINADOR.inicio}$`));
+      await expect(botonCuenta(page, COORDINADOR)).toBeVisible();
       const duracionMs = Date.now() - inicio;
 
       console.log(`[medida] login offline (${testInfo.project.name}): ${duracionMs} ms`);
@@ -96,7 +96,7 @@ test.describe('Login sin conexión (verificador local, ADR 0012)', () => {
     await cortarRed(context);
     try {
       await page.reload();
-      await enviarLogin(page, JEFE.email);
+      await enviarLogin(page, COORDINADOR.email);
 
       await expect(
         page.getByRole('alert').filter({ hasText: MENSAJE_SIN_LOGIN_PREVIO }),

@@ -1,9 +1,10 @@
-// Validación del jefe: aprobar, rechazar y cola de pendientes (docs/spec.md S9, §3, §6, §7;
+// Validación de consumos (admin desde la v2, ADR 0031): aprobar, rechazar y cola de pendientes (docs/spec.md S9, §3, §6, §7;
 // docs/plan-fase-2.md "Validación"; ADR 0010 punto 2; P1).
 //
-// - Solo el jefe (`consumos.validar`). Nunca un consumo propio (`AUTOAPROBACION`), aunque sea el
-//   único jefe (P1: queda pendiente hasta que lo valide otro jefe).
-// - Solo `pendiente` y sobre la `version` que vio el jefe (si cambió → 409 `CONFLICTO`).
+// - Solo el admin (`consumos.validar`; también lo exige el trigger `validations_validador_jefe`).
+//   Nunca un consumo propio (`AUTOAPROBACION`), aunque sea el único admin (P1: queda pendiente
+//   hasta que lo valide otro admin).
+// - Solo `pendiente` y sobre la `version` que vio el admin (si cambió → 409 `CONFLICTO`).
 // - No se aprueba con `requiere_novedad = 1` sin ninguna novedad (`REQUIERE_NOVEDAD`).
 // - El Worker NO actualiza el consumo: inserta la validación y el trigger
 //   `validations_aplica_decision` pone `estado = decision` y `version + 1` en el mismo INSERT.
@@ -219,7 +220,7 @@ interface FilaCola extends FilaConsumo {
 }
 
 /**
- * `GET /validations/queue` (jefe): consumos `pendiente` (índice parcial
+ * `GET /validations/queue` (admin): consumos `pendiente` (índice parcial
  * `consumptions_pendientes_id`, por eso el literal `'pendiente'`), filtros opcionales por orden,
  * supervisor y `con_novedad`, cursor por id y el total `pendientes` del filtro.
  */

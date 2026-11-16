@@ -1,4 +1,5 @@
-// Gestión de órdenes del jefe (tarea 5.2): lista, crear, iniciar, finalizar con `force` explícito y
+// Gestión de órdenes de materia prima (tarea 5.2; del coordinador desde la v2, ADR 0031): lista,
+// crear, iniciar, finalizar con `force` explícito y
 // exportar CSV. Router, sesión y cliente HTTP reales; solo la red se simula con el contrato.
 
 import {
@@ -13,18 +14,18 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  crearServidorJefe,
-  entrarComoJefeEnLinea,
+  crearServidorPanel,
+  entrarEnLinea,
   errorApi,
   json,
   ORDEN_A,
   resumenOrden,
   TOKEN,
-  type ServidorJefe,
-} from '../../../features/validacion/pruebas/servidor-jefe';
+  type ServidorPanel,
+} from '../../../features/validacion/pruebas/servidor-panel';
 import { reiniciarApp, renderizarApp } from '../../../test/app';
 
-let servidor: ServidorJefe;
+let servidor: ServidorPanel;
 const crearUrl = vi.fn(() => 'blob:csv');
 const liberarUrl = vi.fn();
 
@@ -95,7 +96,7 @@ beforeEach(async () => {
   liberarUrl.mockClear();
   Object.defineProperty(URL, 'createObjectURL', { configurable: true, value: crearUrl });
   Object.defineProperty(URL, 'revokeObjectURL', { configurable: true, value: liberarUrl });
-  servidor = crearServidorJefe();
+  servidor = crearServidorPanel();
   servidor.en('GET', `/reports/orders/${ORDEN_A}/summary`, () => json(resumenOrden()));
   servidor.en('GET', `/orders/${ORDEN_A}/audit`, () =>
     json({ order_id: ORDEN_A, codigo: 'OP-2026-0587', eventos: [], siguiente_cursor: null }),
@@ -121,9 +122,9 @@ describe('lista de órdenes', () => {
         siguiente_cursor: query.get('cursor') === ORDEN_A ? null : ORDEN_A,
       } satisfies ListaOrdenes);
     });
-    await entrarComoJefeEnLinea(servidor);
+    await entrarEnLinea(servidor, 'coordinador_logistica');
     const usuario = userEvent.setup();
-    renderizarApp('/jefe/ordenes');
+    renderizarApp('/coordinador/ordenes');
 
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Órdenes de producción' }),
@@ -132,7 +133,7 @@ describe('lista de órdenes', () => {
     const lista = await screen.findByRole('list', { name: 'Órdenes de producción' });
     expect(within(lista).getByRole('link', { name: 'Orden OP-2026-0587' })).toHaveAttribute(
       'href',
-      `/jefe/ordenes/${ORDEN_A}`,
+      `/coordinador/ordenes/${ORDEN_A}`,
     );
     expect(lista).toHaveTextContent('En proceso');
 
@@ -152,7 +153,7 @@ describe('lista de órdenes', () => {
     );
     expect(screen.getByRole('link', { name: 'Nueva orden' })).toHaveAttribute(
       'href',
-      '/jefe/ordenes/nueva',
+      '/coordinador/ordenes/nueva',
     );
   });
 });
@@ -170,9 +171,9 @@ describe('crear orden', () => {
         201,
       ),
     );
-    await entrarComoJefeEnLinea(servidor);
+    await entrarEnLinea(servidor, 'coordinador_logistica');
     const usuario = userEvent.setup();
-    const { router } = renderizarApp('/jefe/ordenes/nueva');
+    const { router } = renderizarApp('/coordinador/ordenes/nueva');
 
     const formulario = await screen.findByRole('form', { name: 'Datos de la orden' });
     await screen.findByRole('combobox', { name: /Material 1/ });
@@ -224,7 +225,7 @@ describe('crear orden', () => {
     });
     expect(envio?.autorizacion).toBe(`Bearer ${TOKEN}`);
     await waitFor(() =>
-      expect(router.state.location.pathname).toBe(`/jefe/ordenes/${String(cuerpo.id)}`),
+      expect(router.state.location.pathname).toBe(`/coordinador/ordenes/${String(cuerpo.id)}`),
     );
     expect(await screen.findByText('Orden creada')).toBeInTheDocument();
   });
@@ -237,9 +238,9 @@ describe('crear orden', () => {
     servidor.en('POST', '/orders', () =>
       errorApi('CONFLICTO', { entidad: 'production_orders', campos: ['codigo'] }),
     );
-    await entrarComoJefeEnLinea(servidor);
+    await entrarEnLinea(servidor, 'coordinador_logistica');
     const usuario = userEvent.setup();
-    renderizarApp('/jefe/ordenes/nueva');
+    renderizarApp('/coordinador/ordenes/nueva');
 
     const formulario = await screen.findByRole('form', { name: 'Datos de la orden' });
     await usuario.type(
@@ -279,9 +280,9 @@ describe('detalle de la orden', () => {
       estado = 'en_proceso';
       return json(orden());
     });
-    await entrarComoJefeEnLinea(servidor);
+    await entrarEnLinea(servidor, 'coordinador_logistica');
     const usuario = userEvent.setup();
-    renderizarApp(`/jefe/ordenes/${ORDEN_A}`);
+    renderizarApp(`/coordinador/ordenes/${ORDEN_A}`);
 
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Orden OP-2026-0587' }),
@@ -308,9 +309,9 @@ describe('detalle de la orden', () => {
         ? json(orden({ estado: 'finalizada', fecha_fin: AHORA }))
         : errorApi('ORDEN_CON_PENDIENTES', { pendientes: 2 }),
     );
-    await entrarComoJefeEnLinea(servidor);
+    await entrarEnLinea(servidor, 'coordinador_logistica');
     const usuario = userEvent.setup();
-    renderizarApp(`/jefe/ordenes/${ORDEN_A}`);
+    renderizarApp(`/coordinador/ordenes/${ORDEN_A}`);
 
     await usuario.click(await screen.findByRole('button', { name: 'Finalizar orden' }));
     const primero = await screen.findByRole('alertdialog', { name: '¿Finalizar la orden?' });
@@ -320,10 +321,8 @@ describe('detalle de la orden', () => {
       await screen.findByText('La orden tiene 2 consumos pendientes de validar'),
     ).toBeInTheDocument();
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Validar los pendientes' })).toHaveAttribute(
-      'href',
-      `/jefe?orden=${ORDEN_A}`,
-    );
+    // El coordinador no valida (ADR 0031): no ve el enlace a la cola, que es del admin.
+    expect(screen.queryByRole('link', { name: 'Validar los pendientes' })).not.toBeInTheDocument();
     const envios = () => servidor.peticionesA('POST', `/orders/${ORDEN_A}/finish`);
     expect(envios().map((p) => p.cuerpo)).toEqual([{}]);
 
@@ -345,6 +344,25 @@ describe('detalle de la orden', () => {
     expect(envios().map((p) => p.cuerpo)).toEqual([{}, { force: true }]);
   });
 
+  it('el enlace a los consumos por validar de la orden solo lo ve quien valida (admin)', async () => {
+    servidor.en('GET', `/orders/${ORDEN_A}`, () => json(detalle()));
+    await entrarEnLinea(servidor, 'admin');
+    renderizarApp(`/coordinador/ordenes/${ORDEN_A}`);
+    expect(
+      await screen.findByRole('link', { name: 'Ver consumos por validar de esta orden' }),
+    ).toHaveAttribute('href', `/admin/validacion?orden=${ORDEN_A}`);
+  });
+
+  it('el coordinador no ve el enlace a la cola de validación (no valida, ADR 0031)', async () => {
+    servidor.en('GET', `/orders/${ORDEN_A}`, () => json(detalle()));
+    await entrarEnLinea(servidor, 'coordinador_logistica');
+    renderizarApp(`/coordinador/ordenes/${ORDEN_A}`);
+    expect(await screen.findByRole('button', { name: 'Exportar CSV' })).toBeInTheDocument();
+    expect(
+      screen.queryByRole('link', { name: 'Ver consumos por validar de esta orden' }),
+    ).not.toBeInTheDocument();
+  });
+
   it('exporta el CSV descargándolo con el token', async () => {
     servidor.en('GET', `/orders/${ORDEN_A}`, () => json(detalle()));
     servidor.en(
@@ -364,9 +382,9 @@ describe('detalle de la orden', () => {
     ) {
       clics.push({ href: this.href, download: this.download });
     });
-    await entrarComoJefeEnLinea(servidor);
+    await entrarEnLinea(servidor, 'coordinador_logistica');
     const usuario = userEvent.setup();
-    renderizarApp(`/jefe/ordenes/${ORDEN_A}`);
+    renderizarApp(`/coordinador/ordenes/${ORDEN_A}`);
 
     await usuario.click(await screen.findByRole('button', { name: 'Exportar CSV' }));
     await waitFor(() => expect(clics).toHaveLength(1));
@@ -381,9 +399,9 @@ describe('detalle de la orden', () => {
   it('muestra un error claro si el CSV no se puede descargar', async () => {
     servidor.en('GET', `/orders/${ORDEN_A}`, () => json(detalle()));
     servidor.en('GET', `/reports/orders/${ORDEN_A}/export.csv`, () => errorApi('PERMISO_DENEGADO'));
-    await entrarComoJefeEnLinea(servidor);
+    await entrarEnLinea(servidor, 'coordinador_logistica');
     const usuario = userEvent.setup();
-    renderizarApp(`/jefe/ordenes/${ORDEN_A}`);
+    renderizarApp(`/coordinador/ordenes/${ORDEN_A}`);
 
     await usuario.click(await screen.findByRole('button', { name: 'Exportar CSV' }));
     expect(await screen.findByText('No se pudo exportar el CSV')).toBeInTheDocument();
@@ -397,15 +415,15 @@ describe('lista vacía (tarea 6.2)', () => {
     servidor.en('GET', '/orders', () =>
       json({ ordenes: [], siguiente_cursor: null } satisfies ListaOrdenes),
     );
-    await entrarComoJefeEnLinea(servidor);
+    await entrarEnLinea(servidor, 'coordinador_logistica');
     const usuario = userEvent.setup();
-    const { router } = renderizarApp('/jefe/ordenes?estado=finalizada');
+    const { router } = renderizarApp('/coordinador/ordenes?estado=finalizada');
     expect(await screen.findByText('No hay órdenes en estado "Finalizada".')).toBeInTheDocument();
     await usuario.click(screen.getByRole('button', { name: 'Ver todos los estados' }));
     await waitFor(() => expect(router.state.location.search).toBe(''));
     expect(await screen.findByRole('link', { name: 'Crear una orden' })).toHaveAttribute(
       'href',
-      '/jefe/ordenes/nueva',
+      '/coordinador/ordenes/nueva',
     );
   });
 });
@@ -416,8 +434,8 @@ describe('id de la URL (F6-05)', () => {
     ['un UUID v4', '0d9d4d3c-6a1f-4b2e-9c3d-1f2e3d4c5b6a'],
     ['una ruta codificada', '..%2Fusers'],
   ])('con %s muestra "no encontrada" sin llamar a la API', async (_caso, id) => {
-    await entrarComoJefeEnLinea(servidor);
-    renderizarApp(`/jefe/ordenes/${id}`);
+    await entrarEnLinea(servidor, 'coordinador_logistica');
+    renderizarApp(`/coordinador/ordenes/${id}`);
 
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Página no encontrada' }),

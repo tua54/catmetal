@@ -455,7 +455,7 @@ describe('Registros de hoy', () => {
 
     expect(fila('L-PEND')).toHaveTextContent('Pendiente de sync');
     expect(fila('L-SINC')).toHaveTextContent('Sincronizado');
-    expect(fila('L-VAL')).toHaveTextContent('Validado por jefe');
+    expect(fila('L-VAL')).toHaveTextContent('Validado por administrador');
     expect(within(fila('L-VAL')).queryByRole('button')).not.toBeInTheDocument();
     expect(
       within(fila('L-RECH')).getByRole('button', { name: /Rechazado, ver el motivo/ }),

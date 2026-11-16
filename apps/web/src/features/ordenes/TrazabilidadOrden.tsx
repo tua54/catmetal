@@ -10,7 +10,7 @@ import {
   Tarjeta,
   TextoCargando,
 } from '../../components/ui';
-import { CLAVES_JEFE } from '../validacion/api';
+import { CLAVES_PANEL } from '../validacion/api';
 import { mensajeDeError, reintentarConsulta } from '../validacion/mensajes';
 import { obtenerLineaTiempo } from './api';
 import { aEventoLinea, ETIQUETA_TRAZABILIDAD } from './linea-tiempo';
@@ -20,7 +20,7 @@ export function TrazabilidadOrden({ orderId }: { orderId: string | null }) {
   const enLinea = useSesion((estado) => estado.modo === 'online');
   const consulta = useInfiniteQuery({
     retry: reintentarConsulta,
-    queryKey: CLAVES_JEFE.lineaTiempo(orderId ?? ''),
+    queryKey: CLAVES_PANEL.lineaTiempo(orderId ?? ''),
     queryFn: ({ pageParam, signal }) => obtenerLineaTiempo(orderId ?? '', pageParam, signal),
     initialPageParam: null as number | null,
     getNextPageParam: (ultima: LineaTiempoOrden) => ultima.siguiente_cursor,

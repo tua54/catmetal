@@ -39,13 +39,13 @@ export async function contextoFijo(
 /** Orden en proceso con un material planeado (100 kg) y el supervisor del contexto asignado. */
 export async function ordenDelSupervisor(
   ctx: Contexto,
-): Promise<{ orden: string; material: string; jefe: string }> {
-  const jefe = await crearUsuario('jefe');
-  const orden = await nuevaOrden(jefe, 'en_proceso');
+): Promise<{ orden: string; material: string; admin: string }> {
+  const admin = await crearUsuario('admin');
+  const orden = await nuevaOrden(admin, 'en_proceso');
   const material = await nuevoMaterial();
   await planear(orden, material, 100);
-  await asignar(orden, ctx.actor.id, jefe);
-  return { orden, material, jefe };
+  await asignar(orden, ctx.actor.id, admin);
+  return { orden, material, admin };
 }
 
 /** Ejecuta `fn` solo la primera vez (interferencias que simulan la petición ganadora). */

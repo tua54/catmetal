@@ -77,7 +77,7 @@ export type EntradaNovedadLocal = Opcionales<
 export interface EntradaAprobarLocal {
   consumption_id: string;
   id?: string;
-  /** Versión del consumo que vio el jefe; por defecto, la última conocida del servidor. */
+  /** Versión del consumo que vio el admin; por defecto, la última conocida del servidor. */
   version?: number;
   client_created_at?: string;
 }
@@ -584,7 +584,7 @@ async function validarConsumoLocal(
   });
 }
 
-/** Aprobación del jefe que tolera cortes (S5). */
+/** Aprobación del admin que tolera cortes (S5). */
 export function aprobarLocal(
   userId: string,
   entrada: EntradaAprobarLocal,
@@ -592,7 +592,7 @@ export function aprobarLocal(
   return validarConsumoLocal(userId, 'consumo.aprobar', entrada);
 }
 
-/** Rechazo del jefe con motivo obligatorio (S5). */
+/** Rechazo del admin con motivo obligatorio (S5). */
 export function rechazarLocal(
   userId: string,
   entrada: EntradaRechazarLocal,

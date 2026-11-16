@@ -150,8 +150,8 @@ describe('vigilancias de la sesión en el arranque (F6-04, F6-07)', () => {
       id,
       nombre: 'Beto Ruiz',
       email: `beto.${id.slice(-6)}@catmetal.test`,
-      rol: 'jefe',
-      permisos: permisosDeRol('jefe'),
+      rol: 'coordinador_logistica',
+      permisos: permisosDeRol('coordinador_logistica'),
     };
   }
 

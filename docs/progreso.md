@@ -10,7 +10,7 @@
 
 ## Siguiente paso
 
-F1.1 (migración de roles y permisos v2), delegada a `general-purpose` (backend) con el brief de F1; luego F1.2–F1.4 con el mismo subagente, tarea por tarea.
+F1.2 (esquema v2: migraciones 0011 y 0012, Drizzle, auditoría, backup), con el brief de F1 y el ADR 0038.
 
 ## Sesión v2
 
@@ -35,6 +35,14 @@ Verificado el 2026-11-15 en la lista de tipos de agente de la sesión. **Solo es
 - H1 (`4e5fa4d`): pruebas web robustas en Node 25+ (`--no-experimental-webstorage`). Navegadores de Playwright instalados (`pnpm test:e2e:instalar`).
 - F0: plan (`558237c`), ADR 0030–0037 (`5d62b03`…`b178068`), supuestos en `preguntas-abiertas.md` (`6990153`). Segunda opinión de arquitectura encargada a `general-purpose` en rol `software-architect` (solo lectura).
 - F0.3: revisión de arquitectura "aprobar con cambios" (4 altos, 8 medios, 4 bajos) guardada en `ecb462b`; todos incorporados en el ADR 0038 (`51ee38e`). Gates de cierre de F0: lint, typecheck y format:check OK. Decisión menor: `pnpm test` y `test:e2e` completos se corren al cerrar F1.1 (F0 solo cambió documentos y la configuración de vitest, ya probada con sesion.test.ts 32/32). Tag `v2-fase-0`.
+- F1.1: el subagente backend se cortó dos veces por el límite de uso; el orquestador cerró la tarea. Autoauditoría:
+  - ¿Criterio? Sí: matriz exacta por rol (ADR 0031/0038 AR-12) en `permisos.ts` y su prueba; migración 0010 reconstruye `users` (`jefe` → `coordinador_logistica` con auditoría `usuario.rol_migrado`, FK y triggers verificados en `v2-roles-migracion.test.ts`); validador de consumos = admin activo; `VERSION_CLIENTE` 3 y mínima "3".
+  - ¿Qué podría romperse? Restaurar backups pre-v2 con rol `jefe` (pendiente en F1.2: mapeo en `restauracion-nucleo.mjs`, AR-05). Las pantallas `/jefe` se movieron a `/admin` (validación) y `/coordinador` (órdenes de materia prima); pruebas trasladadas sin perder casos (mismo número de pruebas y de `expect`).
+  - ¿Auditoría? La única escritura nueva es la migración, con su fila por usuario.
+  - ¿Permisos de los tres roles? Sí, matriz exacta y suite completa en verde.
+  - ¿Offline? Sin cambios funcionales en la sync.
+  - E2E: 2 ajustes del orquestador (correo enmascarado del coordinador; el helper de asignación ignora asignados que ya no son supervisores, porque una prueba asciende a uno a admin).
+  - Gates: lint, typecheck, format OK; `pnpm test` 2456 pruebas (shared 300, web 668, worker 1488; líneas worker 98,38 %, shared 100 %); E2E 33/36 y luego las 6 de los 2 archivos corregidos en verde.
 
 ## Sesión de correcciones v1.2
 

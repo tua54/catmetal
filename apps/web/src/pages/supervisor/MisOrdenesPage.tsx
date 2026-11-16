@@ -40,7 +40,7 @@ export function MisOrdenesPage() {
           <EstadoVacio
             nivelTitulo={2}
             titulo="No tiene órdenes en proceso asignadas"
-            texto="Cuando el jefe le asigne una orden y la inicie, aparecerá aquí. Si acaba de pasar, sincronice para traer los cambios."
+            texto="Cuando le asignen una orden y la inicien, aparecerá aquí. Si acaba de pasar, sincronice para traer los cambios."
             accion={
               <Link to="/sincronizacion" className={CLASE_ENLACE_SECUNDARIO}>
                 Ir a sincronización

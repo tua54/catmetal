@@ -8,6 +8,7 @@ import { env, exports } from 'cloudflare:workers';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import worker from '../src/index';
 import { CABECERAS_SEGURIDAD } from '../src/cabeceras';
+import { cabecerasCliente } from './auth-helpers';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -133,7 +134,10 @@ describe('rutas fuera de /api', () => {
     const assets = assetsFalso(() => {
       throw new Error('ASSETS no debía llamarse');
     });
-    const respuesta = await llamar(new Request('https://catmetal.test/api/v1/nada'), assets);
+    const respuesta = await llamar(
+      new Request('https://catmetal.test/api/v1/nada', { headers: cabecerasCliente() }),
+      assets,
+    );
     expect(respuesta.status).toBe(404);
     expect(await respuesta.json()).toMatchObject({ code: 'NO_ENCONTRADO' });
   });

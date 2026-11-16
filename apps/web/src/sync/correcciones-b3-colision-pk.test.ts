@@ -128,20 +128,20 @@ describe('B3: colisión de PK en la creación de un consumo', () => {
 
 describe('B3: colisiones sin `servidor` en mutaciones sobre entidades que ya existen', () => {
   it('aprobar con un id de validación ajeno: conflicto, sin tocar la copia del servidor del consumo', async () => {
-    const JEFE = uuidv7();
+    const ADMIN = uuidv7();
     const s = consumoServidor({ version: 3 });
-    await aplicarEntidades(JEFE, [{ entidad: 'consumptions', id: s.id, datos: { ...s } }]);
-    const v = await aprobarLocal(JEFE, { consumption_id: s.id });
-    const lote = await enviar(JEFE);
-    await aplicarResultados(JEFE, lote, [resultado(lote, 0, COLISION)]);
+    await aplicarEntidades(ADMIN, [{ entidad: 'consumptions', id: s.id, datos: { ...s } }]);
+    const v = await aprobarLocal(ADMIN, { consumption_id: s.id });
+    const lote = await enviar(ADMIN);
+    await aplicarResultados(ADMIN, lote, [resultado(lote, 0, COLISION)]);
 
     expect(await db.outbox.get(v.mutation_id)).toMatchObject({ estado: 'conflicto' });
-    expect(await db.validaciones.get([JEFE, v.id])).toMatchObject({
+    expect(await db.validaciones.get([ADMIN, v.id])).toMatchObject({
       estado_local: 'conflicto',
       servidor: null,
       error_sync: { code: 'ID_DUPLICADO' },
     });
-    const c = await db.consumos.get([JEFE, s.id]);
+    const c = await db.consumos.get([ADMIN, s.id]);
     expect(c?.servidor).toMatchObject({ id: s.id, version: 3, estado: 'pendiente' });
   });
 

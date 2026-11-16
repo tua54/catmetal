@@ -15,7 +15,7 @@ import {
   type OpcionBuscable,
 } from '../../components/ui';
 import { unidadesConvertibles } from '../consumos/reglas';
-import { CLAVES_JEFE } from '../validacion/api';
+import { CLAVES_PANEL } from '../validacion/api';
 import { mensajeDeError, reintentarConsulta } from '../validacion/mensajes';
 import { crearOrden, listarMaterialesActivos } from './api';
 import {
@@ -139,7 +139,7 @@ export function FormularioOrden({ alCrear, alCancelar }: PropsFormularioOrden) {
   const [errorGeneral, setErrorGeneral] = useState<string | null>(null);
   const materiales = useQuery({
     retry: reintentarConsulta,
-    queryKey: CLAVES_JEFE.materiales,
+    queryKey: CLAVES_PANEL.materiales,
     queryFn: ({ signal }) => listarMaterialesActivos(signal),
     staleTime: 5 * 60_000,
   });
@@ -157,7 +157,7 @@ export function FormularioOrden({ alCrear, alCancelar }: PropsFormularioOrden) {
     networkMode: 'always',
     mutationFn: (valores: ValoresOrden) => crearOrden(aCuerpoOrden(idOrden, valores)),
     onSuccess: (orden) => {
-      void clienteQuery.invalidateQueries({ queryKey: CLAVES_JEFE.ordenes });
+      void clienteQuery.invalidateQueries({ queryKey: CLAVES_PANEL.ordenes });
       alCrear(orden.id);
     },
     onError: (error) => {

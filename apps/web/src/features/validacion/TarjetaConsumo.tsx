@@ -21,7 +21,7 @@ import { ETIQUETAS_TIPO_NOVEDAD } from '../consumos/reglas';
 /** Motivos por los que "Validar gasto" queda deshabilitado (Figma + S9). */
 export const MOTIVO_FALTA_NOVEDAD =
   'Falta la justificación de la novedad: el supervisor debe registrarla';
-export const MOTIVO_PROPIO = 'Registrado por usted: requiere otro jefe';
+export const MOTIVO_PROPIO = 'Registrado por usted: requiere otro administrador';
 
 export interface PropsTarjetaConsumo {
   elemento: ElementoCola;
@@ -61,7 +61,7 @@ function EtiquetaTardio() {
   );
 }
 
-/** Tarjeta de un consumo por validar (Figma "Jefe · Validación de Consumos", columna izquierda). */
+/** Tarjeta de un consumo por validar (Figma "Jefe · Validación de Consumos", columna izquierda; admin desde la v2). */
 export function TarjetaConsumo({
   elemento,
   seleccionada,
@@ -202,7 +202,9 @@ export function TarjetaConsumo({
             </Boton>
             <Boton
               variante="peligro"
-              motivoDeshabilitado={elemento.propio ? 'Solo otro jefe puede rechazarlo' : undefined}
+              motivoDeshabilitado={
+                elemento.propio ? 'Solo otro administrador puede rechazarlo' : undefined
+              }
               disabled={ocupada}
               aria-label={`Rechazar ${material}`}
               onClick={alRechazar}

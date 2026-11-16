@@ -13,7 +13,7 @@ export interface EventoLinea {
   fechaHora: string;
   /** "Juan S.", "Sistema". */
   actor: string;
-  /** "supervisor", "jefe"… Se muestra entre paréntesis. */
+  /** "supervisor", "coordinador", "administrador"… Se muestra entre paréntesis. */
   rol?: string;
   descripcion: string;
   tipo: TipoEventoLinea;
@@ -41,7 +41,7 @@ export interface PropsLineaTiempo {
   etiqueta: string;
   eventos: readonly EventoLinea[];
   /**
-   * `completa` (jefe): hora — actor (rol) en negrita y descripción debajo.
+   * `completa` (admin): hora — actor (rol) en negrita y descripción debajo.
    * `compacta` (supervisor, "este dispositivo"): una línea "10:24 a. m. · Juan S. registró…".
    */
   variante?: 'completa' | 'compacta';

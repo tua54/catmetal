@@ -43,7 +43,7 @@ import { useFotosEvidencia } from './useFotosEvidencia';
 export type ModoFormulario =
   | { tipo: 'nuevo' }
   | { tipo: 'editar'; consumo: ConsumoLocal; tieneNovedad: boolean }
-  /** S3: consumo corregido de uno rechazado por el jefe (`corrige_a`). */
+  /** S3: consumo corregido de uno rechazado por el administrador (`corrige_a`). */
   | { tipo: 'corregir'; consumo: ConsumoLocal }
   /** El servidor rechazó la creación: se registra de nuevo con los datos precargados. */
   | { tipo: 'copiar'; consumo: ConsumoLocal };
@@ -384,14 +384,14 @@ export function FormularioConsumo({
         )}
         {modo.tipo === 'editar' && (
           <Aviso tono="info" titulo="Editar un registro pendiente">
-            El cambio queda en la auditoría. Si el jefe ya lo validó, el servidor no aceptará la
-            edición.
+            El cambio queda en la auditoría. Si el administrador ya lo validó, el servidor no
+            aceptará la edición.
           </Aviso>
         )}
         {orden.estado !== 'en_proceso' && (
           <Aviso tono="advertencia" titulo="La orden no está en proceso">
-            El registro se guardará igual y el servidor lo marcará como tardío para que el jefe lo
-            revise.
+            El registro se guardará igual y el servidor lo marcará como tardío para que el
+            administrador lo revise.
           </Aviso>
         )}
 

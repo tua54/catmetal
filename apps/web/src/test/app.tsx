@@ -65,7 +65,7 @@ export function fijarConexion(enLinea: boolean): void {
 
 const NOMBRES: Readonly<Record<Rol, string>> = {
   supervisor: 'Ana Gómez',
-  jefe: 'Beto Ruiz',
+  coordinador_logistica: 'Beto Ruiz',
   admin: 'Carla Díaz',
 };
 

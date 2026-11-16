@@ -1,6 +1,6 @@
 // Reportes de una orden (docs/spec.md §7 y §8 "Resumen de la orden"; docs/plan-fase-2.md 2.4).
 //
-// Permisos (los mismos para el resumen y el CSV): jefe y admin cualquier orden que exista; el
+// Permisos (los mismos para el resumen y el CSV): coordinador y admin cualquier orden que exista; el
 // supervisor solo las que tiene asignadas ACTIVAS (igual que `GET /orders/:id`). En su orden ya ve
 // todos los consumos con su costo congelado (P9), así que el reporte no le expone nada nuevo. Lo
 // demás → 404 (no se revela si la orden existe).

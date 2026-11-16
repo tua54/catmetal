@@ -217,7 +217,7 @@ beforeEach(async () => {
   reloj = relojCompartido(INICIO);
   servidor = crearServidorFalso();
   ana = servidor.agregarUsuario('Ana Gómez', 'ana@catmetal.co', CLAVE_ANA);
-  servidor.agregarUsuario('Beto Ruiz', 'beto@catmetal.co', CLAVE_BETO, 'jefe');
+  servidor.agregarUsuario('Beto Ruiz', 'beto@catmetal.co', CLAVE_BETO, 'coordinador_logistica');
   return async () => {
     for (const pestana of abiertas) {
       pestana.dejar();

@@ -1,7 +1,7 @@
 // Tipos de las filas locales de IndexedDB (Dexie `catmetal-mp`, ADR 0012).
 //
 // Toda fila de datos lleva `user_id`: es la PARTICIÓN del usuario de la tablet compartida (§5). Dos
-// usuarios que ven la misma entidad (por ejemplo, el jefe y el supervisor de un consumo) tienen cada
+// usuarios que ven la misma entidad (por ejemplo, el admin y el supervisor de un consumo) tienen cada
 // uno su copia, con su propio estado de sincronización.
 
 import type {
@@ -27,7 +27,7 @@ import type {
  * Estado que la UI muestra de un registro local (§6 cliente, punto 2):
  * - `pendiente_sync`: tiene mutaciones propias en la cola (pendiente o enviando).
  * - `sincronizado`: el servidor lo tiene y sigue pendiente de validación.
- * - `aprobado` / `rechazado`: decisión del jefe (el rechazo trae `motivo_rechazo`).
+ * - `aprobado` / `rechazado`: decisión del admin (el rechazo trae `motivo_rechazo`).
  * - `conflicto`: la última mutación propia volvió en conflicto de versión (`conflicto_servidor`).
  * - `rechazado_sync`: el servidor rechazó la última mutación propia (`error_sync`).
  */
@@ -41,7 +41,7 @@ export const ESTADOS_LOCALES = [
 ] as const;
 export type EstadoLocal = (typeof ESTADOS_LOCALES)[number];
 
-/** Estados posibles de una novedad o validación local (no tienen decisión del jefe). */
+/** Estados posibles de una novedad o validación local (no tienen decisión del admin). */
 export type EstadoLocalSimple = Extract<
   EstadoLocal,
   'pendiente_sync' | 'sincronizado' | 'conflicto' | 'rechazado_sync'

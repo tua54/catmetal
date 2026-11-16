@@ -1,6 +1,6 @@
 // Visibilidad local tras perder permisos (S-03, docs/auditoria/seguridad-correcciones.md).
 //
-// Un jefe (o admin) ve los consumos de todos. Si el servidor le baja el rol, el pull trae
+// Un coordinador (o admin) ve los consumos de todos. Si el servidor le baja el rol, el pull trae
 // `reiniciar` y el snapshot completo reemplaza la partición (ADR 0022), pero hasta que termina la
 // tablet seguía mostrando lo que veía antes. Cuando el perfil NUEVO del servidor ya no tiene
 // `auditoria.ver_todo` ni `consumos.validar`, se borran en el acto, SOLO en la partición de ese
@@ -29,7 +29,7 @@ const PERMISOS_DE_VISIBILIDAD_AMPLIA: readonly Permiso[] = [
   'consumos.validar',
 ];
 
-/** El perfil ve consumos ajenos fuera de sus órdenes asignadas (jefe o admin). */
+/** El perfil ve consumos ajenos fuera de sus órdenes asignadas (coordinador o admin). */
 export function tieneVisibilidadAmplia(permisos: readonly Permiso[]): boolean {
   return permisos.some((p) => PERMISOS_DE_VISIBILIDAD_AMPLIA.includes(p));
 }

@@ -1,14 +1,14 @@
 // Consultas directas a la API (sin pasar por la UI) para verificar datos desde las pruebas.
 //
 // Límite de login: 5 intentos por minuto y por correo (Rate Limiting, ADR 0008). Por eso el token del
-// jefe se reutiliza mientras no esté por vencer, en lugar de iniciar sesión en cada consulta.
+// coordinador del seed se reutiliza mientras no esté por vencer, en lugar de iniciar sesión en cada consulta.
 
 import { randomBytes } from 'node:crypto';
 // Solo tipos del contrato de la API (raíz no depende de @catmetal/shared; no hay código de ejecución).
 import type { ConsumoDetallado, ListaConsumos } from '../../packages/shared/src/tipos';
 import type { APIRequestContext, APIResponse } from '@playwright/test';
 import { ORIGEN_E2E } from '../../scripts/e2e-config.mjs';
-import { CONTRASENA, JEFE, type UsuarioSeed } from './usuarios';
+import { CONTRASENA, COORDINADOR, type UsuarioSeed } from './usuarios';
 
 /** UUID v7 (RFC 9562) para `device_id`: lo exige el esquema del login. */
 export function uuidV7(): string {
@@ -27,8 +27,14 @@ export interface SesionApi {
   readonly renovarEn: number;
 }
 
+/**
+ * Versión de contrato del cliente vigente (`VERSION_CLIENTE` de packages/shared): desde la v2 el
+ * Worker exige `X-Version-Cliente` 3 o más (ADR 0031) y responde 426 a cualquier otra llamada.
+ */
+export const ENCABEZADO_VERSION = { 'X-Version-Cliente': '3' } as const;
+
 /** Encabezados de una mutación: el Worker exige `Origin` igual al origen de la petición (CSRF). */
-export const ENCABEZADOS_ORIGEN = { Origin: ORIGEN_E2E } as const;
+export const ENCABEZADOS_ORIGEN = { Origin: ORIGEN_E2E, ...ENCABEZADO_VERSION } as const;
 
 /** Login por API. Devuelve el access token (la cookie de refresco queda en el contexto `request`). */
 export async function iniciarSesionApi(
@@ -52,11 +58,11 @@ export async function iniciarSesionApi(
   };
 }
 
-let sesionJefe: SesionApi | null = null;
+let sesionCoordinador: SesionApi | null = null;
 
-/** Variables que `global-setup.ts` deja en el entorno: el token del jefe se pide una sola vez por ejecución. */
-export const ENV_TOKEN_JEFE = 'E2E_TOKEN_JEFE';
-export const ENV_TOKEN_JEFE_RENOVAR_EN = 'E2E_TOKEN_JEFE_RENOVAR_EN';
+/** Variables que `global-setup.ts` deja en el entorno: el token del coordinador se pide una sola vez por ejecución. */
+export const ENV_TOKEN_COORDINADOR = 'E2E_TOKEN_COORDINADOR';
+export const ENV_TOKEN_COORDINADOR_RENOVAR_EN = 'E2E_TOKEN_COORDINADOR_RENOVAR_EN';
 
 export const ENV_TOKEN_ADMIN = 'E2E_TOKEN_ADMIN';
 export const ENV_TOKEN_ADMIN_RENOVAR_EN = 'E2E_TOKEN_ADMIN_RENOVAR_EN';
@@ -71,34 +77,34 @@ export function sesionDelEntorno(variableToken: string, variableRenovar: string)
   return { accessToken, deviceId: '', renovarEn };
 }
 
-function sesionJefeDelEntorno(): SesionApi | null {
-  return sesionDelEntorno(ENV_TOKEN_JEFE, ENV_TOKEN_JEFE_RENOVAR_EN);
+function sesionCoordinadorDelEntorno(): SesionApi | null {
+  return sesionDelEntorno(ENV_TOKEN_COORDINADOR, ENV_TOKEN_COORDINADOR_RENOVAR_EN);
 }
 
-/** GET autenticado como jefe (rol con acceso de lectura a órdenes, consumos y evidencias). */
-export async function getCrudoComoJefe(
+/** GET autenticado como coordinador (rol con acceso de lectura a órdenes, consumos y evidencias). */
+export async function getCrudoComoCoordinador(
   request: APIRequestContext,
   ruta: string,
 ): Promise<APIResponse> {
-  sesionJefe ??= sesionJefeDelEntorno();
-  if (sesionJefe === null || Date.now() >= sesionJefe.renovarEn) {
-    sesionJefe = await iniciarSesionApi(request, JEFE);
+  sesionCoordinador ??= sesionCoordinadorDelEntorno();
+  if (sesionCoordinador === null || Date.now() >= sesionCoordinador.renovarEn) {
+    sesionCoordinador = await iniciarSesionApi(request, COORDINADOR);
   }
   return await request.get(`/api/v1${ruta}`, {
-    headers: { Authorization: `Bearer ${sesionJefe.accessToken}` },
+    headers: { Authorization: `Bearer ${sesionCoordinador.accessToken}`, ...ENCABEZADO_VERSION },
   });
 }
 
-/** GET como jefe que espera 200 y devuelve el JSON. */
-export async function getComoJefe<T>(request: APIRequestContext, ruta: string): Promise<T> {
-  const respuesta = await getCrudoComoJefe(request, ruta);
+/** GET como coordinador que espera 200 y devuelve el JSON. */
+export async function getComoCoordinador<T>(request: APIRequestContext, ruta: string): Promise<T> {
+  const respuesta = await getCrudoComoCoordinador(request, ruta);
   if (!respuesta.ok()) {
-    throw new Error(`GET ${ruta} como jefe: HTTP ${respuesta.status()}`);
+    throw new Error(`GET ${ruta} como coordinador: HTTP ${respuesta.status()}`);
   }
   return (await respuesta.json()) as T;
 }
 
-/** Consumos de una orden vistos por el jefe (todas las páginas). */
+/** Consumos de una orden vistos por el coordinador (todas las páginas). */
 export async function consumosDeOrden(
   request: APIRequestContext,
   ordenId: string,
@@ -107,7 +113,7 @@ export async function consumosDeOrden(
   let cursor: string | null = null;
   do {
     const consulta: string = cursor === null ? '' : `?cursor=${cursor}`;
-    const pagina: ListaConsumos = await getComoJefe<ListaConsumos>(
+    const pagina: ListaConsumos = await getComoCoordinador<ListaConsumos>(
       request,
       `/orders/${ordenId}/consumptions${consulta}`,
     );

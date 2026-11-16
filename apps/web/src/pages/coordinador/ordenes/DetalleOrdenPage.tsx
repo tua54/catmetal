@@ -28,13 +28,14 @@ import {
 import { EstadoOrden } from '../../../features/ordenes/EstadoOrden';
 import { ResumenOrdenTarjeta } from '../../../features/ordenes/ResumenOrdenTarjeta';
 import { TrazabilidadOrden } from '../../../features/ordenes/TrazabilidadOrden';
-import { CLAVES_JEFE } from '../../../features/validacion/api';
+import { CLAVES_PANEL } from '../../../features/validacion/api';
 import {
   mensajeDeError,
   pendientesDeError,
   reintentarConsulta,
   textoPendientes,
 } from '../../../features/validacion/mensajes';
+import { tienePermisoCacheado } from '../../../rutas/acceso';
 import { NotFoundPage } from '../../NotFoundPage';
 
 const CLASE_ENLACE =
@@ -90,19 +91,21 @@ function PlanVsConsumo({ orden }: { orden: DetalleOrden }) {
 }
 
 /**
- * `/jefe/ordenes/:id`: plan vs consumo, iniciar, finalizar (con `force` explícito), CSV y auditoría.
+ * `/coordinador/ordenes/:id`: plan vs consumo, iniciar, finalizar (con `force` explícito), CSV y auditoría.
  * F6-05: un id que no es UUID v7 no llega a la API (se muestra "no encontrada").
  */
-export function DetalleOrdenJefePage() {
+export function DetalleOrdenPage() {
   const { id = '' } = useParams();
   if (!esUuidV7(id)) {
     return <NotFoundPage />;
   }
-  return <DetalleOrdenJefe id={id} />;
+  return <DetalleOrden id={id} />;
 }
 
-function DetalleOrdenJefe({ id }: { id: string }) {
+function DetalleOrden({ id }: { id: string }) {
   const enLinea = useSesion((s) => s.modo === 'online');
+  // Desde la v2 valida el admin (ADR 0031): el coordinador no ve los enlaces a la cola.
+  const puedeValidar = useSesion((s) => tienePermisoCacheado(s, 'consumos.validar'));
   const clienteQuery = useQueryClient();
   const avisos = useAvisos();
   const [dialogo, setDialogo] = useState<Accion | null>(null);
@@ -111,7 +114,7 @@ function DetalleOrdenJefe({ id }: { id: string }) {
 
   const consulta = useQuery({
     retry: reintentarConsulta,
-    queryKey: CLAVES_JEFE.orden(id),
+    queryKey: CLAVES_PANEL.orden(id),
     queryFn: ({ signal }) => obtenerDetalleOrden(id, signal),
     enabled: enLinea,
   });
@@ -119,9 +122,9 @@ function DetalleOrdenJefe({ id }: { id: string }) {
   useSubtituloBarra(orden ? `Orden ${orden.codigo} · Línea ${orden.linea}` : null);
 
   function refrescar() {
-    void clienteQuery.invalidateQueries({ queryKey: CLAVES_JEFE.ordenes });
-    void clienteQuery.invalidateQueries({ queryKey: CLAVES_JEFE.resumen(id) });
-    void clienteQuery.invalidateQueries({ queryKey: CLAVES_JEFE.lineaTiempo(id) });
+    void clienteQuery.invalidateQueries({ queryKey: CLAVES_PANEL.ordenes });
+    void clienteQuery.invalidateQueries({ queryKey: CLAVES_PANEL.resumen(id) });
+    void clienteQuery.invalidateQueries({ queryKey: CLAVES_PANEL.lineaTiempo(id) });
   }
 
   const accion = useMutation({
@@ -158,7 +161,7 @@ function DetalleOrdenJefe({ id }: { id: string }) {
     },
     onSettled: () => {
       setDialogo(null);
-      void clienteQuery.invalidateQueries({ queryKey: CLAVES_JEFE.orden(id) });
+      void clienteQuery.invalidateQueries({ queryKey: CLAVES_PANEL.orden(id) });
     },
   });
 
@@ -178,7 +181,7 @@ function DetalleOrdenJefe({ id }: { id: string }) {
   }
 
   const volver = (
-    <Link to="/jefe/ordenes" className={CLASE_ENLACE}>
+    <Link to="/coordinador/ordenes" className={CLASE_ENLACE}>
       ← Órdenes de producción
     </Link>
   );
@@ -269,9 +272,11 @@ function DetalleOrdenJefe({ id }: { id: string }) {
           anunciar
           accion={
             <div className="flex flex-wrap gap-3">
-              <Link to={`/jefe?orden=${orden.id}`} className={CLASE_ENLACE}>
-                Validar los pendientes
-              </Link>
+              {puedeValidar && (
+                <Link to={`/admin/validacion?orden=${orden.id}`} className={CLASE_ENLACE}>
+                  Validar los pendientes
+                </Link>
+              )}
               <Boton variante="peligro" onClick={() => setDialogo('forzar')}>
                 Finalizar de todos modos
               </Boton>
@@ -285,9 +290,11 @@ function DetalleOrdenJefe({ id }: { id: string }) {
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
         <div className="flex flex-col gap-6">
           <PlanVsConsumo orden={orden} />
-          <Link to={`/jefe?orden=${orden.id}`} className={CLASE_ENLACE}>
-            Ver consumos por validar de esta orden
-          </Link>
+          {puedeValidar && (
+            <Link to={`/admin/validacion?orden=${orden.id}`} className={CLASE_ENLACE}>
+              Ver consumos por validar de esta orden
+            </Link>
+          )}
         </div>
         <div className="flex flex-col gap-6">
           <ResumenOrdenTarjeta orderId={orden.id} />

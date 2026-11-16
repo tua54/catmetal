@@ -108,3 +108,9 @@ Fuente: informe de `documentation-researcher` (URLs en cada punto).
 
 - Node 25 y posteriores activan Web Storage experimental y exponen un `localStorage` global que, sin `--localstorage-file`, vale `undefined` y tapa el de jsdom: `src/auth/sesion.test.ts` fallaba con `Cannot read properties of undefined (reading 'clear')` (32 pruebas) en el PC del equipo, que tiene Node 26.
 - Arreglo: `apps/web/vitest.config.ts` pasa `execArgv: ['--no-experimental-webstorage']` a los workers de Vitest. La bandera existe desde Node 22, así que también vale con Node 24 (`.nvmrc`, CI).
+
+## D1: reconstruir una tabla padre con filas hijas (F1.1, migración 0010)
+
+- Con `PRAGMA defer_foreign_keys = on`, SQLite lleva un **contador** de violaciones de FK diferidas. El `DROP TABLE` de la tabla padre (borrado implícito) lo sube por cada fila hija que la referencia, y solo un `INSERT` en la tabla padre **ya con su nombre definitivo** lo vuelve a bajar. El orden de drizzle-kit (copiar a `__new_T`, `DROP T`, `RENAME`) deja el contador en positivo y el `COMMIT` falla en cuanto hay filas hijas; en Miniflare/workerd el fallo sale como `Error: internal error; reference = …` (no como `FOREIGN KEY constraint failed`).
+- Procedimiento que sí funciona: copia auxiliar (`CREATE TABLE __copia_T AS SELECT * FROM T`), `DROP TABLE T`, `CREATE TABLE __new_T …`, `ALTER TABLE __new_T RENAME TO T`, `INSERT INTO T SELECT … FROM __copia_T`, `DROP TABLE __copia_T`. La prueba estática de `integridad-esquema.test.ts` admite el `DROP` de una tabla creada antes en la misma migración.
+- `applyD1Migrations` (vitest-plugin) ejecuta cada migración en un solo `batch` (una transacción): el `PRAGMA` aplica a toda la migración.

@@ -93,7 +93,7 @@ describe('acciones por estado', () => {
     expect(accionesDeConsumo(consumo({ registrado_por: 'otro' }), YO).editar).toBe(false);
   });
 
-  it('S3: un rechazado por el jefe no se edita, se corrige', () => {
+  it('S3: un rechazado por el administrador no se edita, se corrige', () => {
     const rechazado = consumo({ estado_local: 'rechazado', servidor: enServidor('rechazado') });
     expect(accionesDeConsumo(rechazado, YO)).toEqual({
       editar: false,

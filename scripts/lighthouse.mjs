@@ -7,7 +7,7 @@
 // - Levanta el servidor E2E (scripts/e2e-servidor.mjs: build + D1 local aislada + wrangler dev en el
 //   puerto 8788) si no hay uno en marcha; si ya lo hay, lo reutiliza y no lo detiene.
 // - Las pantallas con sesión se auditan tras iniciar sesión por la interfaz con usuarios CREADOS por
-//   API para esta ejecución (admin del seed -> supervisor, jefe y admin nuevos). La sesión sobrevive
+//   API para esta ejecución (admin del seed -> supervisor, coordinador y admin nuevos). La sesión sobrevive
 //   a la navegación de Lighthouse por la cookie de refresco y `disableStorageReset`.
 // - Perfil de tablet: viewport 1180x820 horizontal, `formFactor: 'mobile'` con emulación de pantalla
 //   táctil, agente de usuario de tablet Android y la limitación simulada por defecto de Lighthouse
@@ -160,8 +160,8 @@ async function login(email) {
 async function prepararUsuarios() {
   const sufijo = randomBytes(3).toString('hex');
   const tokenAdmin = await login('admin@catmetal.test');
-  const crear = async (rol, nombre) => {
-    const email = `${rol}.lh.${sufijo}@catmetal.test`;
+  const crear = async (rol, nombre, prefijo = rol) => {
+    const email = `${prefijo}.lh.${sufijo}@catmetal.test`;
     const creado = await api('/users', {
       metodo: 'POST',
       token: tokenAdmin,
@@ -170,7 +170,11 @@ async function prepararUsuarios() {
     return { id: creado.id, email, nombre };
   };
   const supervisor = await crear('supervisor', `Supervisor Lighthouse ${sufijo}`);
-  const jefe = await crear('jefe', `Jefe Lighthouse ${sufijo}`);
+  const coordinador = await crear(
+    'coordinador_logistica',
+    `Coordinador Lighthouse ${sufijo}`,
+    'coordinador',
+  );
   const admin = await crear('admin', `Admin Lighthouse ${sufijo}`);
 
   const orden = await api(`/orders/${ORDEN_0587}`, { token: tokenAdmin });
@@ -182,7 +186,7 @@ async function prepararUsuarios() {
     cuerpo: { supervisores: [...ids] },
   });
 
-  // Dos consumos pendientes del supervisor: la cola del jefe se audita con contenido.
+  // Dos consumos pendientes del supervisor: la cola de validación del admin se audita con contenido.
   const tokenSupervisor = await login(supervisor.email);
   for (const [lote, cantidad] of [
     [`LH-${sufijo}-A`, 10],
@@ -202,7 +206,7 @@ async function prepararUsuarios() {
       },
     });
   }
-  return { supervisor, jefe, admin };
+  return { supervisor, coordinador, admin };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -369,16 +373,19 @@ async function main() {
       ],
     },
     {
-      rol: 'jefe',
-      usuario: usuarios.jefe,
-      inicio: '/jefe',
-      urls: [['Jefe · Validación de consumos', '/jefe']],
+      rol: 'coordinador',
+      usuario: usuarios.coordinador,
+      inicio: '/coordinador',
+      urls: [['Coordinador · Órdenes de producción', '/coordinador']],
     },
     {
       rol: 'admin',
       usuario: usuarios.admin,
       inicio: '/admin',
-      urls: [['Admin · Usuarios', '/admin']],
+      urls: [
+        ['Admin · Usuarios', '/admin'],
+        ['Admin · Validación de consumos', '/admin/validacion'],
+      ],
     },
   ];
 

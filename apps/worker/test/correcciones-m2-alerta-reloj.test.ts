@@ -18,13 +18,13 @@ const CABECERA = 'X-Hora-Dispositivo';
 const MIN = 60_000;
 
 let supervisor: SesionDeRol;
-let jefe: SesionDeRol;
+let coordinador: SesionDeRol;
 let admin: SesionDeRol;
 
 beforeAll(async () => {
-  [supervisor, jefe, admin] = await Promise.all([
+  [supervisor, coordinador, admin] = await Promise.all([
     sesion('supervisor'),
-    sesion('jefe'),
+    sesion('coordinador_logistica'),
     sesion('admin'),
   ]);
 });
@@ -71,7 +71,7 @@ function consumoOffline(orden: string, material: string, hace = 3 * 60 * MIN) {
 
 describe('/sync/push: alerta_reloj con enviado_at', () => {
   it('registrado offline hace 3 h y enviado con el reloj correcto → 0 (client_at conserva la hora de registro)', async () => {
-    const { orden, material } = await escenarioOrden(jefe, supervisor);
+    const { orden, material } = await escenarioOrden(coordinador, supervisor);
     const m = consumoOffline(orden, material);
     const antes = await ultimoSeq();
     const resultados = await pushCon(supervisor, [m], { enviado_at: desde(0) });
@@ -88,7 +88,7 @@ describe('/sync/push: alerta_reloj con enviado_at', () => {
     ['adelantado 15 min', 15 * MIN],
     ['atrasado 15 min', -15 * MIN],
   ])('reloj del dispositivo %s al enviar → 1', async (_nombre, desfase) => {
-    const { orden, material } = await escenarioOrden(jefe, supervisor);
+    const { orden, material } = await escenarioOrden(coordinador, supervisor);
     // Registrado "ahora" según el propio reloj desfasado del dispositivo.
     const m = crearConsumo(orden, material, { client_created_at: desde(desfase) });
     const antes = await ultimoSeq();
@@ -99,7 +99,7 @@ describe('/sync/push: alerta_reloj con enviado_at', () => {
   });
 
   it('sin enviado_at (cliente viejo) → 0 aunque client_created_at sea de hace 3 h', async () => {
-    const { orden, material } = await escenarioOrden(jefe, supervisor);
+    const { orden, material } = await escenarioOrden(coordinador, supervisor);
     const m = consumoOffline(orden, material);
     const antes = await ultimoSeq();
     const resultados = await pushOk(supervisor.token, supervisor.usuario.id, [m]);
@@ -119,7 +119,7 @@ describe('/sync/push: alerta_reloj con enviado_at', () => {
   ])(
     'enviado_at inválido (%s) → la petición se procesa y la alerta es 0',
     async (_nombre, valor) => {
-      const { orden, material } = await escenarioOrden(jefe, supervisor);
+      const { orden, material } = await escenarioOrden(coordinador, supervisor);
       const m = consumoOffline(orden, material);
       const antes = await ultimoSeq();
       const resultados = await pushCon(supervisor, [m], { enviado_at: valor });
@@ -136,7 +136,7 @@ describe('/sync/push: alerta_reloj con enviado_at', () => {
   ])(
     'lote de 25 mutaciones con el reloj %s: todas las filas de la petición llevan la misma alerta',
     async (_nombre, desfase, esperado) => {
-      const { orden, material } = await escenarioOrden(jefe, supervisor);
+      const { orden, material } = await escenarioOrden(coordinador, supervisor);
       // Consumos registrados a lo largo de 3 h, y una novedad (consumo + novedad + evidencia).
       const consumos = Array.from({ length: MAX_MUTACIONES_POR_LOTE - 1 }, (_, i) =>
         consumoOffline(orden, material, (i + 1) * 7 * MIN),
@@ -160,13 +160,13 @@ describe('/sync/push: alerta_reloj con enviado_at', () => {
   );
 
   it('una aprobación por push con el reloj desfasado marca la validación y el consumo', async () => {
-    const { orden, material } = await escenarioOrden(jefe, supervisor);
+    const { orden, material } = await escenarioOrden(coordinador, supervisor);
     const [creado] = await pushOk(supervisor.token, supervisor.usuario.id, [
       crearConsumo(orden, material),
     ]);
     const consumo = creado?.servidor as unknown as Consumo;
     const antes = await ultimoSeq();
-    await pushCon(jefe, [decidirMut('aprobar', consumo.id, consumo.version)], {
+    await pushCon(admin, [decidirMut('aprobar', consumo.id, consumo.version)], {
       enviado_at: desde(-20 * MIN),
     });
     const filas = await auditoriaDesde(antes);
@@ -197,7 +197,7 @@ function escribir(
 
 describe('REST: alerta_reloj con X-Hora-Dispositivo', () => {
   async function registrarConHora(hora: string | undefined): Promise<FilaAlerta[]> {
-    const { orden, material } = await escenarioOrden(jefe, supervisor);
+    const { orden, material } = await escenarioOrden(coordinador, supervisor);
     const antes = await ultimoSeq();
     const respuesta = await escribir(
       '/consumptions',
@@ -235,7 +235,7 @@ describe('REST: alerta_reloj con X-Hora-Dispositivo', () => {
   );
 
   it('aprobación y novedad por REST con el reloj desfasado → todas sus filas con 1', async () => {
-    const { orden, material } = await escenarioOrden(jefe, supervisor);
+    const { orden, material } = await escenarioOrden(coordinador, supervisor);
     const creado = await escribir(
       '/consumptions',
       supervisor.token,
@@ -257,7 +257,7 @@ describe('REST: alerta_reloj con X-Hora-Dispositivo', () => {
     antes = await ultimoSeq();
     const aprobacion = await escribir(
       `/consumptions/${consumo.id}/approve`,
-      jefe.token,
+      admin.token,
       { id: uuidv7(), version: 1, client_created_at: desde(0) },
       desde(11 * MIN),
     );

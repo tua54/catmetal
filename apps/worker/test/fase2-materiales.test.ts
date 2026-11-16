@@ -17,13 +17,13 @@ import {
 } from './fase2-helpers';
 
 let admin: SesionDeRol;
-let jefe: SesionDeRol;
+let coordinador: SesionDeRol;
 let supervisor: SesionDeRol;
 
 beforeAll(async () => {
-  [admin, jefe, supervisor] = await Promise.all([
+  [admin, coordinador, supervisor] = await Promise.all([
     sesion('admin'),
-    sesion('jefe'),
+    sesion('coordinador_logistica'),
     sesion('supervisor'),
   ]);
 });
@@ -49,22 +49,29 @@ function editar(token: string, id: string, body: unknown) {
 }
 
 describe('permisos', () => {
-  it.each(['supervisor', 'jefe', 'admin'] as const)(
+  it.each(['supervisor', 'coordinador_logistica', 'admin'] as const)(
     'un %s puede listar materiales',
     async (rol) => {
-      const token = { supervisor, jefe, admin }[rol].token;
+      const token = { supervisor, coordinador_logistica: coordinador, admin }[rol].token;
       expect((await api('/materials', { token })).status).toBe(200);
     },
   );
 
-  it.each(['supervisor', 'jefe'] as const)('un %s recibe 403 al crear y editar', async (rol) => {
-    const token = { supervisor, jefe }[rol].token;
-    const id = await nuevoMaterial();
-    const antes = await ultimoSeq();
-    await esperarError(await api('/materials', { token, body: nuevo() }), 403, 'PERMISO_DENEGADO');
-    await esperarError(await editar(token, id, { nombre: 'X' }), 403, 'PERMISO_DENEGADO');
-    expect(await auditoriaDesde(antes)).toHaveLength(0);
-  });
+  it.each(['supervisor', 'coordinador_logistica'] as const)(
+    'un %s recibe 403 al crear y editar',
+    async (rol) => {
+      const token = { supervisor, coordinador_logistica: coordinador }[rol].token;
+      const id = await nuevoMaterial();
+      const antes = await ultimoSeq();
+      await esperarError(
+        await api('/materials', { token, body: nuevo() }),
+        403,
+        'PERMISO_DENEGADO',
+      );
+      await esperarError(await editar(token, id, { nombre: 'X' }), 403, 'PERMISO_DENEGADO');
+      expect(await auditoriaDesde(antes)).toHaveLength(0);
+    },
+  );
 
   it('sin sesión responde 401 en GET, POST y PATCH', async () => {
     await esperarError(await api('/materials'), 401, 'NO_AUTENTICADO');
@@ -158,12 +165,12 @@ describe('listar', () => {
     }
 
     const soloActivos = await (
-      await api('/materials?activo=true&limite=100', { token: jefe.token })
+      await api('/materials?activo=true&limite=100', { token: coordinador.token })
     ).json<ListaMateriales>();
     expect(soloActivos.materiales.every((m) => m.activo)).toBe(true);
     expect(soloActivos.materiales.map((m) => m.id)).not.toContain(inactivo.id);
     const soloInactivos = await (
-      await api('/materials?activo=false', { token: jefe.token })
+      await api('/materials?activo=false', { token: coordinador.token })
     ).json<ListaMateriales>();
     expect(soloInactivos.materiales.map((m) => m.id)).toContain(inactivo.id);
     expect(soloInactivos.materiales.every((m) => !m.activo)).toBe(true);

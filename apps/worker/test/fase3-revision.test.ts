@@ -39,13 +39,13 @@ vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
 let supervisor: SesionDeRol;
 let otroSupervisor: SesionDeRol;
-let jefe: SesionDeRol;
+let admin: SesionDeRol;
 
 beforeAll(async () => {
-  [supervisor, otroSupervisor, jefe] = await Promise.all([
+  [supervisor, otroSupervisor, admin] = await Promise.all([
     sesion('supervisor'),
     sesion('supervisor'),
-    sesion('jefe'),
+    sesion('admin'),
   ]);
 });
 
@@ -73,7 +73,7 @@ function pushConEpoca(s: SesionDeRol, mutaciones: unknown[], epoca?: string, use
 
 describe('A1: época en el sobre del push', () => {
   it('una época vieja → 409 EPOCA_CAMBIADA sin escribir nada (ni sync_mutations, ni auditoría, ni el dispositivo)', async () => {
-    const { orden, material } = await escenarioOrden(jefe, supervisor);
+    const { orden, material } = await escenarioOrden(admin, supervisor);
     const antes = await fotoDeLaBase();
     const respuesta = await pushConEpoca(
       supervisor,
@@ -85,7 +85,7 @@ describe('A1: época en el sobre del push', () => {
   });
 
   it('con la época correcta o sin época, procesa', async () => {
-    const { orden, material } = await escenarioOrden(jefe, supervisor);
+    const { orden, material } = await escenarioOrden(admin, supervisor);
     for (const epoca of [await epocaActual(), undefined]) {
       const respuesta = await pushConEpoca(supervisor, [crearConsumo(orden, material)], epoca);
       expect(respuesta.status, await respuesta.clone().text()).toBe(200);
@@ -103,7 +103,7 @@ describe('A1: época en el sobre del push', () => {
 describe('M2: idempotencia por clave natural (entidad sin su fila de sync_mutations)', () => {
   /** Payload de `consumo.crear` y la misma creación hecha por REST (no escribe sync_mutations). */
   async function consumoPorRest(): Promise<{ m: MutacionPrueba; consumo: Consumo }> {
-    const { orden, material } = await escenarioOrden(jefe, supervisor);
+    const { orden, material } = await escenarioOrden(admin, supervisor);
     const m = crearConsumo(orden, material);
     const consumo = await registrarOk(supervisor.token, m.payload);
     expect(await contar('sync_mutations', 'mutation_id = ?', m.mutation_id)).toBe(0);
@@ -138,8 +138,8 @@ describe('M2: idempotencia por clave natural (entidad sin su fila de sync_mutati
     expect(r?.servidor).toBeUndefined();
 
     // Otro autor con los mismos datos tampoco (no se reconoce lo de otro como propio).
-    const { orden } = await escenarioOrden(jefe, otroSupervisor);
-    await asignar(String(m.payload.order_id), otroSupervisor.usuario.id, jefe.usuario.id);
+    const { orden } = await escenarioOrden(admin, otroSupervisor);
+    await asignar(String(m.payload.order_id), otroSupervisor.usuario.id, admin.usuario.id);
     void orden;
     const ajena = { ...m, mutation_id: uuidv7() };
     const [r2] = await pushOk(otroSupervisor.token, otroSupervisor.usuario.id, [ajena]);
@@ -161,22 +161,22 @@ describe('M2: idempotencia por clave natural (entidad sin su fila de sync_mutati
     const { consumo } = await consumoPorRest();
     const m = decidirMut('aprobar', consumo.id, 1);
     const rest = await api(`/consumptions/${consumo.id}/approve`, {
-      token: jefe.token,
+      token: admin.token,
       body: { id: m.payload.id, version: 1, client_created_at: m.payload.client_created_at },
     });
     expect(rest.status).toBe(201);
-    const [r] = await pushOk(jefe.token, jefe.usuario.id, [m]);
+    const [r] = await pushOk(admin.token, admin.usuario.id, [m]);
     expect(r).toMatchObject({
       resultado: 'aplicada',
       servidor: {
         consumo: { id: consumo.id, estado: 'aprobado', version: 2 },
-        validacion: { id: m.payload.id, decision: 'aprobado', validado_por: jefe.usuario.id },
+        validacion: { id: m.payload.id, decision: 'aprobado', validado_por: admin.usuario.id },
       },
     });
 
     const rechazo = { ...decidirMut('rechazar', consumo.id, 1), mutation_id: uuidv7() };
     rechazo.payload.id = m.payload.id;
-    const [r2] = await pushOk(jefe.token, jefe.usuario.id, [rechazo]);
+    const [r2] = await pushOk(admin.token, admin.usuario.id, [rechazo]);
     expect(r2).toMatchObject({ resultado: 'conflicto', code: 'ID_DUPLICADO' });
     expect(r2?.servidor).toBeUndefined();
   });
@@ -184,7 +184,7 @@ describe('M2: idempotencia por clave natural (entidad sin su fila de sync_mutati
 
 describe('B2: la fila aplicada de sync_mutations', () => {
   it('cada tipo de mutación aplicada deja su fila aplicada con la respuesta devuelta', async () => {
-    const { orden, material } = await escenarioOrden(jefe, supervisor);
+    const { orden, material } = await escenarioOrden(admin, supervisor);
     const crear = crearConsumo(orden, material);
     const crear2 = crearConsumo(orden, material);
     const crear3 = crearConsumo(orden, material);
@@ -194,16 +194,16 @@ describe('B2: la fila aplicada de sync_mutations', () => {
       editarConsumoMut(String(crear.payload.id), 1),
       crearNovedadMut(String(crear.payload.id)),
     ];
-    const deJefe = [
+    const deAdmin = [
       decidirMut('aprobar', String(crear2.payload.id), 1),
       decidirMut('rechazar', String(crear3.payload.id), 1),
     ];
     const resultados = [
       rc,
       ...(await pushOk(supervisor.token, supervisor.usuario.id, deSupervisor)),
-      ...(await pushOk(jefe.token, jefe.usuario.id, deJefe)),
+      ...(await pushOk(admin.token, admin.usuario.id, deAdmin)),
     ];
-    const mutaciones = [crear, ...deSupervisor, ...deJefe];
+    const mutaciones = [crear, ...deSupervisor, ...deAdmin];
     expect(mutaciones.map((m) => m.tipo)).toEqual([
       'consumo.crear',
       'consumo.editar',
@@ -227,7 +227,7 @@ describe('B2: la fila aplicada de sync_mutations', () => {
   });
 
   it('si la fila aplicada no se inserta, responde aplicada igual, registra el error y el reenvío la reconoce', async () => {
-    const { orden, material } = await escenarioOrden(jefe, supervisor);
+    const { orden, material } = await escenarioOrden(admin, supervisor);
     const m = crearConsumo(orden, material);
     const trigger = `tmp_sin_fila_sync_${uuidv7().replaceAll('-', '')}`;
     // RAISE(IGNORE): SQLite omite el INSERT sin error, así que `meta.changes` de esa sentencia es 0.
@@ -313,7 +313,7 @@ describe('B3: clasificador de errores de D1 sin el sufijo SQLITE_CONSTRAINT', ()
 
 describe('B7: ramas críticas', () => {
   it('contención agotada: la principal no aplica en los 3 intentos → la mutación queda sin resultado y sin fila', async () => {
-    const { orden, material } = await escenarioOrden(jefe, supervisor, { cantidad: 100 });
+    const { orden, material } = await escenarioOrden(admin, supervisor, { cantidad: 100 });
     const otro = await supervisorConDispositivo();
     let interferencias = 0;
     // Antes de cada batch de escritura, otra "petición" registra de verdad un consumo del mismo
@@ -351,7 +351,7 @@ describe('B7: ramas críticas', () => {
 
   it('cupo del pull: 199 cambios + una asignación que produce 2 → se entregan los 199 y el cursor no pasa de lo entregado', async () => {
     const yo = await sesion('supervisor');
-    const orden = (await escenarioOrden(jefe, otroSupervisor)).orden;
+    const orden = (await escenarioOrden(admin, otroSupervisor)).orden;
     const cursor = await ultimoSeq();
     const t = new Date().toISOString();
     const materiales: string[] = [];
@@ -371,7 +371,7 @@ describe('B7: ramas críticas', () => {
     }
     await rellenarAuditoria(materiales.map((id) => filaAuditoria('materials', id)));
     // La asignación del propio supervisor: una fila de auditoría que produce `hidratar` + `upsert`.
-    await asignar(orden, yo.usuario.id, jefe.usuario.id);
+    await asignar(orden, yo.usuario.id, admin.usuario.id);
     await rellenarAuditoria([
       filaAuditoria('order_supervisors', `${orden}:${yo.usuario.id}`, orden),
     ]);

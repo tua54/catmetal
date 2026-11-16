@@ -119,23 +119,25 @@ describe('estados para la UI', () => {
       resultado(lote, 0, { resultado: 'rechazada', code: 'VALIDACION' }),
       resultado(lote, 1, { resultado: 'conflicto' }),
     ]);
-    const rechazadoJefe = consumoServidor({ estado: 'rechazado', registrado_por: A });
+    const rechazadoAdmin = consumoServidor({ estado: 'rechazado', registrado_por: A });
     const validacion = validacionServidor({
-      consumption_id: rechazadoJefe.id,
+      consumption_id: rechazadoAdmin.id,
       decision: 'rechazado',
       motivo: 'Lote mal escrito',
     });
     const sinNovedad = consumoServidor({ requiere_novedad: true, registrado_por: A });
     await aplicarEntidades(A, [
-      { entidad: 'consumptions', id: rechazadoJefe.id, datos: { ...rechazadoJefe } },
+      { entidad: 'consumptions', id: rechazadoAdmin.id, datos: { ...rechazadoAdmin } },
       { entidad: 'validations', id: validacion.id, datos: { ...validacion } },
       { entidad: 'consumptions', id: sinNovedad.id, datos: { ...sinNovedad } },
     ]);
 
     expect((await consumosPendientesDeSync(A)).map((c) => c.id)).toEqual([pendiente.id]);
     const rechazados = await consumosRechazados(A);
-    expect(rechazados.map((c) => c.id).sort()).toEqual([rechazadoSync.id, rechazadoJefe.id].sort());
-    expect(rechazados.find((c) => c.id === rechazadoJefe.id)?.motivo_rechazo).toBe(
+    expect(rechazados.map((c) => c.id).sort()).toEqual(
+      [rechazadoSync.id, rechazadoAdmin.id].sort(),
+    );
+    expect(rechazados.find((c) => c.id === rechazadoAdmin.id)?.motivo_rechazo).toBe(
       'Lote mal escrito',
     );
     expect((await consumosEnConflicto(A)).map((c) => c.id)).toEqual([conflicto.id]);

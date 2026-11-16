@@ -1,8 +1,9 @@
 // Novedades (desviaciones justificadas) y metadatos de sus evidencias (docs/spec.md §1, §6, §7;
 // docs/plan-fase-2.md "Novedad"; P14, P15).
 //
-// - La registra el autor del consumo o un jefe (supervisor ajeno → 403; admin → 403). El consumo
-//   debe ser visible para quien la registra (si no, 404).
+// - La registra solo el autor del consumo (supervisor ajeno → 403; coordinador y admin no tienen
+//   `novedades.registrar` → 403; ADR 0031). El consumo debe ser visible para quien la registra
+//   (si no, 404).
 // - Se acepta sobre un consumo en cualquier estado (no se pierden datos de planta) y puede haber
 //   varias por consumo.
 // - En el mismo batch: la novedad, las evidencias declaradas (`subido = 0`, la foto se sube después
@@ -47,7 +48,7 @@ export async function registrarNovedad(
   if (consumo === null || !(await puedeVerConsumo(ctx, consumo))) {
     throw new ErrorApi('NO_ENCONTRADO', { campo: 'consumption_id' });
   }
-  if (consumo.registrado_por !== ctx.actor.id && ctx.actor.rol !== 'jefe') {
+  if (consumo.registrado_por !== ctx.actor.id) {
     throw new ErrorApi('PERMISO_DENEGADO');
   }
   const existente = await ctx.db

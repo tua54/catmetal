@@ -5,13 +5,13 @@
 //
 // Reglas de visibilidad (con el estado ACTUAL: rol y asignaciones activas):
 // - `settings` y `materials`: todos los roles (catálogo y tolerancia, necesarios offline).
-// - `users`: solo `id, nombre, rol, activo` (nunca correo, hash, intentos ni bloqueo). Jefe y admin
-//   ven todos; el supervisor se ve a sí mismo y a los usuarios con rol jefe o admin (para mostrar
-//   quién validó o creó una orden). Los nombres de los demás supervisores de sus órdenes viajan en
+// - `users`: solo `id, nombre, rol, activo` (nunca correo, hash, intentos ni bloqueo). Coordinador y
+//   admin ven todos; el supervisor se ve a sí mismo y a los usuarios con rol coordinador_logistica o
+//   admin (para mostrar quién validó o creó una orden). Los nombres de los demás supervisores de sus órdenes viajan en
 //   `order_supervisors.nombre`.
-// - `production_orders`, `order_planned_materials`, `order_supervisors`: jefe y admin todo; el
+// - `production_orders`, `order_planned_materials`, `order_supervisors`: coordinador y admin todo; el
 //   supervisor, las órdenes con asignación activa.
-// - `consumptions`, `incidents`, `evidences`, `validations`: jefe y admin todo; el supervisor, lo
+// - `consumptions`, `incidents`, `evidences`, `validations`: coordinador y admin todo; el supervisor, lo
 //   de sus órdenes asignadas y SIEMPRE lo de los consumos que él registró.
 // - `devices`, `refresh_tokens`, `sync_mutations` y `audit_log` nunca se sincronizan.
 //
@@ -256,7 +256,7 @@ export function descriptorDe(entidad: string): DescriptorEntidad | undefined {
 
 export interface Visibilidad {
   actorId: string;
-  /** Jefe y admin: todo lo de negocio. */
+  /** Coordinador y admin (`ordenes.ver_todas`): todo lo de negocio. */
   todas: boolean;
   /** Órdenes con asignación ACTIVA del usuario. */
   asignadas: ReadonlySet<string>;
@@ -277,7 +277,9 @@ export function visibilidadDe(
   };
 }
 
-const ROLES_VISIBLES_PARA_TODOS: readonly Rol[] = ['jefe', 'admin'];
+const ROLES_VISIBLES_PARA_TODOS: readonly Rol[] = ['coordinador_logistica', 'admin'];
+/** Rol de la v1 que la migración 0010 convirtió en `coordinador_logistica`. */
+const ROL_V1_JEFE = 'jefe';
 
 export function esVisible(vis: Visibilidad, ambito: Ambito): boolean {
   switch (ambito.tipo) {
@@ -308,8 +310,12 @@ export function pudoSerVisible(vis: Visibilidad, ambito: Ambito): boolean {
   }
 }
 
+/**
+ * Indica si un rol (actual o el de `datos_antes` de una auditoría) era visible para el supervisor.
+ * `jefe` es el rol de la v1 (migración 0010): una auditoría anterior a la v2 puede traerlo.
+ */
 export function esRolVisibleParaTodos(rol: unknown): boolean {
-  return ROLES_VISIBLES_PARA_TODOS.includes(rol as Rol);
+  return rol === ROL_V1_JEFE || ROLES_VISIBLES_PARA_TODOS.includes(rol as Rol);
 }
 
 // ---------------------------------------------------------------------------------------------

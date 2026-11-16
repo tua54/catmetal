@@ -111,7 +111,7 @@ const TRAZA_ORDEN: EventoLinea[] = [
     id: 'o3',
     fechaHora: '2026-10-29T14:48:00Z',
     actor: 'Roberto M.',
-    rol: 'jefe',
+    rol: 'administrador',
     descripcion: 'Validó el consumo de resina furánica.',
     tipo: 'validacion',
   },
@@ -119,7 +119,7 @@ const TRAZA_ORDEN: EventoLinea[] = [
     id: 'o4',
     fechaHora: '2026-10-29T14:30:00Z',
     actor: 'Roberto M.',
-    rol: 'jefe',
+    rol: 'administrador',
     descripcion: 'Rechazó el consumo de chatarra de acero: la cantidad no coincide con la báscula.',
     tipo: 'rechazo',
   },
@@ -185,7 +185,7 @@ export function DisenoPage() {
   const superaTolerancia = cantidadNumero !== null && unidad === 'kg' && cantidadNumero > LIMITE_KG;
   const novedadActiva = superaTolerancia || novedadElegida;
 
-  // Validación del jefe
+  // Validación de consumos (admin)
   const [dialogo, setDialogo] = useState<'validar' | 'rechazar' | null>(null);
   const [urlEvidencia, setUrlEvidencia] = useState<string | null>(null);
   const [interruptorDemo, setInterruptorDemo] = useState(true);
@@ -236,9 +236,9 @@ export function DisenoPage() {
         <div className="overflow-hidden rounded-xl border border-line-200">
           <BarraSuperior
             titulo="Validación de Consumos"
-            subtitulo="Panel del jefe · Rol: Aprobador"
+            subtitulo="Administración · Rol: Aprobador"
             conexion={<PildoraConexion estado="en_linea" pendientes={0} />}
-            usuario={<Avatar nombre="Roberto Martínez" rol="jefe" />}
+            usuario={<Avatar nombre="Roberto Martínez" rol="Administrador" />}
           />
         </div>
         <div className="flex flex-wrap items-center gap-3 rounded-xl bg-ink-950 p-4">
@@ -400,7 +400,7 @@ export function DisenoPage() {
         </div>
       </Seccion>
 
-      <Seccion id="sec-jefe" titulo="Jefe · Validación de consumos">
+      <Seccion id="sec-validacion" titulo="Admin · Validación de consumos">
         <div className="grid gap-6 lg:grid-cols-2">
           <Tarjeta
             titulo="Por validar — Orden OP-2026-0587"

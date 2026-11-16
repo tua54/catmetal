@@ -13,6 +13,8 @@ declare global {
       DB_RESTAURADA: D1Database;
       /** D1 recién migrada para probar la guardia de la restauración (R-05). */
       DB_GUARDIA: D1Database;
+      /** D1 donde se aplican las migraciones hasta una dada, se cargan datos y se aplica la siguiente. */
+      DB_MIGRACION: D1Database;
     }
   }
 }

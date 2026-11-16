@@ -137,12 +137,12 @@ describe('menú de la cuenta', () => {
 
   it('cancelar no cierra la sesión', async () => {
     const usuario = userEvent.setup();
-    await entrarSinConexion('jefe', 'Beto Ruiz');
-    renderizarApp('/jefe');
+    await entrarSinConexion('admin', 'Beto Ruiz');
+    renderizarApp('/admin/validacion');
     await screen.findByRole('heading', { level: 1, name: 'Validación de consumos' });
 
     await usuario.click(
-      screen.getByRole('button', { name: 'Cuenta de Beto Ruiz, Jefe de producción, iniciales BR' }),
+      screen.getByRole('button', { name: 'Cuenta de Beto Ruiz, Administrador, iniciales BR' }),
     );
     await usuario.click(screen.getByRole('button', { name: 'Cerrar sesión' }));
     const dialogo = await screen.findByRole('alertdialog');
@@ -174,8 +174,8 @@ describe('avisos permanentes', () => {
     await guardarPerfilEnTablet(ana);
     await registrarConsumoLocal(ana.id, consumo('L-1'));
     await registrarConsumoLocal(ana.id, consumo('L-2'));
-    await entrarSinConexion('jefe', 'Beto Ruiz');
-    renderizarApp('/jefe');
+    await entrarSinConexion('admin', 'Beto Ruiz');
+    renderizarApp('/admin/validacion');
 
     expect(await screen.findByText('Hay 2 registros pendientes de Ana Gómez')).toBeInTheDocument();
     expect(screen.getByText(/No se envían con su sesión/)).toBeInTheDocument();

@@ -68,9 +68,9 @@ export function horaDeEnvio(valor: unknown): string | null {
 /**
  * Versión de contrato del cliente (B5, ADR 0026). Es un entero que se sube solo cuando un cambio
  * del contrato exige que los clientes viejos se actualicen. La v1.0 no mandaba la cabecera y cuenta
- * como 1; la v1.1 es la 2.
+ * como 1; la v1.1 es la 2 y la v2 (roles y permisos nuevos, ADR 0031) es la 3.
  */
-export const VERSION_CLIENTE = 2;
+export const VERSION_CLIENTE = 3;
 
 /** Cabecera con `VERSION_CLIENTE` en toda petición del cliente a `/api/v1` (REST y `/sync/*`). */
 export const CABECERA_VERSION_CLIENTE = 'X-Version-Cliente';
@@ -390,12 +390,12 @@ export const crearNovedadSchema = z.object({
 });
 
 // ---------------------------------------------------------------------------------------------
-// Validación del jefe
+// Validación de consumos (admin desde la v2, ADR 0031)
 // ---------------------------------------------------------------------------------------------
 
 /**
  * `id` es el id de la validación (UUID v7 generado por el cliente). `version` es la versión del
- * consumo que vio el jefe: si cambió mientras decidía, el servidor responde 409 CONFLICTO (ADR 0010).
+ * consumo que vio el admin: si cambió mientras decidía, el servidor responde 409 CONFLICTO (ADR 0010).
  */
 export const aprobarSchema = z.object({
   id: uuidV7Schema,

@@ -50,7 +50,7 @@ const DEFINICIONES: Record<EstadoChip, Definicion> = {
   },
   validado: {
     tono: 'verde',
-    texto: () => 'Validado por jefe',
+    texto: () => 'Validado por administrador',
     icono: <IconoDobleCheck className={ICONO} />,
   },
   rechazado: {

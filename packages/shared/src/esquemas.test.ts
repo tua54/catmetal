@@ -296,7 +296,7 @@ describe('administración', () => {
     invalido(crearUsuarioSchema, {
       nombre: '',
       email: 'ana@catmetal.co',
-      rol: 'jefe',
+      rol: 'coordinador_logistica',
       password: 'contraseña-larga',
     });
   });
@@ -314,7 +314,7 @@ describe('administración', () => {
 
   it('editarUsuarioSchema exige al menos un campo', () => {
     valido(editarUsuarioSchema, { activo: false });
-    valido(editarUsuarioSchema, { rol: 'jefe', nombre: 'Luis' });
+    valido(editarUsuarioSchema, { rol: 'coordinador_logistica', nombre: 'Luis' });
     valido(editarUsuarioSchema, { password: 'nueva-contraseña' });
     expect(mensajes(editarUsuarioSchema, {})).toEqual([
       'Indique al menos un campo para modificar.',
@@ -577,11 +577,11 @@ describe('novedades y evidencias', () => {
   });
 });
 
-describe('validación del jefe', () => {
+describe('validación de consumos (admin)', () => {
   it('aprobarSchema', () => {
     valido(aprobarSchema, { id: uuidv7(), version: 1, client_created_at: FECHA });
     invalido(aprobarSchema, { id: uuidv7(), version: 1 });
-    // La versión que vio el jefe es obligatoria (ADR 0010).
+    // La versión que vio el admin es obligatoria (ADR 0010).
     expect(mensajes(aprobarSchema, { id: uuidv7(), client_created_at: FECHA })).toEqual([
       'La versión es obligatoria.',
     ]);
@@ -684,7 +684,7 @@ describe('sincronización', () => {
       const sinConsumo: Record<string, unknown> = { ...aprobar.payload };
       delete sinConsumo.consumption_id;
       invalido(mutacionSchema, { ...aprobar, payload: sinConsumo });
-      // También exigen la versión del consumo que vio el jefe (ADR 0010).
+      // También exigen la versión del consumo que vio el admin (ADR 0010).
       const sinVersion: Record<string, unknown> = { ...aprobar.payload };
       delete sinVersion.version;
       invalido(mutacionSchema, { ...aprobar, payload: sinVersion });
@@ -1013,8 +1013,8 @@ describe('configuración global de Zod', () => {
 });
 
 describe('versión del cliente (B5, ADR 0026)', () => {
-  it('la versión de contrato de la v1.1 es el entero 2 y viaja en X-Version-Cliente', () => {
-    expect(VERSION_CLIENTE).toBe(2);
+  it('la versión de contrato de la v2 es el entero 3 y viaja en X-Version-Cliente (ADR 0031)', () => {
+    expect(VERSION_CLIENTE).toBe(3);
     expect(Number.isSafeInteger(VERSION_CLIENTE)).toBe(true);
     expect(CABECERA_VERSION_CLIENTE).toBe('X-Version-Cliente');
   });

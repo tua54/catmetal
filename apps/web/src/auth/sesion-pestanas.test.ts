@@ -53,7 +53,12 @@ beforeEach(async () => {
   await limpiarDb();
   servidor = crearServidorFalso();
   ana = servidor.agregarUsuario('Ana Gómez', 'ana@catmetal.co', CLAVE_ANA);
-  beto = servidor.agregarUsuario('Beto Ruiz', 'beto@catmetal.co', CLAVE_BETO, 'jefe');
+  beto = servidor.agregarUsuario(
+    'Beto Ruiz',
+    'beto@catmetal.co',
+    CLAVE_BETO,
+    'coordinador_logistica',
+  );
 });
 
 describe.each(['broadcast', 'storage'] as const)('sesión entre pestañas (%s)', (tipo) => {
