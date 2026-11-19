@@ -75,7 +75,8 @@ describe('tablas del backup', () => {
     const nombres = TABLAS_BACKUP.map((t) => t.nombre);
     expect(new Set(nombres).size).toBe(nombres.length);
     expect(nombres.filter((n) => TABLAS_EXCLUIDAS_BACKUP.includes(n))).toEqual([]);
-    expect([...TABLAS_EXCLUIDAS_BACKUP]).toEqual(['login_cupos']);
+    // `route_steps` (v2): catálogo fijo de la migración 0011, inmutable por trigger.
+    expect([...TABLAS_EXCLUIDAS_BACKUP]).toEqual(['login_cupos', 'route_steps']);
     expect([...nombres, ...TABLAS_EXCLUIDAS_BACKUP].sort()).toEqual(results.map((r) => r.name));
   });
 
@@ -129,6 +130,19 @@ describe('tablas del backup', () => {
   // Sessions API o réplicas de lectura de D1, hay que revisar la ADR 0021 (P5).
   it('exporta hijos antes que padres y audit_log al final (ADR 0014 y 0021)', () => {
     expect(TABLAS_BACKUP.map((t) => t.nombre)).toEqual([
+      // v2 (ADR 0030), hijos antes que padres.
+      'import_rows',
+      'import_batches',
+      'po_allocations',
+      'purchase_order_lines',
+      'purchase_orders',
+      'incident_photos',
+      'stage_incidents',
+      'stage_reports',
+      'corrections',
+      'mfg_orders',
+      'incident_types',
+      'products',
       'sync_mutations',
       'validations',
       'evidences',
@@ -220,8 +234,11 @@ describe('backup completo en una invocación', () => {
     expect(Number.isNaN(Date.parse(manifest.generado_at))).toBe(false);
 
     // Presupuesto: unas pocas páginas para audit_log (la ventana de medición crece desde 64 filas,
-    // ADR 0020), ~1 por tabla y el guardado de cada intento: sigue muy lejos del límite de 1000.
-    expect(presupuesto.usadas).toBeLessThan(100);
+    // ADR 0020), unas pocas operaciones por tabla y el guardado de cada intento: sigue muy lejos del
+    // límite de 1000. Con las 14 tablas de la v1 el tope era 100 (≈ 7 por tabla); desde la v2 hay 26
+    // y el tope se expresa por tabla (8), con el mismo margen frente al límite.
+    expect(presupuesto.usadas).toBeLessThan(8 * TABLAS_BACKUP.length);
+    expect(presupuesto.usadas).toBeLessThan(1000);
   });
 
   it('incluye todas las columnas, también los hashes (el backup debe poder restaurar)', async () => {

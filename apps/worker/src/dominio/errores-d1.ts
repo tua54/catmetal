@@ -12,7 +12,7 @@
 //   D1_ERROR: <mensaje del RAISE>: SQLITE_CONSTRAINT (extended: SQLITE_CONSTRAINT_TRIGGER)
 //   D1_ERROR: CHECK constraint failed: <nombre>: SQLITE_CONSTRAINT (extended: SQLITE_CONSTRAINT_CHECK)
 
-import type { CodigoError } from '@catmetal/shared';
+import { type CodigoError, esCodigoError } from '@catmetal/shared';
 import { ErrorApi } from '../errores';
 
 /** Mensajes de `RAISE(ABORT, …)` de las migraciones con su código de negocio. El resto → CONFLICTO. */
@@ -32,6 +32,19 @@ const CODIGO_POR_TRIGGER: Readonly<Record<string, CodigoError>> = {
   'id de consumo no es un UUID en minúsculas': 'ID_INVALIDO',
   'valor de configuración no válido': 'VALIDACION',
 };
+
+/**
+ * Código de negocio de la regla de un `RAISE`. Los triggers de la v2 (migración 0012) usan como
+ * mensaje el código de error tal cual (`ORDEN_CERRADA`, `AUTOAPROBACION`…): un mensaje que es un
+ * código conocido se traduce a ese código. Una regla que aún no es un código (por ejemplo, uno que
+ * agrega una tarea posterior) o un texto descriptivo de inmutabilidad → `CONFLICTO`.
+ */
+function codigoDeTrigger(regla: string): CodigoError {
+  if (Object.hasOwn(CODIGO_POR_TRIGGER, regla)) {
+    return CODIGO_POR_TRIGGER[regla] ?? 'CONFLICTO';
+  }
+  return esCodigoError(regla) ? regla : 'CONFLICTO';
+}
 
 /** Columnas que son la clave primaria propia de una entidad (colisión → `ID_DUPLICADO`). */
 const COLUMNAS_ID = new Set(['id', 'mutation_id']);
@@ -115,7 +128,8 @@ function leerUnico(lista: string): DetalleRestriccionUnica {
  *   mismo texto), una única columna `id`/`mutation_id` se trata como PK propia.
  * - Otro UNIQUE o PK compuesta → `CONFLICTO` con `details: { entidad, campos }` (código repetido o
  *   carrera entre dos peticiones).
- * - Trigger → el código de negocio del mensaje (`CODIGO_POR_TRIGGER`) o `CONFLICTO`.
+ * - Trigger → el código de negocio del mensaje (`CODIGO_POR_TRIGGER` o el propio código, v2) o
+ *   `CONFLICTO`.
  * - CHECK / NOT NULL → `VALIDACION` (dato que la validación de Zod debió atajar).
  * - FOREIGN KEY → `CONFLICTO` (el registro referido no existe o cambió).
  */
@@ -142,10 +156,7 @@ export function traducirErrorD1(error: unknown): ErrorApi | null {
     }
     case 'TRIGGER': {
       const regla = reglaDeTrigger(mensaje) ?? '';
-      const codigo = Object.hasOwn(CODIGO_POR_TRIGGER, regla)
-        ? CODIGO_POR_TRIGGER[regla]
-        : undefined;
-      return new ErrorApi(codigo ?? 'CONFLICTO');
+      return new ErrorApi(codigoDeTrigger(regla));
     }
     case 'CHECK':
     case 'NOTNULL':

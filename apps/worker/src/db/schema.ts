@@ -15,14 +15,24 @@
 // - Los triggers NO viven aquí: Drizzle no los gestiona (ADR 0006).
 
 import {
+  CAMPOS_CORREGIBLES,
+  CLASES_FILA_IMPORTACION,
   DECISIONES,
   ESTADOS_CONSUMO,
+  ESTADOS_IMPORTACION,
+  ESTADOS_NOVEDAD_ETAPA,
   ESTADOS_ORDEN,
+  ESTADOS_ORDEN_PRODUCCION,
+  ETAPAS,
+  ETAPAS_PRODUCTIVAS,
   MAX_EVIDENCIA_BYTES,
+  MAX_PDF_ORDEN_COMPRA_BYTES,
   MIMES_EVIDENCIA,
   RESULTADOS_MUTACION,
   ROLES,
+  RUTAS,
   TIPOS_NOVEDAD,
+  TIPOS_REPORTE_ETAPA,
   UNIDADES,
 } from '@catmetal/shared';
 import { sql, type SQL } from 'drizzle-orm';
@@ -60,9 +70,14 @@ function literal(valor: string): string {
   return `'${valor.replaceAll("'", "''")}'`;
 }
 
+/** Texto `col IN ('a', 'b', ...)` con los valores de una constante de `@catmetal/shared`. */
+function listaSql(nombre: string, valores: readonly string[]): string {
+  return `${columna(nombre)} IN (${valores.map(literal).join(', ')})`;
+}
+
 /** `col IN ('a', 'b', ...)` con los valores de una constante de `@catmetal/shared`. */
 function enLista(nombre: string, valores: readonly string[]): SQL {
-  return sql.raw(`${columna(nombre)} IN (${valores.map(literal).join(', ')})`);
+  return sql.raw(listaSql(nombre, valores));
 }
 
 /** Booleano 0/1. */
@@ -522,6 +537,607 @@ export const validations = sqliteTable(
 );
 
 // ---------------------------------------------------------------------------------------------
+// Producción por etapas (v2, ADR 0030 a 0038). Migraciones 0011 (tablas) y 0012 (vista y triggers).
+//
+// - Piezas: INTEGER con `CHECK (typeof(col) = 'integer')` (ADR 0038, AR-06): un texto o un real no
+//   entran por afinidad.
+// - `correccion_id` (AR-06): última corrección aplicada a la fila. Sin FK a `corrections` (como
+//   `audit_log.order_id`) para no crear ciclos entre tablas (la restauración importa por partes):
+//   lo valida el trigger de inmutabilidad de cada tabla corregible y nada se borra. Lo mismo
+//   `mfg_orders.origen_novedad_id` y `stage_incidents.corrige_a`, que valida su trigger de inserción.
+// - Fechas de calendario (`fecha_entrega`, `fecha`, `fecha_envio`): `AAAA-MM-DD` válidas.
+// ---------------------------------------------------------------------------------------------
+
+/** Fecha de calendario `AAAA-MM-DD` válida (`date()` normaliza las imposibles, como 2026-02-30). */
+function condicionDia(nombre: string): string {
+  const c = columna(nombre);
+  return `(length(${c}) = 10 AND ${c} GLOB '[0-9][0-9][0-9][0-9]-[0-1][0-9]-[0-3][0-9]' AND date(${c}) = ${c})`;
+}
+
+function dias(obligatorias: readonly string[], opcionales: readonly string[] = []): SQL {
+  const partes = [
+    ...obligatorias.map(condicionDia),
+    ...opcionales.map((nombre) => `(${columna(nombre)} IS NULL OR ${condicionDia(nombre)})`),
+  ];
+  return sql.raw(partes.join(' AND '));
+}
+
+/** Entero (sin afinidad a real ni texto) mayor o igual que `minimo`. */
+function piezas(nombre: string, minimo: 0 | 1): SQL {
+  const c = columna(nombre);
+  return sql.raw(`typeof(${c}) = 'integer' AND ${c} >= ${String(minimo)}`);
+}
+
+/** Texto no vacío (sin contar espacios) de hasta `maximo` caracteres; NULL si es opcional. */
+function textoAcotado(nombre: string, maximo: number, opcional = false): SQL {
+  const c = columna(nombre);
+  const condicion = `length(trim(${c})) > 0 AND length(${c}) <= ${String(maximo)}`;
+  return sql.raw(opcional ? `${c} IS NULL OR (${condicion})` : condicion);
+}
+
+/** SHA-256 en hex minúsculas (o NULL si la columna lo admite). */
+function sha256Hex(nombre: string, opcional = false): SQL {
+  const c = columna(nombre);
+  const condicion = `length(${c}) = 64 AND ${c} NOT GLOB '*[^0-9a-f]*'`;
+  return sql.raw(opcional ? `${c} IS NULL OR (${condicion})` : condicion);
+}
+
+/** Catálogo fijo de las 7 rutas y sus pasos, más `recepcion` al final (ADR 0032). Inmutable. */
+export const route_steps = sqliteTable(
+  'route_steps',
+  {
+    ruta: text('ruta', { enum: RUTAS }).notNull(),
+    etapa: text('etapa', { enum: ETAPAS }).notNull(),
+    /** 1, 2, … en el orden de la ruta; `recepcion` es el último paso. */
+    posicion: integer('posicion').notNull(),
+    /** Etapa anterior de la ruta (NULL en el primer paso). */
+    anterior: text('anterior', { enum: ETAPAS }),
+    ...marcasDeTiempo(),
+    ...marcaDeEscritura(),
+  },
+  (t) => [
+    primaryKey({ name: 'route_steps_pk', columns: [t.ruta, t.etapa] }),
+    uniqueIndex('route_steps_ruta_posicion_unico').on(t.ruta, t.posicion),
+    check('route_steps_ruta_valida', enLista('ruta', RUTAS)),
+    check('route_steps_etapa_valida', enLista('etapa', ETAPAS)),
+    check(
+      'route_steps_anterior_valida',
+      sql.raw(`anterior IS NULL OR ${listaSql('anterior', ETAPAS_PRODUCTIVAS)}`),
+    ),
+    check('route_steps_posicion_valida', piezas('posicion', 1)),
+    check('route_steps_fechas_iso', fechas(MARCAS)),
+  ],
+);
+
+/** Catálogo de productos (ADR 0030, 0035). `codigo` en mayúsculas y sin espacios en los extremos. */
+export const products = sqliteTable(
+  'products',
+  {
+    id: text('id').primaryKey(),
+    codigo: text('codigo').notNull(),
+    cliente: text('cliente').notNull(),
+    descripcion: text('descripcion').notNull(),
+    material: text('material').notNull(),
+    /** Kilogramos por pieza; NULL si no se conoce. */
+    peso_kg: real('peso_kg'),
+    /** Ruta que propone el formulario de la orden (no la impone). */
+    ruta_habitual: text('ruta_habitual', { enum: RUTAS }),
+    activo: integer('activo', { mode: 'boolean' }).notNull().default(true),
+    version: integer('version').notNull().default(1),
+    creado_por: text('creado_por')
+      .notNull()
+      .references(() => users.id),
+    ...marcasDeTiempo(),
+    ...marcaDeEscritura(),
+  },
+  (t) => [
+    uniqueIndex('products_codigo_unico').on(t.codigo),
+    check(
+      'products_codigo_normalizado',
+      sql`codigo = upper(trim(codigo)) AND length(codigo) > 0 AND length(codigo) <= 60`,
+    ),
+    check('products_cliente_valido', textoAcotado('cliente', 120)),
+    check('products_descripcion_valida', textoAcotado('descripcion', 300)),
+    check('products_material_valido', textoAcotado('material', 120)),
+    check('products_peso_positivo', sql`peso_kg IS NULL OR peso_kg > 0`),
+    check(
+      'products_ruta_habitual_valida',
+      sql.raw(`ruta_habitual IS NULL OR ${listaSql('ruta_habitual', RUTAS)}`),
+    ),
+    check('products_activo_booleano', booleano('activo')),
+    check('products_version_positiva', piezas('version', 1)),
+    check('products_fechas_iso', fechas(MARCAS)),
+  ],
+);
+
+/** Tipos de novedad (ADR 0033). `sistema = 1`: "Diferencia en recepción" (lo siembra la 0011). */
+export const incident_types = sqliteTable(
+  'incident_types',
+  {
+    id: text('id').primaryKey(),
+    nombre: text('nombre').notNull(),
+    /** Minúsculas, sin tildes ni espacios repetidos: evita duplicados ("Rebaba" / "rebaba"). */
+    nombre_normalizado: text('nombre_normalizado').notNull(),
+    exige_foto: integer('exige_foto', { mode: 'boolean' }).notNull().default(false),
+    activo: integer('activo', { mode: 'boolean' }).notNull().default(true),
+    sistema: integer('sistema', { mode: 'boolean' }).notNull().default(false),
+    /** NULL solo en el tipo de sistema. */
+    creado_por: text('creado_por').references(() => users.id),
+    version: integer('version').notNull().default(1),
+    ...marcasDeTiempo(),
+    ...marcaDeEscritura(),
+  },
+  (t) => [
+    uniqueIndex('incident_types_nombre_normalizado_unico').on(t.nombre_normalizado),
+    check('incident_types_nombre_valido', textoAcotado('nombre', 80)),
+    check(
+      'incident_types_nombre_normalizado_valido',
+      sql`nombre_normalizado = lower(trim(nombre_normalizado)) AND length(nombre_normalizado) > 0`,
+    ),
+    check('incident_types_exige_foto_booleano', booleano('exige_foto')),
+    check('incident_types_activo_booleano', booleano('activo')),
+    check('incident_types_sistema_booleano', booleano('sistema')),
+    check('incident_types_creador', sql`sistema = 1 OR creado_por IS NOT NULL`),
+    check('incident_types_version_positiva', piezas('version', 1)),
+    check('incident_types_fechas_iso', fechas(MARCAS)),
+  ],
+);
+
+/**
+ * Orden de producción (ADR 0030). Copia los datos del producto al crearse (inmutable). Las
+ * subórdenes tienen `parent_id`, `origen_novedad_id` (UNIQUE: una por novedad, ADR 0033) y la misma
+ * `raiz_id` que su padre; en una raíz, `raiz_id = id`. El sufijo `-S<n>` está reservado para las
+ * subórdenes (ADR 0038, AR-08).
+ */
+export const mfg_orders = sqliteTable(
+  'mfg_orders',
+  {
+    id: text('id').primaryKey(),
+    /** Codificación o lote de la orden, único. */
+    codigo: text('codigo').notNull(),
+    product_id: text('product_id')
+      .notNull()
+      .references(() => products.id),
+    producto_codigo: text('producto_codigo').notNull(),
+    producto_cliente: text('producto_cliente').notNull(),
+    producto_descripcion: text('producto_descripcion').notNull(),
+    producto_material: text('producto_material').notNull(),
+    producto_peso_kg: real('producto_peso_kg'),
+    cantidad: integer('cantidad').notNull(),
+    fecha_entrega: text('fecha_entrega').notNull(),
+    ruta: text('ruta', { enum: RUTAS }).notNull(),
+    parent_id: text('parent_id').references((): AnySQLiteColumn => mfg_orders.id),
+    raiz_id: text('raiz_id')
+      .notNull()
+      .references((): AnySQLiteColumn => mfg_orders.id),
+    origen_novedad_id: text('origen_novedad_id'),
+    estado: text('estado', { enum: ESTADOS_ORDEN_PRODUCCION }).notNull().default('abierta'),
+    cerrada_at: text('cerrada_at'),
+    creada_por: text('creada_por')
+      .notNull()
+      .references(() => users.id),
+    version: integer('version').notNull().default(1),
+    correccion_id: text('correccion_id'),
+    ...marcasDeTiempo(),
+    ...marcaDeEscritura(),
+  },
+  (t) => [
+    uniqueIndex('mfg_orders_codigo_unico').on(t.codigo),
+    uniqueIndex('mfg_orders_origen_novedad_id_unico')
+      .on(t.origen_novedad_id)
+      .where(sql`origen_novedad_id IS NOT NULL`),
+    index('mfg_orders_parent_id').on(t.parent_id),
+    index('mfg_orders_raiz_id').on(t.raiz_id),
+    index('mfg_orders_product_id').on(t.product_id),
+    // Tablero de planta: órdenes abiertas.
+    index('mfg_orders_abiertas_id')
+      .on(t.id)
+      .where(sql`estado = 'abierta'`),
+    check('mfg_orders_codigo_valido', textoAcotado('codigo', 60)),
+    // AR-08: `<código>-S<n>` es exclusivo de las subórdenes.
+    check(
+      'mfg_orders_codigo_reservado',
+      sql`parent_id IS NOT NULL OR NOT (rtrim(codigo, '0123456789') <> codigo AND rtrim(codigo, '0123456789') GLOB '*-[Ss]')`,
+    ),
+    check('mfg_orders_cantidad_valida', piezas('cantidad', 1)),
+    check('mfg_orders_ruta_valida', enLista('ruta', RUTAS)),
+    check('mfg_orders_estado_valido', enLista('estado', ESTADOS_ORDEN_PRODUCCION)),
+    check(
+      'mfg_orders_cerrada_coherente',
+      sql`(estado = 'abierta' AND cerrada_at IS NULL) OR (estado = 'cerrada' AND cerrada_at IS NOT NULL)`,
+    ),
+    check(
+      'mfg_orders_arbol_coherente',
+      sql`(parent_id IS NULL AND origen_novedad_id IS NULL AND raiz_id = id) OR (parent_id IS NOT NULL AND origen_novedad_id IS NOT NULL AND raiz_id <> id AND parent_id <> id)`,
+    ),
+    check('mfg_orders_peso_positivo', sql`producto_peso_kg IS NULL OR producto_peso_kg > 0`),
+    check('mfg_orders_version_positiva', piezas('version', 1)),
+    check('mfg_orders_fecha_entrega_valida', dias(['fecha_entrega'])),
+    check('mfg_orders_fechas_iso', fechas(MARCAS, ['cerrada_at'])),
+  ],
+);
+
+/**
+ * Evento de etapa (ADR 0030, 0032; enmendado por AR-03 y AR-10): `inicio` (uno por orden y etapa
+ * productiva, sin cantidades) o `avance` con `buenas` y `fin` declarativo. En `recepcion`, `buenas`
+ * son las piezas recibidas. Inmutable salvo `buenas` por corrección (ADR 0037).
+ */
+export const stage_reports = sqliteTable(
+  'stage_reports',
+  {
+    /** Lo genera el cliente offline (UUID v7). */
+    id: text('id').primaryKey(),
+    order_id: text('order_id')
+      .notNull()
+      .references(() => mfg_orders.id),
+    etapa: text('etapa', { enum: ETAPAS }).notNull(),
+    tipo: text('tipo', { enum: TIPOS_REPORTE_ETAPA }).notNull(),
+    buenas: integer('buenas').notNull().default(0),
+    fin: integer('fin', { mode: 'boolean' }).notNull().default(false),
+    reportado_por: text('reportado_por')
+      .notNull()
+      .references(() => users.id),
+    client_created_at: text('client_created_at').notNull(),
+    server_received_at: text('server_received_at').notNull(),
+    correccion_id: text('correccion_id'),
+    ...marcasDeTiempo(),
+    ...marcaDeEscritura(),
+  },
+  (t) => [
+    index('stage_reports_order_id_etapa').on(t.order_id, t.etapa),
+    // R5 y AR-10: un solo `inicio` por orden y etapa (el dominio lo hace idempotente).
+    uniqueIndex('stage_reports_inicio_unico')
+      .on(t.order_id, t.etapa)
+      .where(sql`tipo = 'inicio'`),
+    check('stage_reports_etapa_valida', enLista('etapa', ETAPAS)),
+    check('stage_reports_tipo_valido', enLista('tipo', TIPOS_REPORTE_ETAPA)),
+    check('stage_reports_buenas_validas', piezas('buenas', 0)),
+    check('stage_reports_fin_booleano', booleano('fin')),
+    check(
+      'stage_reports_inicio_sin_cantidades',
+      sql`tipo <> 'inicio' OR (buenas = 0 AND fin = 0 AND etapa <> 'recepcion')`,
+    ),
+    check(
+      'stage_reports_fechas_iso',
+      fechas([...MARCAS, 'client_created_at', 'server_received_at']),
+    ),
+  ],
+);
+
+/**
+ * Novedad o rechazo de una etapa (ADR 0033, enmendado por AR-02, AR-09 y AR-10): `cantidad` de
+ * piezas detenidas (0 = informativa). La decisión vive en la misma fila; las transiciones las
+ * protegen los triggers de la 0012.
+ */
+export const stage_incidents = sqliteTable(
+  'stage_incidents',
+  {
+    /** Lo genera el cliente offline (UUID v7). */
+    id: text('id').primaryKey(),
+    order_id: text('order_id')
+      .notNull()
+      .references(() => mfg_orders.id),
+    etapa: text('etapa', { enum: ETAPAS }).notNull(),
+    tipo_id: text('tipo_id')
+      .notNull()
+      .references(() => incident_types.id),
+    cantidad: integer('cantidad').notNull(),
+    descripcion: text('descripcion').notNull(),
+    estado: text('estado', { enum: ESTADOS_NOVEDAD_ETAPA }).notNull().default('pendiente'),
+    /** Novedad `rechazada` que esta corrige (una sola corrección por novedad). */
+    corrige_a: text('corrige_a'),
+    /** Decisión del admin al aprobar: la suborden arranca en la primera etapa de la raíz. */
+    reponer_desde_inicio: integer('reponer_desde_inicio', { mode: 'boolean' })
+      .notNull()
+      .default(false),
+    decidida_por: text('decidida_por').references(() => users.id),
+    decidida_at: text('decidida_at'),
+    motivo_decision: text('motivo_decision'),
+    reportado_por: text('reportado_por')
+      .notNull()
+      .references(() => users.id),
+    client_created_at: text('client_created_at').notNull(),
+    server_received_at: text('server_received_at').notNull(),
+    version: integer('version').notNull().default(1),
+    correccion_id: text('correccion_id'),
+    ...marcasDeTiempo(),
+    ...marcaDeEscritura(),
+  },
+  (t) => [
+    index('stage_incidents_order_id_etapa').on(t.order_id, t.etapa),
+    uniqueIndex('stage_incidents_corrige_a_unico')
+      .on(t.corrige_a)
+      .where(sql`corrige_a IS NOT NULL`),
+    // Cola del administrador (ADR 0033).
+    index('stage_incidents_pendientes_id')
+      .on(t.id)
+      .where(sql`estado = 'pendiente'`),
+    index('stage_incidents_tipo_id').on(t.tipo_id),
+    check('stage_incidents_etapa_valida', enLista('etapa', ETAPAS)),
+    check('stage_incidents_cantidad_valida', piezas('cantidad', 0)),
+    check('stage_incidents_descripcion_valida', textoAcotado('descripcion', 500)),
+    check('stage_incidents_estado_valido', enLista('estado', ESTADOS_NOVEDAD_ETAPA)),
+    check('stage_incidents_no_se_corrige_a_si_misma', sql`corrige_a IS NULL OR corrige_a <> id`),
+    check('stage_incidents_reponer_booleano', booleano('reponer_desde_inicio')),
+    check(
+      'stage_incidents_decision_coherente',
+      sql`(estado = 'pendiente' AND decidida_por IS NULL AND decidida_at IS NULL AND motivo_decision IS NULL AND reponer_desde_inicio = 0) OR (estado <> 'pendiente' AND decidida_por IS NOT NULL AND decidida_at IS NOT NULL)`,
+    ),
+    check(
+      'stage_incidents_motivo_valido',
+      sql`(estado NOT IN ('rechazada', 'corregida') OR motivo_decision IS NOT NULL) AND (motivo_decision IS NULL OR length(trim(motivo_decision)) BETWEEN 5 AND 500)`,
+    ),
+    check('stage_incidents_version_positiva', piezas('version', 1)),
+    check(
+      'stage_incidents_fechas_iso',
+      fechas([...MARCAS, 'client_created_at', 'server_received_at'], ['decidida_at']),
+    ),
+  ],
+);
+
+/** Fotos de una novedad de etapa: mismo contrato que `evidences` (ADR 0030, 0024). */
+export const incident_photos = sqliteTable(
+  'incident_photos',
+  {
+    id: text('id').primaryKey(),
+    incident_id: text('incident_id')
+      .notNull()
+      .references(() => stage_incidents.id),
+    /** Clave del objeto en R2. Nunca se expone en la API. */
+    storage_key: text('storage_key').notNull(),
+    mime: text('mime', { enum: MIMES_EVIDENCIA }).notNull(),
+    tamano_bytes: integer('tamano_bytes').notNull(),
+    sha256: text('sha256').notNull(),
+    subido: integer('subido', { mode: 'boolean' }).notNull().default(false),
+    subido_at: text('subido_at'),
+    ...marcasDeTiempo(),
+    ...marcaDeEscritura(),
+  },
+  (t) => [
+    index('incident_photos_incident_id').on(t.incident_id),
+    uniqueIndex('incident_photos_storage_key_unico').on(t.storage_key),
+    check('incident_photos_mime_valido', enLista('mime', MIMES_EVIDENCIA)),
+    check(
+      'incident_photos_tamano_valido',
+      sql.raw(`tamano_bytes > 0 AND tamano_bytes <= ${String(MAX_EVIDENCIA_BYTES)}`),
+    ),
+    check('incident_photos_sha256_hex', sha256Hex('sha256')),
+    check('incident_photos_subido_booleano', booleano('subido')),
+    check(
+      'incident_photos_subido_coherente',
+      sql`(subido = 0 AND subido_at IS NULL) OR (subido = 1 AND subido_at IS NOT NULL)`,
+    ),
+    check('incident_photos_fechas_iso', fechas(MARCAS, ['subido_at'])),
+  ],
+);
+
+/** Orden de compra de un cliente con su PDF en R2 (ADR 0037). */
+export const purchase_orders = sqliteTable(
+  'purchase_orders',
+  {
+    id: text('id').primaryKey(),
+    numero: text('numero').notNull(),
+    cliente: text('cliente').notNull(),
+    fecha: text('fecha').notNull(),
+    fecha_envio: text('fecha_envio'),
+    observaciones: text('observaciones'),
+    creada_por: text('creada_por')
+      .notNull()
+      .references(() => users.id),
+    /** `ordenes-compra/<id>` en el bucket privado. Nunca se expone en la API. */
+    pdf_storage_key: text('pdf_storage_key'),
+    pdf_tamano_bytes: integer('pdf_tamano_bytes'),
+    pdf_sha256: text('pdf_sha256'),
+    pdf_subido: integer('pdf_subido', { mode: 'boolean' }).notNull().default(false),
+    pdf_subido_at: text('pdf_subido_at'),
+    ...marcasDeTiempo(),
+    ...marcaDeEscritura(),
+  },
+  (t) => [
+    uniqueIndex('purchase_orders_cliente_numero_unico').on(t.cliente, t.numero),
+    uniqueIndex('purchase_orders_pdf_storage_key_unico')
+      .on(t.pdf_storage_key)
+      .where(sql`pdf_storage_key IS NOT NULL`),
+    check('purchase_orders_numero_valido', textoAcotado('numero', 60)),
+    check('purchase_orders_cliente_valido', textoAcotado('cliente', 120)),
+    check('purchase_orders_observaciones_validas', textoAcotado('observaciones', 1000, true)),
+    check(
+      'purchase_orders_pdf_declarado',
+      sql.raw(
+        `(pdf_storage_key IS NULL AND pdf_tamano_bytes IS NULL AND pdf_sha256 IS NULL) OR (pdf_storage_key IS NOT NULL AND pdf_tamano_bytes > 0 AND pdf_tamano_bytes <= ${String(MAX_PDF_ORDEN_COMPRA_BYTES)} AND pdf_sha256 IS NOT NULL)`,
+      ),
+    ),
+    check('purchase_orders_pdf_sha256_hex', sha256Hex('pdf_sha256', true)),
+    check('purchase_orders_pdf_subido_booleano', booleano('pdf_subido')),
+    check(
+      'purchase_orders_pdf_subido_coherente',
+      sql`(pdf_subido = 0 AND pdf_subido_at IS NULL) OR (pdf_subido = 1 AND pdf_subido_at IS NOT NULL AND pdf_storage_key IS NOT NULL)`,
+    ),
+    check('purchase_orders_fechas_dia', dias(['fecha'], ['fecha_envio'])),
+    check('purchase_orders_fechas_iso', fechas(MARCAS, ['pdf_subido_at'])),
+  ],
+);
+
+/** Líneas de una orden de compra (ADR 0037). Inmutables salvo `cantidad` por corrección. */
+export const purchase_order_lines = sqliteTable(
+  'purchase_order_lines',
+  {
+    id: text('id').primaryKey(),
+    purchase_order_id: text('purchase_order_id')
+      .notNull()
+      .references(() => purchase_orders.id),
+    product_id: text('product_id')
+      .notNull()
+      .references(() => products.id),
+    /** Descripción tal como viene en el PDF. */
+    descripcion: text('descripcion').notNull(),
+    cantidad: integer('cantidad').notNull(),
+    unidad: text('unidad', { enum: UNIDADES }).notNull().default('und'),
+    precio_unitario: real('precio_unitario'),
+    correccion_id: text('correccion_id'),
+    ...marcasDeTiempo(),
+    ...marcaDeEscritura(),
+  },
+  (t) => [
+    index('purchase_order_lines_purchase_order_id').on(t.purchase_order_id),
+    index('purchase_order_lines_product_id').on(t.product_id),
+    check('purchase_order_lines_descripcion_valida', textoAcotado('descripcion', 300)),
+    check('purchase_order_lines_cantidad_valida', piezas('cantidad', 1)),
+    check('purchase_order_lines_unidad_valida', enLista('unidad', UNIDADES)),
+    check(
+      'purchase_order_lines_precio_no_negativo',
+      sql`precio_unitario IS NULL OR precio_unitario >= 0`,
+    ),
+    check('purchase_order_lines_fechas_iso', fechas(MARCAS)),
+  ],
+);
+
+/** Piezas recibidas de una orden asignadas a una línea de orden de compra (ADR 0037). */
+export const po_allocations = sqliteTable(
+  'po_allocations',
+  {
+    id: text('id').primaryKey(),
+    line_id: text('line_id')
+      .notNull()
+      .references(() => purchase_order_lines.id),
+    order_id: text('order_id')
+      .notNull()
+      .references(() => mfg_orders.id),
+    /** 0 solo por corrección (anula la asignación sin borrarla). */
+    cantidad: integer('cantidad').notNull(),
+    asignada_por: text('asignada_por')
+      .notNull()
+      .references(() => users.id),
+    correccion_id: text('correccion_id'),
+    ...marcasDeTiempo(),
+    ...marcaDeEscritura(),
+  },
+  (t) => [
+    index('po_allocations_line_id').on(t.line_id),
+    index('po_allocations_order_id').on(t.order_id),
+    check('po_allocations_cantidad_valida', piezas('cantidad', 0)),
+    check('po_allocations_fechas_iso', fechas(MARCAS)),
+  ],
+);
+
+/** Correcciones auditadas del administrador; las aplica un trigger (ADR 0037, AR-06, AR-09). */
+export const corrections = sqliteTable(
+  'corrections',
+  {
+    id: text('id').primaryKey(),
+    entidad: text('entidad').notNull(),
+    entidad_id: text('entidad_id').notNull(),
+    campo: text('campo').notNull(),
+    valor_anterior: text('valor_anterior').notNull(),
+    valor_nuevo: text('valor_nuevo').notNull(),
+    motivo: text('motivo').notNull(),
+    corregido_por: text('corregido_por')
+      .notNull()
+      .references(() => users.id),
+    /** Orden de producción afectada (historial y visibilidad); NULL en las líneas de compra. */
+    order_id: text('order_id').references(() => mfg_orders.id),
+    ...marcasDeTiempo(),
+    ...marcaDeEscritura(),
+  },
+  (t) => [
+    index('corrections_entidad_entidad_id').on(t.entidad, t.entidad_id),
+    index('corrections_order_id').on(t.order_id),
+    check(
+      'corrections_campo_valido',
+      sql.raw(`(entidad || '.' || campo) IN (${CAMPOS_CORREGIBLES.map(literal).join(', ')})`),
+    ),
+    check('corrections_motivo_valido', sql`length(trim(motivo)) BETWEEN 5 AND 500`),
+    check('corrections_valores_distintos', sql`valor_anterior <> valor_nuevo`),
+    check('corrections_fechas_iso', fechas(MARCAS)),
+  ],
+);
+
+/** Lote de importación de productos (ADR 0035, AR-04, AR-13). */
+export const import_batches = sqliteTable(
+  'import_batches',
+  {
+    id: text('id').primaryKey(),
+    nombre_archivo: text('nombre_archivo').notNull(),
+    /** SHA-256 de las filas normalizadas: solo se deduplican los lotes `validado` (AR-13). */
+    huella: text('huella').notNull(),
+    estado: text('estado', { enum: ESTADOS_IMPORTACION }).notNull().default('validado'),
+    total_filas: integer('total_filas').notNull(),
+    nuevas: integer('nuevas').notNull(),
+    cambian: integer('cambian').notNull(),
+    sin_cambios: integer('sin_cambios').notNull(),
+    errores: integer('errores').notNull(),
+    creado_por: text('creado_por')
+      .notNull()
+      .references(() => users.id),
+    aplicado_por: text('aplicado_por').references(() => users.id),
+    aplicado_at: text('aplicado_at'),
+    ...marcasDeTiempo(),
+    ...marcaDeEscritura(),
+  },
+  (t) => [
+    uniqueIndex('import_batches_huella_validado_unico')
+      .on(t.huella)
+      .where(sql`estado = 'validado'`),
+    check('import_batches_nombre_valido', textoAcotado('nombre_archivo', 255)),
+    check('import_batches_huella_hex', sha256Hex('huella')),
+    check('import_batches_estado_valido', enLista('estado', ESTADOS_IMPORTACION)),
+    check(
+      'import_batches_contadores_validos',
+      sql`typeof(total_filas) = 'integer' AND typeof(nuevas) = 'integer' AND typeof(cambian) = 'integer' AND typeof(sin_cambios) = 'integer' AND typeof(errores) = 'integer' AND nuevas >= 0 AND cambian >= 0 AND sin_cambios >= 0 AND errores >= 0 AND total_filas = nuevas + cambian + sin_cambios + errores`,
+    ),
+    check(
+      'import_batches_aplicado_coherente',
+      sql`(estado = 'validado' AND aplicado_por IS NULL AND aplicado_at IS NULL) OR (estado = 'aplicado' AND aplicado_por IS NOT NULL AND aplicado_at IS NOT NULL)`,
+    ),
+    check('import_batches_fechas_iso', fechas(MARCAS, ['aplicado_at'])),
+  ],
+);
+
+/** Fila de un lote de importación con su clasificación (ADR 0035). */
+export const import_rows = sqliteTable(
+  'import_rows',
+  {
+    id: text('id').primaryKey(),
+    batch_id: text('batch_id')
+      .notNull()
+      .references(() => import_batches.id),
+    /** Número de fila en el archivo (para los mensajes). */
+    numero_fila: integer('numero_fila').notNull(),
+    codigo: text('codigo'),
+    cliente: text('cliente'),
+    descripcion: text('descripcion'),
+    material: text('material'),
+    peso_kg: real('peso_kg'),
+    clase: text('clase', { enum: CLASES_FILA_IMPORTACION }).notNull(),
+    /** Producto existente (`cambia`, `sin_cambios`) y su `version` vista en la vista previa. */
+    product_id: text('product_id').references(() => products.id),
+    version_vista: integer('version_vista'),
+    errores_json: text('errores_json'),
+    cambios_json: text('cambios_json'),
+    ...marcasDeTiempo(),
+    ...marcaDeEscritura(),
+  },
+  (t) => [
+    uniqueIndex('import_rows_batch_id_numero_fila_unico').on(t.batch_id, t.numero_fila),
+    index('import_rows_batch_id_clase').on(t.batch_id, t.clase),
+    check('import_rows_numero_fila_valido', piezas('numero_fila', 1)),
+    check('import_rows_clase_valida', enLista('clase', CLASES_FILA_IMPORTACION)),
+    check('import_rows_peso_positivo', sql`peso_kg IS NULL OR peso_kg > 0`),
+    check(
+      'import_rows_producto_coherente',
+      sql`(clase IN ('cambia', 'sin_cambios') AND product_id IS NOT NULL AND version_vista IS NOT NULL) OR (clase IN ('nueva', 'error') AND product_id IS NULL AND version_vista IS NULL) OR clase = 'conflicto'`,
+    ),
+    check(
+      'import_rows_errores_coherentes',
+      sql`(clase = 'error' AND errores_json IS NOT NULL) OR (clase <> 'error' AND errores_json IS NULL)`,
+    ),
+    check('import_rows_errores_json', json('errores_json', true)),
+    check('import_rows_cambios_json', json('cambios_json', true)),
+    check('import_rows_fechas_iso', fechas(MARCAS)),
+  ],
+);
+
+// ---------------------------------------------------------------------------------------------
 // Sincronización y auditoría
 // ---------------------------------------------------------------------------------------------
 
@@ -621,6 +1237,19 @@ export const schema = {
   incidents,
   evidences,
   validations,
+  route_steps,
+  products,
+  incident_types,
+  mfg_orders,
+  stage_reports,
+  stage_incidents,
+  incident_photos,
+  purchase_orders,
+  purchase_order_lines,
+  po_allocations,
+  corrections,
+  import_batches,
+  import_rows,
   sync_mutations,
   audit_log,
 };
@@ -659,6 +1288,33 @@ export type FilaEvidencia = Omit<typeof evidences.$inferSelect, typeof COLUMNA_M
 export type NuevaEvidencia = Omit<typeof evidences.$inferInsert, typeof COLUMNA_MARCA>;
 export type FilaValidacion = Omit<typeof validations.$inferSelect, typeof COLUMNA_MARCA>;
 export type NuevaValidacion = Omit<typeof validations.$inferInsert, typeof COLUMNA_MARCA>;
+/** Tipos de las tablas v2 sin la marca de escritura (ADR 0028). */
+type SinMarca<T> = Omit<T, typeof COLUMNA_MARCA>;
+export type FilaPasoRuta = SinMarca<typeof route_steps.$inferSelect>;
+export type FilaProducto = SinMarca<typeof products.$inferSelect>;
+export type NuevoProducto = SinMarca<typeof products.$inferInsert>;
+export type FilaTipoNovedad = SinMarca<typeof incident_types.$inferSelect>;
+export type NuevoTipoNovedad = SinMarca<typeof incident_types.$inferInsert>;
+export type FilaOrdenProduccion = SinMarca<typeof mfg_orders.$inferSelect>;
+export type NuevaOrdenProduccion = SinMarca<typeof mfg_orders.$inferInsert>;
+export type FilaReporteEtapa = SinMarca<typeof stage_reports.$inferSelect>;
+export type NuevoReporteEtapa = SinMarca<typeof stage_reports.$inferInsert>;
+export type FilaNovedadEtapa = SinMarca<typeof stage_incidents.$inferSelect>;
+export type NuevaNovedadEtapa = SinMarca<typeof stage_incidents.$inferInsert>;
+export type FilaFotoNovedad = SinMarca<typeof incident_photos.$inferSelect>;
+export type NuevaFotoNovedad = SinMarca<typeof incident_photos.$inferInsert>;
+export type FilaOrdenCompra = SinMarca<typeof purchase_orders.$inferSelect>;
+export type NuevaOrdenCompra = SinMarca<typeof purchase_orders.$inferInsert>;
+export type FilaLineaOrdenCompra = SinMarca<typeof purchase_order_lines.$inferSelect>;
+export type NuevaLineaOrdenCompra = SinMarca<typeof purchase_order_lines.$inferInsert>;
+export type FilaAsignacionOrdenCompra = SinMarca<typeof po_allocations.$inferSelect>;
+export type NuevaAsignacionOrdenCompra = SinMarca<typeof po_allocations.$inferInsert>;
+export type FilaCorreccion = SinMarca<typeof corrections.$inferSelect>;
+export type NuevaCorreccion = SinMarca<typeof corrections.$inferInsert>;
+export type FilaLoteImportacion = SinMarca<typeof import_batches.$inferSelect>;
+export type NuevoLoteImportacion = SinMarca<typeof import_batches.$inferInsert>;
+export type FilaFilaImportacionProductos = SinMarca<typeof import_rows.$inferSelect>;
+export type NuevaFilaImportacionProductos = SinMarca<typeof import_rows.$inferInsert>;
 export type FilaMutacionSync = typeof sync_mutations.$inferSelect;
 export type NuevaMutacionSync = typeof sync_mutations.$inferInsert;
 export type FilaAuditoria = typeof audit_log.$inferSelect;

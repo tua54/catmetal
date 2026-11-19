@@ -64,6 +64,78 @@ export const ENTIDADES_SYNC = [
 ] as const;
 export type EntidadSync = (typeof ENTIDADES_SYNC)[number];
 
+// ---------------------------------------------------------------------------------------------
+// Producción por etapas (v2, ADR 0030 a 0038). Los valores coinciden con los CHECK de las
+// migraciones 0011 y 0012; F1.3 agrega los contratos (esquemas Zod, tipos y errores).
+// ---------------------------------------------------------------------------------------------
+
+/** Etapas en orden; `recepcion` es el paso final de toda ruta (ADR 0032). */
+export const ETAPAS = ['fundicion', 'mecanizado', 'alistamiento', 'recepcion'] as const;
+export type Etapa = (typeof ETAPAS)[number];
+
+/** Etapas que reporta el supervisor (`produccion.reportar`, ADR 0038 AR-12). */
+export const ETAPAS_PRODUCTIVAS = ['fundicion', 'mecanizado', 'alistamiento'] as const;
+export type EtapaProductiva = (typeof ETAPAS_PRODUCTIVAS)[number];
+
+/** Las 7 rutas posibles: subconjuntos ordenados no vacíos de las etapas productivas (ADR 0032). */
+export const RUTAS = [
+  'fundicion',
+  'mecanizado',
+  'alistamiento',
+  'fundicion,mecanizado',
+  'fundicion,alistamiento',
+  'mecanizado,alistamiento',
+  'fundicion,mecanizado,alistamiento',
+] as const;
+export type Ruta = (typeof RUTAS)[number];
+
+export const ESTADOS_ORDEN_PRODUCCION = ['abierta', 'cerrada'] as const;
+export type EstadoOrdenProduccion = (typeof ESTADOS_ORDEN_PRODUCCION)[number];
+
+export const ESTADOS_NOVEDAD_ETAPA = ['pendiente', 'aprobada', 'rechazada', 'corregida'] as const;
+export type EstadoNovedadEtapa = (typeof ESTADOS_NOVEDAD_ETAPA)[number];
+
+/** `fin` es un `avance` con `fin = 1` (declarativo, ADR 0038 AR-03). */
+export const TIPOS_REPORTE_ETAPA = ['inicio', 'avance'] as const;
+export type TipoReporteEtapa = (typeof TIPOS_REPORTE_ETAPA)[number];
+
+/** Estados de un lote de importación de productos (ADR 0035, enmendado por AR-04 y AR-13). */
+export const ESTADOS_IMPORTACION = ['validado', 'aplicado'] as const;
+export type EstadoImportacion = (typeof ESTADOS_IMPORTACION)[number];
+
+/** Clasificación de cada fila importada; `conflicto` la fija la aplicación (AR-04). */
+export const CLASES_FILA_IMPORTACION = [
+  'nueva',
+  'cambia',
+  'sin_cambios',
+  'error',
+  'conflicto',
+] as const;
+export type ClaseFilaImportacion = (typeof CLASES_FILA_IMPORTACION)[number];
+
+/**
+ * Campos que corrige el administrador (ADR 0037, enmendado por AR-06 y AR-09), como
+ * `entidad.campo`. `stage_incidents.estado` solo admite `rechazada → corregida` (con cantidad 0).
+ */
+export const CAMPOS_CORREGIBLES = [
+  'mfg_orders.cantidad',
+  'mfg_orders.fecha_entrega',
+  'stage_reports.buenas',
+  'stage_incidents.cantidad',
+  'stage_incidents.estado',
+  'purchase_order_lines.cantidad',
+  'po_allocations.cantidad',
+] as const;
+export type CampoCorregible = (typeof CAMPOS_CORREGIBLES)[number];
+
+/** Nombre del tipo de novedad de sistema que siembra la migración 0011 (ADR 0038 AR-01). */
+export const TIPO_NOVEDAD_DIFERENCIA_RECEPCION = 'Diferencia en recepción';
+/** Id fijo del tipo de sistema (migración 0011). */
+export const ID_TIPO_NOVEDAD_DIFERENCIA_RECEPCION = '019a3000-0011-7000-8000-000000000001';
+
+/** Tamaño máximo del PDF de una orden de compra (10 MiB, ADR 0037). */
+export const MAX_PDF_ORDEN_COMPRA_BYTES = 10 * 1024 * 1024;
+
 // Límites y parámetros del sistema.
 
 /** Tolerancia por defecto sobre la cantidad planeada, en porcentaje (S7). */

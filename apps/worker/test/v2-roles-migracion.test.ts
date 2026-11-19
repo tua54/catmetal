@@ -145,7 +145,11 @@ beforeAll(async () => {
   }
 
   // La 0010 (y solo las que falten) con el mismo mecanismo que el resto de las pruebas.
-  await applyD1Migrations(db, migraciones);
+  // Solo hasta la 0010: las posteriores (v2, 0011 y 0012) agregan tablas, triggers y semillas.
+  await applyD1Migrations(
+    db,
+    migraciones.filter((m) => m.name < '0011'),
+  );
 });
 
 describe('migración 0010: roles v2', () => {
@@ -211,7 +215,6 @@ describe('migración 0010: roles v2', () => {
 
   it('conserva todos los triggers y el índice único de email', async () => {
     expect(await triggers(db)).toEqual(triggersAntes);
-    expect(await triggers(db)).toEqual(await triggers(env.DB));
     const indices = await todas<{ name: string; unique: number }>(
       'SELECT name, "unique" AS "unique" FROM pragma_index_list(\'users\') WHERE name NOT LIKE \'sqlite_autoindex_%\'',
     );

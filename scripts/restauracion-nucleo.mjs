@@ -32,6 +32,19 @@ export const INCOMPLETAS_ADMITIDAS = ['sync_mutations', 'refresh_tokens'];
  * apps/worker/src/cron/tablas.ts). Nunca se importan: quedan vacías, y la verificación V9 lo exige.
  */
 export const NO_EXPORTADAS = ['login_cupos'];
+/**
+ * Catálogos fijos que siembra una migración y que el backup no exporta (también en
+ * `TABLAS_EXCLUIDAS_BACKUP`): `route_steps` (ADR 0032). La base restaurada ya los tiene, porque la
+ * guardia exige la misma última migración, y sus triggers los hacen inmutables.
+ */
+export const CATALOGOS_DE_MIGRACION = ['route_steps'];
+/**
+ * Tablas con filas que siembran las migraciones (0002: configuración; 0011: el tipo de novedad de
+ * sistema): se importan con un upsert, que reemplaza la semilla por la fila del backup.
+ */
+const SEMBRADAS_POR_MIGRACION = ['settings', 'incident_types'];
+/** Id del tipo de novedad de sistema que siembra la migración 0011. */
+const ID_TIPO_NOVEDAD_SISTEMA = '019a3000-0011-7000-8000-000000000001';
 
 const M = ['created_at', 'updated_at'];
 
@@ -190,6 +203,231 @@ export const TABLAS = {
     ],
     booleanas: [],
   },
+  // Producción por etapas (v2, ADR 0030): la auditoría guarda la fila completa (revertibles).
+  products: {
+    clase: 'revertible',
+    pk: ['id'],
+    columnas: [
+      'id',
+      'codigo',
+      'cliente',
+      'descripcion',
+      'material',
+      'peso_kg',
+      'ruta_habitual',
+      'activo',
+      'version',
+      'creado_por',
+      ...M,
+    ],
+    booleanas: ['activo'],
+  },
+  incident_types: {
+    clase: 'revertible',
+    pk: ['id'],
+    columnas: [
+      'id',
+      'nombre',
+      'nombre_normalizado',
+      'exige_foto',
+      'activo',
+      'sistema',
+      'creado_por',
+      'version',
+      ...M,
+    ],
+    booleanas: ['exige_foto', 'activo', 'sistema'],
+  },
+  mfg_orders: {
+    clase: 'revertible',
+    pk: ['id'],
+    columnas: [
+      'id',
+      'codigo',
+      'product_id',
+      'producto_codigo',
+      'producto_cliente',
+      'producto_descripcion',
+      'producto_material',
+      'producto_peso_kg',
+      'cantidad',
+      'fecha_entrega',
+      'ruta',
+      'parent_id',
+      'raiz_id',
+      'origen_novedad_id',
+      'estado',
+      'cerrada_at',
+      'creada_por',
+      'version',
+      'correccion_id',
+      ...M,
+    ],
+    booleanas: [],
+  },
+  corrections: {
+    clase: 'revertible',
+    pk: ['id'],
+    columnas: [
+      'id',
+      'entidad',
+      'entidad_id',
+      'campo',
+      'valor_anterior',
+      'valor_nuevo',
+      'motivo',
+      'corregido_por',
+      'order_id',
+      ...M,
+    ],
+    booleanas: [],
+  },
+  stage_reports: {
+    clase: 'revertible',
+    pk: ['id'],
+    columnas: [
+      'id',
+      'order_id',
+      'etapa',
+      'tipo',
+      'buenas',
+      'fin',
+      'reportado_por',
+      'client_created_at',
+      'server_received_at',
+      'correccion_id',
+      ...M,
+    ],
+    booleanas: ['fin'],
+  },
+  stage_incidents: {
+    clase: 'revertible',
+    pk: ['id'],
+    columnas: [
+      'id',
+      'order_id',
+      'etapa',
+      'tipo_id',
+      'cantidad',
+      'descripcion',
+      'estado',
+      'corrige_a',
+      'reponer_desde_inicio',
+      'decidida_por',
+      'decidida_at',
+      'motivo_decision',
+      'reportado_por',
+      'client_created_at',
+      'server_received_at',
+      'version',
+      'correccion_id',
+      ...M,
+    ],
+    booleanas: ['reponer_desde_inicio'],
+  },
+  incident_photos: {
+    clase: 'revertible',
+    pk: ['id'],
+    columnas: [
+      'id',
+      'incident_id',
+      'storage_key',
+      'mime',
+      'tamano_bytes',
+      'sha256',
+      'subido',
+      'subido_at',
+      ...M,
+    ],
+    booleanas: ['subido'],
+    /** Fuera de la auditoría (clave interna de R2): nunca se revierte ni se compara. */
+    inmutables: ['storage_key'],
+  },
+  purchase_orders: {
+    clase: 'revertible',
+    pk: ['id'],
+    columnas: [
+      'id',
+      'numero',
+      'cliente',
+      'fecha',
+      'fecha_envio',
+      'observaciones',
+      'creada_por',
+      'pdf_storage_key',
+      'pdf_tamano_bytes',
+      'pdf_sha256',
+      'pdf_subido',
+      'pdf_subido_at',
+      ...M,
+    ],
+    booleanas: ['pdf_subido'],
+    /** Fuera de la auditoría (clave interna de R2): nunca se revierte ni se compara. */
+    inmutables: ['pdf_storage_key'],
+  },
+  purchase_order_lines: {
+    clase: 'revertible',
+    pk: ['id'],
+    columnas: [
+      'id',
+      'purchase_order_id',
+      'product_id',
+      'descripcion',
+      'cantidad',
+      'unidad',
+      'precio_unitario',
+      'correccion_id',
+      ...M,
+    ],
+    booleanas: [],
+  },
+  po_allocations: {
+    clase: 'revertible',
+    pk: ['id'],
+    columnas: ['id', 'line_id', 'order_id', 'cantidad', 'asignada_por', 'correccion_id', ...M],
+    booleanas: [],
+  },
+  import_batches: {
+    clase: 'revertible',
+    pk: ['id'],
+    columnas: [
+      'id',
+      'nombre_archivo',
+      'huella',
+      'estado',
+      'total_filas',
+      'nuevas',
+      'cambian',
+      'sin_cambios',
+      'errores',
+      'creado_por',
+      'aplicado_por',
+      'aplicado_at',
+      ...M,
+    ],
+    booleanas: [],
+  },
+  import_rows: {
+    clase: 'revertible',
+    pk: ['id'],
+    columnas: [
+      'id',
+      'batch_id',
+      'numero_fila',
+      'codigo',
+      'cliente',
+      'descripcion',
+      'material',
+      'peso_kg',
+      'clase',
+      'product_id',
+      'version_vista',
+      'errores_json',
+      'cambios_json',
+      ...M,
+    ],
+    booleanas: [],
+  },
   sync_mutations: {
     clase: 'operativa',
     pk: ['mutation_id'],
@@ -242,6 +480,19 @@ export const ORDEN_IMPORTACION = [
   'incidents',
   'evidences',
   'validations',
+  // v2, padres primero (sin FK en los ciclos: ver apps/worker/src/db/schema.ts).
+  'products',
+  'incident_types',
+  'mfg_orders',
+  'corrections',
+  'stage_reports',
+  'stage_incidents',
+  'incident_photos',
+  'purchase_orders',
+  'purchase_order_lines',
+  'po_allocations',
+  'import_batches',
+  'import_rows',
   'sync_mutations',
   'audit_log',
 ];
@@ -714,7 +965,7 @@ export async function restaurarEnStreaming(entrada) {
   for (const tabla of ORDEN_IMPORTACION.filter((t) => TABLAS_AUDITADAS.includes(t))) {
     const definicion = TABLAS[tabla];
     const cuenta = contar(tabla);
-    const insertador = new Insertador(tabla, escribir, tabla === 'settings');
+    const insertador = new Insertador(tabla, escribir, SEMBRADAS_POR_MIGRACION.includes(tabla));
     const conservar = async (fila) => {
       let salida = fila;
       if (tabla === 'consumptions') {
@@ -995,9 +1246,12 @@ function valoresEsperados(triggers) {
   return triggers.map((t) => `(${literal(t.nombre)}, ${literal(t.sql)})`).join(',\n  ');
 }
 
-/** Tablas que deben estar vacías en una base recién migrada (todas salvo settings y audit_log). */
+/**
+ * Tablas que deben estar vacías en una base recién migrada (todas salvo las sembradas por las
+ * migraciones y audit_log).
+ */
 const VACIAS_EN_BASE_NUEVA = [...ORDEN_IMPORTACION, 'refresh_tokens', ...NO_EXPORTADAS].filter(
-  (t) => t !== 'settings' && t !== 'audit_log',
+  (t) => !SEMBRADAS_POR_MIGRACION.includes(t) && t !== 'audit_log',
 );
 /** Claves que siembra la migración 0002 (en orden alfabético). */
 const CLAVES_SETTINGS_SEMBRADAS = 'sync_epoca,tolerancia_pct';
@@ -1015,6 +1269,7 @@ INSERT INTO _restauracion_guardia (ok) SELECT COALESCE(
   ${VACIAS_EN_BASE_NUEVA.map((t) => `NOT EXISTS (SELECT 1 FROM ${t})`).join('\n  AND ')}
   AND NOT EXISTS (SELECT 1 FROM audit_log WHERE accion <> 'seed')
   AND (SELECT group_concat(clave, ',') FROM (SELECT clave FROM settings ORDER BY clave)) = '${CLAVES_SETTINGS_SEMBRADAS}'
+  AND (SELECT group_concat(id, ',') FROM incident_types) = '${ID_TIPO_NOVEDAD_SISTEMA}'
   AND (SELECT name FROM d1_migrations ORDER BY id DESC LIMIT 1) = ${literal(manifest.ultima_migracion)}
   AND (SELECT COUNT(*) FROM sqlite_master WHERE type = 'trigger') = (SELECT COUNT(*) FROM esperados)
   AND NOT EXISTS (

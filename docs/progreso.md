@@ -10,7 +10,7 @@
 
 ## Siguiente paso
 
-F1.2 (esquema v2: migraciones 0011 y 0012, Drizzle, auditoría, backup), con el brief de F1 y el ADR 0038.
+F1.3 (contratos en `packages/shared`: errores nuevos, Zod, tipos de mutación v2, funciones puras), luego F1.4 (seed y muestras) y F1.5 (revisión de esquema).
 
 ## Sesión v2
 
@@ -43,6 +43,14 @@ Verificado el 2026-11-15 en la lista de tipos de agente de la sesión. **Solo es
   - ¿Offline? Sin cambios funcionales en la sync.
   - E2E: 2 ajustes del orquestador (correo enmascarado del coordinador; el helper de asignación ignora asignados que ya no son supervisores, porque una prueba asciende a uno a admin).
   - Gates: lint, typecheck, format OK; `pnpm test` 2456 pruebas (shared 300, web 668, worker 1488; líneas worker 98,38 %, shared 100 %); E2E 33/36 y luego las 6 de los 2 archivos corregidos en verde.
+- F1.2 (esquema v2). Autoauditoría:
+  - ¿Criterio? Sí: 13 tablas (0011, con las 19 filas de `route_steps` y el tipo de sistema), vista `stage_balance` y 64 triggers (0012) con las invariantes de los ADR 0030/0038; Drizzle, `auditar.ts`, backup y restauración actualizados; pull y snapshot ignoran las entidades v2 (`v2-sync-ignora`). Carreras a nivel SQL deterministas en `v2-integridad-flujo` (dos reportes, dos asignaciones, doble aprobación → una suborden, dos correcciones, cierre en cascada de 3 niveles).
+  - Prueba que falló primero: sin la 0012, 26/30 de `v2-integridad-flujo` fallaban.
+  - ¿Qué podría romperse? Los códigos de los RAISE salen como `CONFLICTO` hasta F1.3. El tope de profundidad (AR-16) e `inicio` idempotente (AR-10a) quedan para el dominio (F2): SQLite no permite CTE en triggers.
+  - Decisión menor (AR-05): el mapeo `jefe → coordinador_logistica` no va en `restauracion-nucleo.mjs`. La restauración exige que la base de destino esté en la misma migración que el backup; un backup pre-v2 se restaura sobre una base en 0009 y al aplicar 0010 se remapean los roles con su auditoría (cubierto por `v2-roles-migracion`). Se documenta en `docs/despliegue.md` (F8).
+  - Pruebas ajustadas: `fase6-cron-backup` (lista de excluidas incluye `route_steps`, orden de exportación con las tablas v2, tope de operaciones de 100 a 8 × tablas, igual margen por tabla y lejos de 1000); `correcciones-m1-seguridad` (excluidas); timeouts de 60 s en `fase6-cron-continuacion` y `fase6-cron-mantenimiento` (26 tablas); `integridad-esquema` (listas literales); `v2-roles-migracion` migra solo hasta 0010.
+  - ¿Auditoría? Las escrituras son de F2; `COLUMNAS_AUDITABLES` y `TABLAS_CON_MARCA` ya incluyen las tablas v2 (sin claves de R2).
+  - Gates: worker 81 archivos, 1595 pruebas, 98,42 % de líneas; shared 301/301, 100 %; lint, typecheck y format OK.
 
 ## Sesión de correcciones v1.2
 

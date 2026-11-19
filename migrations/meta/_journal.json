@@ -78,6 +78,20 @@
       "when": 1794760043195,
       "tag": "0010_roles_v2",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "6",
+      "when": 1794835454116,
+      "tag": "0011_produccion_etapas",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1794835486661,
+      "tag": "0012_produccion_etapas_triggers",
+      "breakpoints": true
     }
   ]
 }

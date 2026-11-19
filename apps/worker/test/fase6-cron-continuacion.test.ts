@@ -31,6 +31,11 @@ import {
   type Fila,
 } from './fase6-cron-helpers';
 
+// Desde la v2 el backup recorre 26 tablas (antes 14): con la máquina cargada, un backup completo
+// supera el límite por defecto de 5 s. Mismo valor que las demás pruebas pesadas del worker; no
+// cambia ninguna aserción.
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
+
 const a = (fecha: string, hora: number) =>
   new Date(`${fecha}T${String(hora).padStart(2, '0')}:00:00.000Z`);
 

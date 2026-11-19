@@ -241,7 +241,8 @@ describe('S-05: separación de claves', () => {
 describe('S-06: login_cupos fuera del backup', () => {
   it('no está en TABLAS_BACKUP, sí en la lista explícita de excluidas, y el manifest no la lista', async () => {
     expect(TABLAS_BACKUP.map((t) => t.nombre)).not.toContain('login_cupos');
-    expect([...TABLAS_EXCLUIDAS_BACKUP]).toEqual(['login_cupos']);
+    // `route_steps` (v2): catálogo fijo de la migración 0011 (cron/tablas.ts).
+    expect([...TABLAS_EXCLUIDAS_BACKUP]).toEqual(['login_cupos', 'route_steps']);
 
     const u = await crearUsuarioConClave();
     await intentar(u.email, 'mala');

@@ -94,3 +94,38 @@ describe('dominio', () => {
     expect(PBKDF2_ITERACIONES_SERVIDOR).toBe(100_000);
   });
 });
+
+describe('dominio de la producción por etapas (v2)', () => {
+  it('define las etapas, las 7 rutas y los estados tal como los CHECK de las migraciones 0011 y 0012', async () => {
+    const d = await import('./dominio');
+    expect(d.ETAPAS).toEqual(['fundicion', 'mecanizado', 'alistamiento', 'recepcion']);
+    expect(d.ETAPAS_PRODUCTIVAS).toEqual(['fundicion', 'mecanizado', 'alistamiento']);
+    expect(d.RUTAS).toHaveLength(7);
+    // Cada ruta es un subconjunto ordenado, no vacío y sin repetir de las etapas productivas.
+    for (const ruta of d.RUTAS) {
+      const pasos = ruta.split(',');
+      const posiciones = pasos.map((p) => (d.ETAPAS_PRODUCTIVAS as readonly string[]).indexOf(p));
+      expect(posiciones.every((p) => p >= 0)).toBe(true);
+      expect([...posiciones].sort((a, b) => a - b)).toEqual(posiciones);
+      expect(new Set(pasos).size).toBe(pasos.length);
+    }
+    expect(new Set(d.RUTAS).size).toBe(7);
+    expect(d.ESTADOS_ORDEN_PRODUCCION).toEqual(['abierta', 'cerrada']);
+    expect(d.ESTADOS_NOVEDAD_ETAPA).toEqual(['pendiente', 'aprobada', 'rechazada', 'corregida']);
+    expect(d.TIPOS_REPORTE_ETAPA).toEqual(['inicio', 'avance']);
+    expect(d.ESTADOS_IMPORTACION).toEqual(['validado', 'aplicado']);
+    expect(d.CLASES_FILA_IMPORTACION).toEqual([
+      'nueva',
+      'cambia',
+      'sin_cambios',
+      'error',
+      'conflicto',
+    ]);
+    expect(d.CAMPOS_CORREGIBLES).toHaveLength(7);
+    expect(d.TIPO_NOVEDAD_DIFERENCIA_RECEPCION).toBe('Diferencia en recepción');
+    expect(d.ID_TIPO_NOVEDAD_DIFERENCIA_RECEPCION).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+    );
+    expect(d.MAX_PDF_ORDEN_COMPRA_BYTES).toBe(10 * 1024 * 1024);
+  });
+});
