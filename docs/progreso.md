@@ -10,7 +10,7 @@
 
 ## Siguiente paso
 
-F1.3 (contratos en `packages/shared`: errores nuevos, Zod, tipos de mutación v2, funciones puras), luego F1.4 (seed y muestras) y F1.5 (revisión de esquema).
+Sesión en **pausa** (ver `docs/PAUSA.md`). Al retomar: estabilizar la suite web completa (fallos intermitentes por carga, ver abajo), hacer el commit de F1.3 (contratos en `packages/shared`, hoy sin commit en el árbol de trabajo) y seguir con F1.4 (seed y muestras) y F1.5 (revisión de esquema).
 
 ## Sesión v2
 
@@ -51,6 +51,7 @@ Verificado el 2026-11-15 en la lista de tipos de agente de la sesión. **Solo es
   - Pruebas ajustadas: `fase6-cron-backup` (lista de excluidas incluye `route_steps`, orden de exportación con las tablas v2, tope de operaciones de 100 a 8 × tablas, igual margen por tabla y lejos de 1000); `correcciones-m1-seguridad` (excluidas); timeouts de 60 s en `fase6-cron-continuacion` y `fase6-cron-mantenimiento` (26 tablas); `integridad-esquema` (listas literales); `v2-roles-migracion` migra solo hasta 0010.
   - ¿Auditoría? Las escrituras son de F2; `COLUMNAS_AUDITABLES` y `TABLAS_CON_MARCA` ya incluyen las tablas v2 (sin claves de R2).
   - Gates: worker 81 archivos, 1595 pruebas, 98,42 % de líneas; shared 301/301, 100 %; lint, typecheck y format OK.
+- F1.3 (contratos en `packages/shared`): implementada por `general-purpose` (se cortó por el límite de uso antes de entregar); verificada por el orquestador **sin commit**. typecheck y lint OK; shared 339/339, 100 % de líneas; worker `v2-errores-raise`, `v2-push-tipos-produccion`, `v2-integridad-flujo` y `fase3-push` 60/60; web `src/sync` 98/98; format OK. **Bloquea el commit**: la suite web completa falla de forma intermitente (corrida 1: 2 fallos; corrida 2: 6 fallos en pruebas distintas: rutas, AppLayout, PantallaBloqueo, validación admin, supervisor, órdenes del coordinador). Esas pruebas pasan solas (25/25 en el par repetido), así que parece carga del pool de jsdom en este PC (Windows, Node 26) más el contrato nuevo, que pesa más al cargar. El subagente subió `testTimeout` a 15 s en `apps/web/vitest.config.ts`, y no bastó: los fallos son de las esperas de Testing Library (`findBy`/`waitFor`, 1 s por defecto), no del timeout de la prueba. Opciones al retomar: limitar `maxWorkers` en web o subir `asyncUtilTimeout` en `src/test/setup.ts` (sin tocar aserciones) y correr la suite completa 2 veces seguidas en verde.
 
 ## Sesión de correcciones v1.2
 
