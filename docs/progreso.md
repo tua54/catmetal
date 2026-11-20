@@ -10,7 +10,7 @@
 
 ## Siguiente paso
 
-Sesión en **pausa** (ver `docs/PAUSA.md`). Al retomar: estabilizar la suite web completa (fallos intermitentes por carga, ver abajo), hacer el commit de F1.3 (contratos en `packages/shared`, hoy sin commit en el árbol de trabajo) y seguir con F1.4 (seed y muestras) y F1.5 (revisión de esquema).
+Retomada la sesión (modo eficiente en `CLAUDE.md`). F1.3 con commit. Sigue **F1.4**: seed local realista y muestras anonimizadas (`docs/referencia/v2/muestras/`), con prueba del generador; después F1.5 (revisión de esquema por `database-specialist`, solo lectura) y cierre de la fase 1 (tag `v2-fase-1`, con E2E y `format:check`).
 
 ## Sesión v2
 
@@ -52,6 +52,7 @@ Verificado el 2026-11-15 en la lista de tipos de agente de la sesión. **Solo es
   - ¿Auditoría? Las escrituras son de F2; `COLUMNAS_AUDITABLES` y `TABLAS_CON_MARCA` ya incluyen las tablas v2 (sin claves de R2).
   - Gates: worker 81 archivos, 1595 pruebas, 98,42 % de líneas; shared 301/301, 100 %; lint, typecheck y format OK.
 - F1.3 (contratos en `packages/shared`): implementada por `general-purpose` (se cortó por el límite de uso antes de entregar); verificada por el orquestador **sin commit**. typecheck y lint OK; shared 339/339, 100 % de líneas; worker `v2-errores-raise`, `v2-push-tipos-produccion`, `v2-integridad-flujo` y `fase3-push` 60/60; web `src/sync` 98/98; format OK. **Bloquea el commit**: la suite web completa falla de forma intermitente (corrida 1: 2 fallos; corrida 2: 6 fallos en pruebas distintas: rutas, AppLayout, PantallaBloqueo, validación admin, supervisor, órdenes del coordinador). Esas pruebas pasan solas (25/25 en el par repetido), así que parece carga del pool de jsdom en este PC (Windows, Node 26) más el contrato nuevo, que pesa más al cargar. El subagente subió `testTimeout` a 15 s en `apps/web/vitest.config.ts`, y no bastó: los fallos son de las esperas de Testing Library (`findBy`/`waitFor`, 1 s por defecto), no del timeout de la prueba. Opciones al retomar: limitar `maxWorkers` en web o subir `asyncUtilTimeout` en `src/test/setup.ts` (sin tocar aserciones) y correr la suite completa 2 veces seguidas en verde.
+  - **Resuelto (2026-11-19)**: `maxWorkers: 4` en `apps/web/vitest.config.ts` y `asyncUtilTimeout: 15000` en `src/test/setup.ts`, sin tocar aserciones (causa en `docs/notas-plataforma.md`). Web completa: 2 corridas seguidas en verde (75 archivos, 670 pruebas, ~230 s). Worker completo: 83 archivos, 1600 pruebas. shared: 339, 100 % de líneas. lint, typecheck y format OK. Autoauditoría F1.3: criterio cumplido; el push rechaza provisionalmente las mutaciones v2 hasta F3.1 (sin escritura de negocio, sin auditoría que añadir); sin cambios de permisos; el parseo tolerante (AR-11) mantiene la compatibilidad de la v3 del cliente; sin supuestos nuevos.
 
 ## Sesión de correcciones v1.2
 

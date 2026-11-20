@@ -114,3 +114,9 @@ Fuente: informe de `documentation-researcher` (URLs en cada punto).
 - Con `PRAGMA defer_foreign_keys = on`, SQLite lleva un **contador** de violaciones de FK diferidas. El `DROP TABLE` de la tabla padre (borrado implícito) lo sube por cada fila hija que la referencia, y solo un `INSERT` en la tabla padre **ya con su nombre definitivo** lo vuelve a bajar. El orden de drizzle-kit (copiar a `__new_T`, `DROP T`, `RENAME`) deja el contador en positivo y el `COMMIT` falla en cuanto hay filas hijas; en Miniflare/workerd el fallo sale como `Error: internal error; reference = …` (no como `FOREIGN KEY constraint failed`).
 - Procedimiento que sí funciona: copia auxiliar (`CREATE TABLE __copia_T AS SELECT * FROM T`), `DROP TABLE T`, `CREATE TABLE __new_T …`, `ALTER TABLE __new_T RENAME TO T`, `INSERT INTO T SELECT … FROM __copia_T`, `DROP TABLE __copia_T`. La prueba estática de `integridad-esquema.test.ts` admite el `DROP` de una tabla creada antes en la misma migración.
 - `applyD1Migrations` (vitest-plugin) ejecuta cada migración en un solo `batch` (una transacción): el `PRAGMA` aplica a toda la migración.
+
+## Pruebas web intermitentes bajo carga (Windows, Node 26)
+
+- Síntoma: la suite web completa fallaba en 2 a 6 pruebas distintas por corrida (esperas `findBy*`/`waitFor` agotadas), todas verdes al correr solas.
+- Causa: demasiados workers jsdom en paralelo (un worker por núcleo) con carga en frío de React Router, Dexie en memoria y el contrato de shared; las esperas de Testing Library (5 s) se agotaban por CPU, no por lógica.
+- Arreglo: `maxWorkers: 4` y `testTimeout: 15_000` en `apps/web/vitest.config.ts`, y `asyncUtilTimeout: 15000` en `apps/web/src/test/setup.ts`. Ninguna aserción cambió; una espera que nunca se cumple sigue fallando.

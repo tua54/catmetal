@@ -122,6 +122,13 @@ Si solo una tarea queda bloqueada, **no detengas la sesión**: márcala como no 
 
 Límite de uso de esta sesión (pedido del humano): **como máximo 1 subagente a la vez** y no repetir pruebas largas sin necesidad.
 
+**Modo eficiente (pedido del humano, 2026-11-19; vigente tras /clear):**
+
+- Por tarea, solo las pruebas de los archivos afectados. `lint`, `typecheck` y la suite completa, solo antes de cada commit; E2E al cerrar fase; 20 repeticiones y Lighthouse solo al final.
+- Para pruebas, lint o typecheck, usa el subagente `catmetal-pruebas` si existe y trabaja solo con su resumen; si no existe, muestra solo el resumen de la salida.
+- Sin otros subagentes salvo las revisiones obligatorias (esquema en F1.5 y seguridad en F7).
+- No releas archivos sin cambios. ADR y documentos, breves.
+
 ## Procesos en segundo plano
 
 - Todo comando de espera lleva un tope de tiempo. No uses bucles `until`/`while` sin límite ni esperas indefinidas.
