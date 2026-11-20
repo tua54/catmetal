@@ -47,6 +47,9 @@ describe('dominio', () => {
       'novedad.crear',
       'consumo.aprobar',
       'consumo.rechazar',
+      'etapa.reportar',
+      'novedad_etapa.crear',
+      'novedad_etapa.corregir',
     ]);
     expect(MIMES_EVIDENCIA).toEqual(['image/jpeg', 'image/png', 'image/webp']);
   });
@@ -127,5 +130,24 @@ describe('dominio de la producción por etapas (v2)', () => {
       /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
     );
     expect(d.MAX_PDF_ORDEN_COMPRA_BYTES).toBe(10 * 1024 * 1024);
+    // F1.3: límites de AR-16, del tablero y de la importación (ADR 0035, AR-13).
+    expect(d.MAX_PROFUNDIDAD_SUBORDENES).toBe(10);
+    expect(d.MAX_FOTOS_POR_NOVEDAD_ETAPA).toBe(5);
+    expect(d.MAX_ORDENES_TABLERO).toBe(500);
+    expect(d.MAX_ARCHIVO_IMPORTACION_BYTES).toBe(5 * 1024 * 1024);
+    expect(d.MAX_ENTRADAS_ZIP_IMPORTACION).toBe(64);
+    expect(d.MAX_ENTRADA_ZIP_DESCOMPRIMIDA_BYTES).toBe(20 * 1024 * 1024);
+    expect(d.MAX_RAZON_COMPRESION_ZIP).toBe(100);
+    expect(d.MAX_TOTAL_ZIP_DESCOMPRIMIDO_BYTES).toBe(40 * 1024 * 1024);
+    expect(d.MAX_FILAS_IMPORTACION).toBe(5000);
+    expect(d.MAX_CUERPO_IMPORTACION_BYTES).toBe(2 * 1024 * 1024);
+    expect(d.FILAS_BUSQUEDA_ENCABEZADO_IMPORTACION).toBe(10);
+    expect(d.ENCABEZADOS_IMPORTACION).toEqual([
+      'CODIGO',
+      'CLIENTE',
+      'DESCRIPCION',
+      'MATERIAL',
+      'PESO',
+    ]);
   });
 });

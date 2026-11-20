@@ -36,6 +36,27 @@ const LISTA_CODIGOS_ERROR = [
   'EPOCA_CAMBIADA',
   'ULTIMO_ADMIN',
   'CLIENTE_DESACTUALIZADO',
+  // Producción por etapas (v2, ADR 0030 a 0038). Los triggers de la migración 0012 lanzan estos
+  // mismos textos en su RAISE y el Worker los traduce a sí mismos (dominio/errores-d1.ts).
+  'CONSERVACION_ETAPA',
+  'ETAPA_SIN_ENTRADAS',
+  'ETAPA_NO_INICIADA',
+  'ETAPA_FUERA_DE_RUTA',
+  'ORDEN_CERRADA',
+  'ORDEN_INCOMPLETA',
+  'SUBORDEN_INVALIDA',
+  'PROFUNDIDAD_MAXIMA',
+  'NOVEDAD_NO_PENDIENTE',
+  'NOVEDAD_NO_RECHAZADA',
+  'FOTO_OBLIGATORIA',
+  'ASIGNACION_EXCEDE_RECIBIDO',
+  'ASIGNACION_EXCEDE_LINEA',
+  'PRODUCTO_NO_COINCIDE',
+  'CORRECCION_DESACTUALIZADA',
+  'CODIGO_DUPLICADO',
+  'CODIGO_RESERVADO',
+  'IMPORTACION_YA_APLICADA',
+  'ARCHIVO_INVALIDO',
   'ERROR_INTERNO',
 ] as const;
 
@@ -103,6 +124,36 @@ export const MENSAJES_ERROR: Readonly<Record<CodigoError, string>> = {
   // app se actualiza sola, sin perder lo pendiente. El aviso bloqueante de la PWA tiene su propio texto.
   CLIENTE_DESACTUALIZADO:
     'Hay una versión nueva de la app. Se actualizará sin perder sus registros pendientes.',
+  // FOTO_OBLIGATORIA solo la usa la interfaz: el servidor acepta la novedad sin foto y la marca
+  // `falta_foto` en la cola del administrador (ADR 0038, AR-10).
+  CONSERVACION_ETAPA:
+    'Las piezas no cuadran con el saldo de la etapa: ya no hay tantas piezas en proceso. Actualice el tablero y registre con el saldo vigente.',
+  ETAPA_SIN_ENTRADAS:
+    'La etapa no puede iniciar: la etapa anterior todavía no ha entregado piezas.',
+  ETAPA_NO_INICIADA: 'La etapa no ha iniciado. Registre primero el inicio de la etapa.',
+  ETAPA_FUERA_DE_RUTA: 'Esta etapa no hace parte de la ruta de la orden.',
+  ORDEN_CERRADA: 'La orden de producción está cerrada y ya no admite registros ni cambios.',
+  ORDEN_INCOMPLETA:
+    'La orden no se puede cerrar: faltan piezas por recibir o hay novedades sin resolver.',
+  SUBORDEN_INVALIDA: 'La suborden no es coherente con la orden y la novedad de la que nace.',
+  PROFUNDIDAD_MAXIMA:
+    'Se alcanzó el máximo de subórdenes encadenadas. Comuníquese con el administrador.',
+  NOVEDAD_NO_PENDIENTE: 'La novedad ya fue aprobada o rechazada.',
+  NOVEDAD_NO_RECHAZADA: 'Solo se puede corregir una novedad rechazada que aún no tenga corrección.',
+  FOTO_OBLIGATORIA: 'Este tipo de novedad exige al menos una foto.',
+  ASIGNACION_EXCEDE_RECIBIDO: 'No se pueden asignar más piezas de las recibidas de esta orden.',
+  ASIGNACION_EXCEDE_LINEA:
+    'No se pueden asignar más piezas de las pedidas en la línea de la orden de compra.',
+  PRODUCTO_NO_COINCIDE:
+    'El producto de la orden de producción no es el de la línea de la orden de compra.',
+  CORRECCION_DESACTUALIZADA:
+    'El dato cambió mientras usted lo corregía. Revise el valor actual y vuelva a intentarlo.',
+  CODIGO_DUPLICADO: 'Ya existe un registro con este código.',
+  CODIGO_RESERVADO:
+    'El código no puede terminar en -S seguido de números: ese formato es exclusivo de las subórdenes.',
+  IMPORTACION_YA_APLICADA: 'Esta importación ya fue aplicada.',
+  ARCHIVO_INVALIDO:
+    'El archivo no es válido o está dañado. Revise el formato y vuelva a intentarlo.',
   ERROR_INTERNO: 'Ocurrió un error inesperado en el servidor. Intente de nuevo más tarde.',
 };
 
@@ -142,6 +193,27 @@ export const ESTADO_HTTP_POR_CODIGO: Readonly<Record<CodigoError, number>> = {
   ULTIMO_ADMIN: 422,
   // 426 Upgrade Required: la petición entera se rechaza antes de procesarla (ADR 0026).
   CLIENTE_DESACTUALIZADO: 426,
+  // v2: un conflicto con el estado actual (saldo, estado de la orden o de la novedad) es 409; una
+  // regla de negocio sobre los datos enviados es 422 (docs/plan-v2.md, Contratos comunes).
+  CONSERVACION_ETAPA: 409,
+  ETAPA_SIN_ENTRADAS: 409,
+  ETAPA_NO_INICIADA: 409,
+  ETAPA_FUERA_DE_RUTA: 422,
+  ORDEN_CERRADA: 409,
+  ORDEN_INCOMPLETA: 409,
+  SUBORDEN_INVALIDA: 422,
+  PROFUNDIDAD_MAXIMA: 422,
+  NOVEDAD_NO_PENDIENTE: 409,
+  NOVEDAD_NO_RECHAZADA: 409,
+  FOTO_OBLIGATORIA: 422,
+  ASIGNACION_EXCEDE_RECIBIDO: 409,
+  ASIGNACION_EXCEDE_LINEA: 409,
+  PRODUCTO_NO_COINCIDE: 422,
+  CORRECCION_DESACTUALIZADA: 409,
+  CODIGO_DUPLICADO: 409,
+  CODIGO_RESERVADO: 422,
+  IMPORTACION_YA_APLICADA: 409,
+  ARCHIVO_INVALIDO: 422,
   ERROR_INTERNO: 500,
 };
 

@@ -167,4 +167,38 @@ describe('errores', () => {
     expect(esCodigoError(42)).toBe(false);
     expect(esCodigoError(undefined)).toBe(false);
   });
+
+  it('F1.3: los códigos de la producción por etapas tienen su estado HTTP fijo (plan v2)', () => {
+    const esperados = {
+      CONSERVACION_ETAPA: 409,
+      ETAPA_SIN_ENTRADAS: 409,
+      ETAPA_NO_INICIADA: 409,
+      ETAPA_FUERA_DE_RUTA: 422,
+      ORDEN_CERRADA: 409,
+      ORDEN_INCOMPLETA: 409,
+      SUBORDEN_INVALIDA: 422,
+      PROFUNDIDAD_MAXIMA: 422,
+      NOVEDAD_NO_PENDIENTE: 409,
+      NOVEDAD_NO_RECHAZADA: 409,
+      FOTO_OBLIGATORIA: 422,
+      ASIGNACION_EXCEDE_RECIBIDO: 409,
+      ASIGNACION_EXCEDE_LINEA: 409,
+      PRODUCTO_NO_COINCIDE: 422,
+      CORRECCION_DESACTUALIZADA: 409,
+      CODIGO_DUPLICADO: 409,
+      CODIGO_RESERVADO: 422,
+      IMPORTACION_YA_APLICADA: 409,
+      ARCHIVO_INVALIDO: 422,
+    } as const;
+    for (const [codigo, http] of Object.entries(esperados)) {
+      expect(esCodigoError(codigo), codigo).toBe(true);
+      expect(ESTADO_HTTP_POR_CODIGO[codigo as keyof typeof esperados], codigo).toBe(http);
+      expect(MENSAJES_ERROR[codigo as keyof typeof esperados].length, codigo).toBeGreaterThan(10);
+    }
+    // ADR 0038: ETAPA_ANTERIOR_NO_TERMINADA y ETAPA_YA_INICIADA ya no son rechazos.
+    expect(esCodigoError('ETAPA_ANTERIOR_NO_TERMINADA')).toBe(false);
+    expect(esCodigoError('ETAPA_YA_INICIADA')).toBe(false);
+    // El último sigue siendo ERROR_INTERNO (orden estable de la lista).
+    expect(CODIGOS_ERROR_LISTA.at(-1)).toBe('ERROR_INTERNO');
+  });
 });

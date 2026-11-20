@@ -748,7 +748,7 @@ describe('traducción de los RAISE de la v2 (errores-d1)', () => {
     );
     expect(traducirErrorD1(permiso)?.code).toBe('PERMISO_DENEGADO');
     const conservacion = await errorDe(() => producir(e.orden, 'fundicion', 11, e.a.supervisor));
-    // CONSERVACION_ETAPA lo agrega F1.3 a los códigos; mientras tanto, CONFLICTO (nunca un 500).
-    expect(['CONSERVACION_ETAPA', 'CONFLICTO']).toContain(traducirErrorD1(conservacion)?.code);
+    // F1.3 agregó CONSERVACION_ETAPA a los códigos de shared: ya no cae en CONFLICTO.
+    expect(traducirErrorD1(conservacion)?.code).toBe('CONSERVACION_ETAPA');
   });
 });

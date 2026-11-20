@@ -8,13 +8,19 @@
 
 import { z } from 'zod';
 import {
+  ETAPAS,
+  ETAPAS_PRODUCTIVAS,
+  MAX_DESCRIPCION_NOVEDAD_ETAPA,
   MAX_EVIDENCIA_BYTES,
   MAX_EVIDENCIAS_POR_NOVEDAD,
+  MAX_FOTOS_POR_NOVEDAD_ETAPA,
   MAX_MUTACIONES_POR_LOTE,
+  MAX_PIEZAS,
   MIMES_EVIDENCIA,
   RESULTADOS_MUTACION,
   ROLES,
   TIPOS_NOVEDAD,
+  TIPOS_REPORTE_ETAPA,
   UNIDADES,
 } from './dominio';
 import { esCaracterRepetido, esContrasenaComun } from './contrasenas';
@@ -177,7 +183,7 @@ const rolSchema = z.enum(ROLES, { error: 'El rol no es válido.' });
  * Texto libre recortado, con longitud entre `min` y `max` y sin caracteres de control (salvo
  * salto de línea y tabulador si `multilinea`).
  */
-function textoSchema(campo: string, min: number, max: number, multilinea = false) {
+export function textoSchema(campo: string, min: number, max: number, multilinea = false) {
   return z
     .string({ error: `${campo} es obligatorio.` })
     .trim()
@@ -191,7 +197,7 @@ function textoSchema(campo: string, min: number, max: number, multilinea = false
     });
 }
 
-function sinRepetidos<T>(valores: readonly T[]): boolean {
+export function sinRepetidos<T>(valores: readonly T[]): boolean {
   return new Set(valores).size === valores.length;
 }
 
@@ -411,6 +417,132 @@ export const rechazarSchema = z.object({
 });
 
 // ---------------------------------------------------------------------------------------------
+// Producción por etapas: escrituras de planta que viajan también por el outbox (ADR 0034,
+// enmendado por ADR 0038). Cada una tiene su variante REST (la orden o la novedad corregida van en
+// la ruta) y su payload de mutación (con `order_id` o `corrige_a`).
+// ---------------------------------------------------------------------------------------------
+
+/** Piezas: entero entre `min` y `MAX_PIEZAS` (las cantidades de la v2 son piezas enteras). */
+export function piezasSchema(campo: string, min = 0) {
+  return z
+    .number({ error: `${campo} debe ser un número.` })
+    .int({ error: `${campo} debe ser un número entero de piezas.` })
+    .min(min, {
+      error: min === 0 ? `${campo} no puede ser negativo.` : `${campo} debe ser mayor que cero.`,
+    })
+    .max(MAX_PIEZAS, { error: `${campo} es demasiado grande.` });
+}
+
+export const etapaSchema = z.enum(ETAPAS, { error: 'La etapa no es válida.' });
+export const etapaProductivaSchema = z.enum(ETAPAS_PRODUCTIVAS, {
+  error: 'La etapa debe ser fundición, mecanizado o alistamiento.',
+});
+
+/**
+ * Fotos declaradas de una novedad de etapa (`incident_photos`): mismo contrato que las evidencias
+ * de la v1; los bytes se suben después con `PUT /incident-photos/:id` (ADR 0034).
+ */
+export const fotosNovedadEtapaSchema = z
+  .array(evidenciaMetaSchema, { error: 'La lista de fotos es obligatoria.' })
+  .max(MAX_FOTOS_POR_NOVEDAD_ETAPA, {
+    error: `Máximo ${MAX_FOTOS_POR_NOVEDAD_ETAPA} fotos por novedad.`,
+  })
+  .refine((fotos) => sinRepetidos(fotos.map((f) => f.id)), {
+    error: 'Hay fotos repetidas en la novedad.',
+  });
+
+/** Campos comunes de una novedad de etapa nueva (sin la orden, la etapa ni la fecha). */
+const camposNovedadEtapa = {
+  id: uuidV7Schema,
+  tipo_id: uuidV7Schema,
+  /** Piezas detenidas; 0 = novedad informativa (ADR 0033). */
+  cantidad: piezasSchema('La cantidad de piezas'),
+  descripcion: textoSchema('La descripción', 1, MAX_DESCRIPCION_NOVEDAD_ETAPA, true),
+  fotos: fotosNovedadEtapaSchema,
+};
+
+/** Novedad declarada dentro de un reporte de avance o de una recepción (rechazadas, diferencia). */
+export const novedadDeReporteSchema = z.object(camposNovedadEtapa);
+
+const camposReporteEtapa = {
+  /** UUID v7 del cliente: la inserción es idempotente por `id` (ADR 0034). */
+  id: uuidV7Schema,
+  etapa: etapaProductivaSchema,
+  tipo: z.enum(TIPOS_REPORTE_ETAPA, { error: 'El tipo de reporte debe ser inicio o avance.' }),
+  buenas: piezasSchema('Las piezas buenas').default(0),
+  /** Declarativo (AR-03): se guarda y nunca es motivo de rechazo. */
+  fin: z.boolean({ error: 'El fin debe ser verdadero o falso.' }).default(false),
+  novedad: novedadDeReporteSchema.optional(),
+  client_created_at: isoFechaSchema,
+};
+
+interface DatosReporte {
+  id: string;
+  tipo: string;
+  buenas: number;
+  fin: boolean;
+  novedad?: { id: string } | undefined;
+}
+
+/** Un `inicio` no lleva piezas, fin ni novedad (CHECK `stage_reports_inicio_sin_cantidades`). */
+function reglasReporte(datos: DatosReporte, ctx: z.RefinementCtx): void {
+  if (datos.tipo === 'inicio' && (datos.buenas !== 0 || datos.fin || datos.novedad !== undefined)) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['tipo'],
+      message: 'El inicio de una etapa no lleva piezas, fin ni novedad.',
+    });
+  }
+  if (datos.novedad?.id === datos.id) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['novedad', 'id'],
+      message: 'La novedad debe tener un identificador distinto del reporte.',
+    });
+  }
+}
+
+/** `POST /mfg-orders/:id/reports`: inicio o avance (con `fin` y novedad opcionales) de una etapa. */
+export const reportarEtapaSchema = z.object(camposReporteEtapa).superRefine(reglasReporte);
+
+/** Payload de la mutación `etapa.reportar`. */
+export const reportarEtapaMutacionSchema = z
+  .object({ ...camposReporteEtapa, order_id: uuidV7Schema })
+  .superRefine(reglasReporte);
+
+const camposCrearNovedadEtapa = {
+  ...camposNovedadEtapa,
+  /** El servidor exige el permiso de la etapa: producción o recepción (AR-12). */
+  etapa: etapaSchema,
+  client_created_at: isoFechaSchema,
+};
+
+/** `POST /mfg-orders/:id/incidents`: novedad suelta de una etapa. */
+export const crearNovedadEtapaSchema = z.object(camposCrearNovedadEtapa);
+
+/** Payload de la mutación `novedad_etapa.crear`. */
+export const crearNovedadEtapaMutacionSchema = z.object({
+  ...camposCrearNovedadEtapa,
+  order_id: uuidV7Schema,
+});
+
+const camposCorregirNovedadEtapa = {
+  ...camposNovedadEtapa,
+  client_created_at: isoFechaSchema,
+};
+
+/** `POST /stage-incidents/:id/correct`: el autor corrige su novedad rechazada (ADR 0033). */
+export const corregirNovedadEtapaSchema = z.object(camposCorregirNovedadEtapa);
+
+/** Payload de la mutación `novedad_etapa.corregir`: `id` es el de la novedad nueva. */
+export const corregirNovedadEtapaMutacionSchema = z
+  .object({ ...camposCorregirNovedadEtapa, corrige_a: uuidV7Schema })
+  .refine((datos) => datos.corrige_a !== datos.id, {
+    error: 'Una novedad no puede corregirse a sí misma.',
+    path: ['corrige_a'],
+  });
+
+// ---------------------------------------------------------------------------------------------
 // Sincronización
 // ---------------------------------------------------------------------------------------------
 
@@ -434,6 +566,21 @@ export const mutacionSchema = z.discriminatedUnion(
       ...baseMutacion,
       tipo: z.literal('consumo.rechazar'),
       payload: rechazarSchema.extend({ consumption_id: uuidV7Schema }),
+    }),
+    z.object({
+      ...baseMutacion,
+      tipo: z.literal('etapa.reportar'),
+      payload: reportarEtapaMutacionSchema,
+    }),
+    z.object({
+      ...baseMutacion,
+      tipo: z.literal('novedad_etapa.crear'),
+      payload: crearNovedadEtapaMutacionSchema,
+    }),
+    z.object({
+      ...baseMutacion,
+      tipo: z.literal('novedad_etapa.corregir'),
+      payload: corregirNovedadEtapaMutacionSchema,
     }),
   ],
   { error: 'El tipo de mutación no es válido.' },
@@ -491,6 +638,27 @@ export const syncPushResponseSchema = z.object({
   resultados: z.array(resultadoMutacionSchema),
 });
 
+/**
+ * Variante **tolerante** de un resultado del push para el cliente (ADR 0038, AR-11): un servidor más
+ * nuevo puede responder un `resultado` o un `code` que este cliente no conoce. En vez de fallar
+ * todo el lote, un `resultado` desconocido cuenta como `rechazada` (rechazo genérico: la mutación
+ * queda guardada y visible en /sincronizacion) y un `code` desconocido se descarta (se muestra el
+ * `message` del servidor). Sin `indice` válido no hay a qué mutación aplicarlo: eso sí falla.
+ */
+export const resultadoMutacionToleranteSchema = z.object({
+  indice: z.number().int().min(0),
+  mutation_id: uuidV7Schema.optional().catch(undefined),
+  resultado: z.enum(RESULTADOS_MUTACION).catch('rechazada'),
+  code: z.enum(CODIGOS_ERROR).optional().catch(undefined),
+  message: z.string().optional().catch(undefined),
+  servidor: z.record(z.string(), z.unknown()).optional().catch(undefined),
+});
+
+/** Respuesta de `POST /sync/push` leída con tolerancia (AR-11). Misma forma de salida. */
+export const syncPushResponseToleranteSchema = z.object({
+  resultados: z.array(resultadoMutacionToleranteSchema),
+});
+
 /** Query de `GET /sync/pull`. Llega como texto; si falta, el cursor es 0. */
 export const syncPullQuerySchema = z.object({
   cursor: z
@@ -536,6 +704,29 @@ export const syncPullResponseSchema = z.object({
   cursor: z.number().int().min(0),
   hay_mas: z.boolean(),
   cambios: z.array(cambioSyncSchema),
+});
+
+function esCambioDeTipoConocido(cambio: unknown): boolean {
+  if (typeof cambio !== 'object' || cambio === null) {
+    return true;
+  }
+  const tipo: unknown = (cambio as { tipo?: unknown }).tipo;
+  return (TIPOS_CAMBIO_SYNC as readonly unknown[]).includes(tipo);
+}
+
+/**
+ * Respuesta de `GET /sync/pull` leída con tolerancia (AR-11): los cambios con un `tipo` que este
+ * cliente no conoce se **ignoran** (el cursor del servidor ya los cuenta como revisados). Cualquier
+ * otro defecto de forma sigue siendo un error, para no avanzar el cursor sobre datos ilegibles.
+ */
+export const syncPullResponseToleranteSchema = z.object({
+  epoca: z.string().min(1),
+  cursor: z.number().int().min(0),
+  hay_mas: z.boolean(),
+  cambios: z
+    .array(z.unknown())
+    .transform((cambios) => cambios.filter(esCambioDeTipoConocido))
+    .pipe(z.array(cambioSyncSchema)),
 });
 
 // ---------------------------------------------------------------------------------------------
@@ -604,6 +795,13 @@ export type EvidenciaMeta = z.infer<typeof evidenciaMetaSchema>;
 export type CrearNovedad = z.infer<typeof crearNovedadSchema>;
 export type Aprobar = z.infer<typeof aprobarSchema>;
 export type Rechazar = z.infer<typeof rechazarSchema>;
+export type NovedadDeReporte = z.infer<typeof novedadDeReporteSchema>;
+export type ReportarEtapa = z.infer<typeof reportarEtapaSchema>;
+export type ReportarEtapaMutacion = z.infer<typeof reportarEtapaMutacionSchema>;
+export type CrearNovedadEtapa = z.infer<typeof crearNovedadEtapaSchema>;
+export type CrearNovedadEtapaMutacion = z.infer<typeof crearNovedadEtapaMutacionSchema>;
+export type CorregirNovedadEtapa = z.infer<typeof corregirNovedadEtapaSchema>;
+export type CorregirNovedadEtapaMutacion = z.infer<typeof corregirNovedadEtapaMutacionSchema>;
 export type Mutacion = z.infer<typeof mutacionSchema>;
 export type SyncPushRequest = z.infer<typeof syncPushRequestSchema>;
 export type ResultadoMutacion = z.infer<typeof resultadoMutacionSchema>;

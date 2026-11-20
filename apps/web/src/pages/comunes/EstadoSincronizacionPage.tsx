@@ -40,6 +40,10 @@ const NOMBRE_MUTACION: Readonly<Record<MutacionOutbox['tipo'], string>> = {
   'novedad.crear': 'Novedad',
   'consumo.aprobar': 'Validación de consumo',
   'consumo.rechazar': 'Rechazo de consumo',
+  // Producción por etapas (ADR 0034): el outbox las envía desde F3.
+  'etapa.reportar': 'Reporte de etapa',
+  'novedad_etapa.crear': 'Novedad de etapa',
+  'novedad_etapa.corregir': 'Corrección de novedad de etapa',
 };
 
 /** Mensaje en español de un error de sync: el del contrato si el código es conocido. */

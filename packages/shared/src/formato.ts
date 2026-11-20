@@ -118,9 +118,13 @@ function parteEnteraConMiles(texto: string, separador: '.' | ','): string | null
  * - Ambos separadores: el último es el decimal y el otro el de miles → `"1.234,5"` = 1234,5 y
  *   `"1,234.5"` = 1234,5.
  * - Los separadores de miles deben formar grupos de 3 dígitos; si no, `null`.
- * - Más de 3 decimales, separador al inicio o al final, o texto vacío → `null`.
+ * - Más de `maxDecimales` decimales (3 por defecto), separador al inicio o al final, o texto vacío
+ *   → `null`.
  */
-export function parsearCantidad(texto: string): number | null {
+export function parsearCantidad(
+  texto: string,
+  maxDecimales = MAX_DECIMALES_CANTIDAD,
+): number | null {
   const limpio = texto.trim();
   if (limpio === '' || !/^[\d.,]+$/.test(limpio)) {
     return null;
@@ -166,10 +170,7 @@ export function parsearCantidad(texto: string): number | null {
   if (entero === null || !SOLO_DIGITOS.test(entero)) {
     return null;
   }
-  if (
-    decimales !== '' &&
-    (!SOLO_DIGITOS.test(decimales) || decimales.length > MAX_DECIMALES_CANTIDAD)
-  ) {
+  if (decimales !== '' && (!SOLO_DIGITOS.test(decimales) || decimales.length > maxDecimales)) {
     return null;
   }
 

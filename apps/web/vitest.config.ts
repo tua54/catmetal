@@ -14,6 +14,14 @@ export default defineConfig({
     // undefined y tapa el de jsdom (docs/notas-plataforma.md). Se apaga en los workers de prueba;
     // la bandera existe desde Node 22, así que también vale en Node 24 (.nvmrc).
     execArgv: ['--no-experimental-webstorage'],
+    // La primera prueba de cada archivo que pinta una página carga en frío jsdom, React Router y
+    // el contrato de @catmetal/shared. Con la suite completa en paralelo (Windows, Node 26) ya
+    // rozaba los 5 s por defecto y los contratos de la v2 (F1.3) la pasan del borde. Es tiempo de
+    // carga, no una espera de la lógica: ninguna aserción cambia.
+    testTimeout: 15_000,
+    // Con todos los núcleos en paralelo (jsdom + IndexedDB en memoria) la carga hacía fallar esperas
+    // de Testing Library de forma intermitente; se limita el paralelismo (docs/notas-plataforma.md).
+    maxWorkers: 4,
     coverage: {
       provider: 'istanbul',
       include: ['src/**/*.{ts,tsx}'],

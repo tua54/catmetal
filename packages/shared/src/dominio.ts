@@ -40,6 +40,10 @@ export const TIPOS_MUTACION = [
   'novedad.crear',
   'consumo.aprobar',
   'consumo.rechazar',
+  // Producción por etapas (ADR 0034): las únicas escrituras de planta que viajan por el outbox.
+  'etapa.reportar',
+  'novedad_etapa.crear',
+  'novedad_etapa.corregir',
 ] as const;
 export type TipoMutacion = (typeof TIPOS_MUTACION)[number];
 
@@ -135,6 +139,59 @@ export const ID_TIPO_NOVEDAD_DIFERENCIA_RECEPCION = '019a3000-0011-7000-8000-000
 
 /** Tamaño máximo del PDF de una orden de compra (10 MiB, ADR 0037). */
 export const MAX_PDF_ORDEN_COMPRA_BYTES = 10 * 1024 * 1024;
+
+/** Profundidad máxima del árbol de subórdenes (ADR 0038 AR-16, error `PROFUNDIDAD_MAXIMA`). */
+export const MAX_PROFUNDIDAD_SUBORDENES = 10;
+/** Máximo de fotos por novedad de etapa (mismo tope que las evidencias de la v1, ADR 0034). */
+export const MAX_FOTOS_POR_NOVEDAD_ETAPA = 5;
+/** Tope de órdenes abiertas en el tablero de planta; si hay más, `truncado = true` (ADR 0034). */
+export const MAX_ORDENES_TABLERO = 500;
+
+// Límites de la importación de productos (ADR 0035, enmendado por AR-13). Cambiarlos es barato.
+
+/** Tamaño máximo del archivo XLSX o CSV que lee el cliente: 5 MiB. */
+export const MAX_ARCHIVO_IMPORTACION_BYTES = 5 * 1024 * 1024;
+/** Máximo de entradas del ZIP de un XLSX. */
+export const MAX_ENTRADAS_ZIP_IMPORTACION = 64;
+/** Tamaño máximo descomprimido (real) de una entrada del ZIP: 20 MiB. */
+export const MAX_ENTRADA_ZIP_DESCOMPRIMIDA_BYTES = 20 * 1024 * 1024;
+/** Razón de compresión máxima de una entrada del ZIP (bomba ZIP). */
+export const MAX_RAZON_COMPRESION_ZIP = 100;
+/** Total descomprimido (real) máximo del ZIP: 40 MiB. */
+export const MAX_TOTAL_ZIP_DESCOMPRIMIDO_BYTES = 40 * 1024 * 1024;
+/** Máximo de filas de datos de una importación. */
+export const MAX_FILAS_IMPORTACION = 5000;
+/** Tamaño máximo del cuerpo de `POST /product-imports`: 2 MiB. */
+export const MAX_CUERPO_IMPORTACION_BYTES = 2 * 1024 * 1024;
+/** Filas iniciales en las que se busca el encabezado del archivo. */
+export const FILAS_BUSQUEDA_ENCABEZADO_IMPORTACION = 10;
+/** Encabezados obligatorios (sin tildes ni mayúsculas al comparar). */
+export const ENCABEZADOS_IMPORTACION = [
+  'CODIGO',
+  'CLIENTE',
+  'DESCRIPCION',
+  'MATERIAL',
+  'PESO',
+] as const;
+
+// Longitudes máximas de los textos de la v2 (iguales a los CHECK de la migración 0011).
+
+export const MAX_CODIGO_PRODUCTO = 60;
+export const MAX_CLIENTE = 120;
+export const MAX_DESCRIPCION_PRODUCTO = 300;
+export const MAX_MATERIAL_PRODUCTO = 120;
+export const MAX_NOMBRE_TIPO_NOVEDAD = 80;
+export const MAX_CODIGO_ORDEN_PRODUCCION = 60;
+export const MAX_DESCRIPCION_NOVEDAD_ETAPA = 500;
+export const MAX_NUMERO_ORDEN_COMPRA = 60;
+export const MAX_OBSERVACIONES_ORDEN_COMPRA = 1000;
+export const MAX_DESCRIPCION_LINEA_ORDEN_COMPRA = 300;
+export const MAX_NOMBRE_ARCHIVO_IMPORTACION = 255;
+/** Motivo de una corrección o de un rechazo de novedad: de 5 a 500 caracteres. */
+export const MIN_MOTIVO_V2 = 5;
+export const MAX_MOTIVO_V2 = 500;
+/** Tope de piezas de una cantidad (entero seguro y holgado para una planta). */
+export const MAX_PIEZAS = 1_000_000_000;
 
 // Límites y parámetros del sistema.
 

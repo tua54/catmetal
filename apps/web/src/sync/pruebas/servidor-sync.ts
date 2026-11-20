@@ -143,6 +143,14 @@ export function crearServidorSync(): ServidorSync {
 
   function aplicar(m: Mutacion, userId: string): Omit<ResultadoMutacion, 'indice'> {
     const rechazo = servidor.reglaRechazo?.(m) ?? null;
+    if (
+      m.tipo === 'etapa.reportar' ||
+      m.tipo === 'novedad_etapa.crear' ||
+      m.tipo === 'novedad_etapa.corregir'
+    ) {
+      // Igual que el Worker hasta F3.1: la producción por etapas aún no se sincroniza.
+      return { mutation_id: m.mutation_id, resultado: 'rechazada', code: 'VALIDACION' };
+    }
     const consumoId =
       m.tipo === 'consumo.crear' || m.tipo === 'consumo.editar'
         ? m.payload.id

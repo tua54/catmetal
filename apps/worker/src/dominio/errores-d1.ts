@@ -31,6 +31,10 @@ const CODIGO_POR_TRIGGER: Readonly<Record<string, CodigoError>> = {
   'una evidencia solo admite marcarse como subida': 'EVIDENCIA_YA_SUBIDA',
   'id de consumo no es un UUID en minúsculas': 'ID_INVALIDO',
   'valor de configuración no válido': 'VALIDACION',
+  // Producción por etapas (0012): los descriptivos que no son inmutabilidad ni DELETE.
+  'id de reporte de etapa no es un UUID en minúsculas': 'ID_INVALIDO',
+  'id de novedad de etapa no es un UUID en minúsculas': 'ID_INVALIDO',
+  'el tipo de novedad del sistema solo se usa en la recepción': 'VALIDACION',
 };
 
 /**

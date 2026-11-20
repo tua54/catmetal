@@ -122,7 +122,26 @@ function consumoQueCrea(mutacion: unknown): string | null {
 }
 
 /** Consumo del que depende la mutación (o `null` si no depende de ninguno). */
-function consumoDelQueDepende(m: Mutacion): string | null {
+/**
+ * Tipos de mutación de la producción por etapas (ADR 0034). Sus comandos de dominio llegan en la
+ * tarea F3.1; hasta entonces el push los responde `rechazada` SIN guardarlos en `sync_mutations`,
+ * para que la misma mutación se pueda aplicar cuando el servidor los procese (ningún cliente v3 los
+ * envía antes de F3).
+ */
+const TIPOS_MUTACION_PRODUCCION = [
+  'etapa.reportar',
+  'novedad_etapa.crear',
+  'novedad_etapa.corregir',
+] as const;
+type MutacionProduccion = Extract<Mutacion, { tipo: (typeof TIPOS_MUTACION_PRODUCCION)[number] }>;
+/** Mutación del módulo de consumo: la que procesa hoy este push. */
+type MutacionConsumo = Exclude<Mutacion, MutacionProduccion>;
+
+function esMutacionProduccion(m: Mutacion): m is MutacionProduccion {
+  return (TIPOS_MUTACION_PRODUCCION as readonly string[]).includes(m.tipo);
+}
+
+function consumoDelQueDepende(m: MutacionConsumo): string | null {
   switch (m.tipo) {
     case 'consumo.crear':
       return null;
@@ -270,7 +289,7 @@ async function guardarRespuesta(
   return guardada === null ? respuesta : respuestaDeGuardada(sesion, guardada);
 }
 
-function planDe(ctx: Contexto, m: Mutacion): Promise<PlanDeEscritura<unknown>> {
+function planDe(ctx: Contexto, m: MutacionConsumo): Promise<PlanDeEscritura<unknown>> {
   switch (m.tipo) {
     case 'consumo.crear':
       return registrarConsumo(ctx, m.payload);
@@ -292,7 +311,7 @@ function planDe(ctx: Contexto, m: Mutacion): Promise<PlanDeEscritura<unknown>> {
  */
 async function aplicar(
   sesion: SesionPush,
-  m: Mutacion,
+  m: MutacionConsumo,
   presupuesto: PresupuestoConsultas,
 ): Promise<RespuestaGuardada> {
   for (let intento = 1; ; intento += 1) {
@@ -383,7 +402,7 @@ async function creacionRechazadaGuardada(sesion: SesionPush, consumoId: string):
  */
 async function aplicadaPorClaveNatural(
   sesion: SesionPush,
-  m: Mutacion,
+  m: MutacionConsumo,
 ): Promise<RespuestaGuardada | null> {
   const { db } = sesion;
   const yo = sesion.actor.id;
@@ -462,7 +481,7 @@ async function aplicadaPorClaveNatural(
 /** Clasifica un error de negocio en `rechazada` o `conflicto` (con la versión del servidor). */
 async function clasificar(
   sesion: SesionPush,
-  m: Mutacion,
+  m: MutacionConsumo,
   error: ErrorApi,
 ): Promise<RespuestaGuardada> {
   if (error.code === 'ID_DUPLICADO') {
@@ -529,6 +548,10 @@ async function procesar(
     return guardarRespuesta(sesion, mutationId, mutacion, rechazo('VALIDACION', mensaje));
   }
   const m = parseada.data;
+  if (esMutacionProduccion(m)) {
+    // Sin guardar: ver TIPOS_MUTACION_PRODUCCION.
+    return rechazo('VALIDACION', 'Este tipo de registro todavía no se puede sincronizar.');
+  }
   const dependeDe = consumoDelQueDepende(m);
   if (dependeDe !== null && lote.creacionesNoAplicadas.has(dependeDe)) {
     return guardarRespuesta(sesion, mutationId, mutacion, rechazo('DEPENDENCIA_RECHAZADA'));

@@ -35,8 +35,8 @@ import {
   MAX_MUTACIONES_POR_LOTE,
   MENSAJES_ERROR,
   snapshotResponseSchema,
-  syncPullResponseSchema,
-  syncPushResponseSchema,
+  syncPullResponseToleranteSchema,
+  syncPushResponseToleranteSchema,
   type CodigoError,
   type Perfil,
 } from '@catmetal/shared';
@@ -701,7 +701,8 @@ export class MotorSync {
             mutaciones: lote.map(aMutacion),
           }),
         });
-        resultados = syncPushResponseSchema.parse(respuesta).resultados;
+        // AR-11: lectura tolerante (un resultado o código desconocido no tumba el lote).
+        resultados = syncPushResponseToleranteSchema.parse(respuesta).resultados;
       } catch (error) {
         if (error instanceof SesionCambiada) {
           if (error.sinEnviar) {
@@ -824,7 +825,8 @@ export class MotorSync {
     for (let ronda = 0; ronda < MAX_RONDAS_PULL; ronda += 1) {
       this.#verificarSesion(userId);
       meta = await leerMetaSync(userId);
-      const respuesta = syncPullResponseSchema.parse(
+      // AR-11: los cambios de un tipo desconocido se ignoran.
+      const respuesta = syncPullResponseToleranteSchema.parse(
         await this.#peticion(userId, `/sync/pull?cursor=${meta.cursor}`),
       );
       this.#verificarAutor(userId);
