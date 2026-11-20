@@ -1,0 +1,31 @@
+﻿CODIGO;CLIENTE;DESCRIPCION;MATERIAL;PESO
+BUJ-AXA-0001;CLI1;Buje modelo 1;Hierro nodular GGG50;0,5
+ENG-BYC-0002;CLI2;Engranaje modelo 2;Hierro gris GG25;4,2
+POL-CZE-0003;CLI3;Polea modelo 3;Acero fundido 1045;7,9
+TAP-DXB-0004;CLI4;Tapa modelo 4;NA;11,6
+BRI-EYD-0005;CLI5;Brida modelo 5;Hierro nodular GGG50;15,3
+CAR-AZA-0006;CLI1;Carcasa modelo 6;Hierro gris GG25;19
+BUJ-BXC-0007;CLI2;Buje modelo 7;Acero fundido 1045;22,7
+ENG-CYE-0008;CLI3;Engranaje modelo 8;NA;
+POL-DZB-0009;CLI4;Polea modelo 9;Hierro nodular GGG50;30,1
+TAP-EXD-0010;CLI5;Tapa modelo 10;Hierro gris GG25;33,8
+BRI-AYA-0011;CLI1;Brida modelo 11;Acero fundido 1045;37,5
+CAR-BZC-0012;CLI2;Carcasa modelo 12;NA;1,7
+BUJ-CXE-0013;CLI3;Buje modelo 13;Hierro nodular GGG50;5,4
+ENG-DYB-0014;CLI4;Engranaje modelo 14;Hierro gris GG25;9,1
+POL-EZD-0015;CLI5;Polea modelo 15;Acero fundido 1045;12,8
+TAP-AXA-0016;CLI1;Tapa modelo 16;NA;16,5
+BRI-BYC-0017;CLI2;Brida modelo 17;Hierro nodular GGG50;20,2
+CAR-CZE-0018;CLI3;Carcasa modelo 18;Hierro gris GG25;23,9
+BUJ-DXB-0019;CLI4;Buje modelo 19;Acero fundido 1045;27,6
+ENG-EYD-0020;CLI5;Engranaje modelo 20;NA;31,3
+POL-AZA-0021;CLI1;Polea modelo 21;Hierro nodular GGG50;35
+TAP-BXC-0022;CLI2;Tapa modelo 22;Hierro gris GG25;38,7
+BRI-CYE-0023;CLI3;Brida modelo 23;Acero fundido 1045;2,9
+CAR-DZB-0024;CLI4;Carcasa modelo 24;NA;6,6
+BUJ-EXD-0025;CLI5;Buje modelo 25;Hierro nodular GGG50;10,3
+ENG-AYA-0026;CLI1;Engranaje modelo 26;Hierro gris GG25;14
+POL-BZC-0027;CLI2;Polea modelo 27;Acero fundido 1045;17,7
+TAP-CXE-0028;CLI3;Tapa modelo 28;NA;21,4
+BRI-DYB-0029;CLI4;Brida modelo 29;Hierro nodular GGG50;25,1
+CAR-EZD-0030;CLI5;Carcasa modelo 30;Hierro gris GG25;28,8

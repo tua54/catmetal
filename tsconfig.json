@@ -15,6 +15,9 @@
     "scripts/desbloqueo-emergencia-sql.d.mts",
     // Tipos del núcleo de la restauración del backup (lo importa una prueba del Worker; ADR 0021).
     "scripts/restauracion-nucleo.d.mts",
+    // Tipos del seed v2 y de las muestras anonimizadas (los importa una prueba del Worker; F1.4).
+    "scripts/seed-v2.d.mts",
+    "scripts/generar-muestras-v2.d.mts",
     "e2e/**/*.ts"
   ]
 }

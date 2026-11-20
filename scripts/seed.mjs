@@ -34,6 +34,7 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { BUCKET_LOCAL_EVIDENCIAS, construirSqlV2 } from './seed-v2.mjs';
 
 const raiz = join(dirname(fileURLToPath(import.meta.url)), '..');
 const dirWorker = join(raiz, 'apps', 'worker');
@@ -448,7 +449,12 @@ function main() {
   const contrasena = leerSeedPassword();
 
   const datos = construirDatos(contrasena, new Date());
-  const { sql, idsAuditoria } = construirSql(datos);
+  const base = construirSql(datos);
+  const { idsAuditoria } = base;
+  // Producción por etapas (v2): productos, tipos de novedad, órdenes con sus reportes, novedad,
+  // suborden y una orden de compra con su asignación (scripts/seed-v2.mjs).
+  const v2 = construirSqlV2(new Date());
+  const sql = `${base.sql}${v2.sql}`;
 
   const idsFijos = [
     ...datos.usuarios.map((f) => f.id),
@@ -487,6 +493,28 @@ function main() {
     });
     const linea = salida.split(/\r?\n/).find((l) => /commands? executed/i.test(l));
     paso(linea === undefined ? 'SQL del seed ejecutado.' : linea.replace(/^\W+/, ''));
+
+    // PDF de muestra de la orden de compra en el R2 LOCAL (el SQL ya lo declara como subido).
+    const archivoPdf = join(dirTemporal, 'orden-compra-muestra.pdf');
+    writeFileSync(archivoPdf, v2.pdf.bytes);
+    try {
+      wrangler(
+        [
+          'r2',
+          'object',
+          'put',
+          `${BUCKET_LOCAL_EVIDENCIAS}/${v2.pdf.clave}`,
+          '--file',
+          archivoPdf,
+          '--content-type',
+          'application/pdf',
+        ],
+        { persistTo: opciones.persistTo, capturar: true },
+      );
+      paso(`PDF de muestra en el R2 local: ${v2.pdf.clave}`);
+    } catch (error) {
+      paso(`AVISO: no se pudo guardar el PDF de muestra en el R2 local (${error.message}).`);
+    }
   } finally {
     rmSync(dirTemporal, { recursive: true, force: true });
   }
@@ -505,6 +533,10 @@ function main() {
         `(SELECT count(*) FROM materials WHERE id IN (${enLista(datos.materiales.map((f) => f.id))})) AS materiales_seed`,
         `(SELECT count(*) FROM production_orders WHERE id IN (${enLista(datos.ordenes.map((f) => f.id))})) AS ordenes_seed`,
         `(SELECT count(*) FROM audit_log WHERE id IN (${enLista(idsAuditoria)})) AS auditoria_seed`,
+        '(SELECT count(*) FROM products) AS productos',
+        '(SELECT count(*) FROM mfg_orders) AS ordenes_v2',
+        '(SELECT count(*) FROM stage_reports) AS reportes',
+        `(SELECT count(*) FROM mfg_orders WHERE id IN (${enLista(v2.ids.ordenes)})) AS ordenes_v2_seed`,
       ].join(', '),
     opciones.persistTo,
   );
@@ -515,7 +547,13 @@ function main() {
       `${resumen.planeados} materiales planeados, ${resumen.auditoria} filas de auditoría.`,
   );
 
+  paso(
+    `Producción v2: ${resumen.productos} productos, ${resumen.ordenes_v2} órdenes, ` +
+      `${resumen.reportes} reportes de etapa.`,
+  );
+
   const esperado = {
+    ordenes_v2_seed: v2.ids.ordenes.length,
     usuarios_seed: datos.usuarios.length,
     materiales_seed: datos.materiales.length,
     ordenes_seed: datos.ordenes.length,
