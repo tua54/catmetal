@@ -301,7 +301,14 @@ BEGIN
     )
     OR EXISTS (SELECT 1 FROM stage_incidents AS i
                WHERE i.order_id = OLD.id AND i.estado IN ('pendiente', 'rechazada'))
-    OR EXISTS (SELECT 1 FROM mfg_orders AS h WHERE h.parent_id = OLD.id AND h.estado <> 'cerrada');
+    OR EXISTS (SELECT 1 FROM mfg_orders AS h WHERE h.parent_id = OLD.id AND h.estado <> 'cerrada')
+    -- Revisión de esquema E-01: una novedad aprobada con piezas debe tener su suborden; sin ella el
+    -- cierre contaría como repuestas unas piezas que nadie repone.
+    OR EXISTS (
+      SELECT 1 FROM stage_incidents AS i
+      WHERE i.order_id = OLD.id AND i.estado = 'aprobada' AND i.cantidad > 0
+        AND NOT EXISTS (SELECT 1 FROM mfg_orders AS h WHERE h.origen_novedad_id = i.id)
+    );
 END;
 --> statement-breakpoint
 -- `cantidad` y `fecha_entrega` solo cambian por la corrección recién insertada (AR-06): la última de

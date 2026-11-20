@@ -752,3 +752,30 @@ describe('traducción de los RAISE de la v2 (errores-d1)', () => {
     expect(traducirErrorD1(conservacion)?.code).toBe('CONSERVACION_ETAPA');
   });
 });
+
+describe('cierre y novedades aprobadas sin suborden (revisión de esquema E-01)', () => {
+  it('una novedad aprobada con piezas sin su suborden impide el cierre', async () => {
+    const e = await crearEscena({ cantidad: 10, ruta: 'fundicion' });
+    await producir(e.orden, 'fundicion', 9, e.a.supervisor);
+    await reportar(e.orden, 'recepcion', 'avance', 9, e.a.coordinador);
+    const tipo = await crearTipo(e.a.supervisor);
+    const novedad = await crearNovedad(e.orden, 'fundicion', tipo, 1, e.a.supervisor);
+    await sentenciaDecidirNovedad(novedad, 'aprobada', e.a.admin).run();
+    // Cuentas completas (9 recibidas + 1 aprobada), pero nadie repone la pieza aprobada.
+    await expect(sentenciaCerrar(e.orden).run()).rejects.toThrow(/ORDEN_INCOMPLETA/);
+    // Con su suborden (y la suborden cerrada), el cierre del padre procede.
+    const suborden = uuidv7();
+    await env.DB.batch([sentenciaSuborden(novedad, 'fundicion', e.a.admin, suborden)]);
+    await producir(suborden, 'fundicion', 1, e.a.supervisor);
+    await env.DB.batch([
+      sentenciaReporte(valoresReporte(suborden, 'recepcion', 'avance', 1, e.a.coordinador)),
+      sentenciaCerrar(suborden),
+      sentenciaCerrar(e.orden),
+    ]);
+    const padre = await fila<{ estado: string }>(
+      'SELECT estado FROM mfg_orders WHERE id = ?',
+      e.orden,
+    );
+    expect(padre!.estado).toBe('cerrada');
+  });
+});
