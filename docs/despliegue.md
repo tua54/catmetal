@@ -357,4 +357,40 @@ Revisada tras la revisión de seguridad final (F6-02). La autorización real est
 - [ ] Logs revisados: sin `secretos_invalidos` ni `backup_incompleto_del_dia`.
 - [ ] Logo SVG oficial e íconos de la PWA del cliente (pendiente humano).
 - [ ] Política MDM de las tablets (sin depuración USB, bloqueo de pantalla del sistema; ADR 0017).
+- [ ] v2: migraciones 0010–0012 aplicadas y Worker desplegado seguidos; refresh tokens revocados; `scripts/verificar-despliegue.mjs` en verde; flujo completo de §13.3 probado en la tablet.
 - [ ] Despliegue a producción y repetición de la verificación.
+
+## 13. Despliegue de la v2 (producción por etapas)
+
+Todo lo de esta sección se hace **a mano por el equipo humano**: la sesión de desarrollo no ejecuta nada remoto.
+
+### 13.1 Orden de despliegue
+
+1. **Staging primero, siempre.** Antes de migrar, anote el bookmark de Time Travel de la D1 de staging (§9.1).
+2. Aplicar las migraciones **0010, 0011 y 0012** (`migrations list` / `migrations apply`, §4) y desplegar el Worker inmediatamente después (§6). El Worker v2 no funciona sobre la base v1 y la base v2 no la entiende el Worker v1.
+   - **0010 (roles, ADR 0031)**: reconstruye `users`; el rol `jefe` pasa a `coordinador_logistica` con una fila de auditoría `usuario.rol_migrado` por usuario. Si algún jefe debe ser administrador, cámbielo después desde la consola del admin (queda auditado), no editando la base.
+   - **0011 (tablas)** y **0012 (vista `stage_balance` y triggers)**: esquema de producción por etapas. Siembra el tipo de novedad de sistema "Diferencia en recepción" y las rutas (`route_steps`).
+3. **Revocar los refresh tokens** tras migrar (los usuarios inician sesión de nuevo): el middleware ya lee el rol de la base en cada petición, pero una sesión emitida con el rol `jefe` no debe sobrevivir (revisión de esquema E-09d). Lo ejecuta el equipo con su auditoría.
+4. `VERSION_MINIMA_CLIENTE` ya vale `"3"` y `VERSION_CLIENTE` es 3: **las tablets con la v1 reciben 426** hasta que carguen la PWA nueva. Avise antes. Los registros pendientes de su outbox se conservan.
+5. Verificación (§13.3) y, solo después, producción repitiendo lo anterior.
+
+### 13.2 Plan de Workers y límites
+
+- **Se requiere el plan Workers Paid**: el plan Free limita a 50 consultas D1 por invocación y no alcanza para el push ni el cron de backup.
+- **Cuerpos**: la API admite 64 KB por defecto; `POST /product-imports`, 2 MiB; fotos de novedades (`PUT /incident-photos/:id`) 5 MiB y el PDF de la orden de compra 10 MiB, ambos leídos en streaming con su propio tope.
+- **R2**: las fotos de novedades de etapa van a `novedades-etapa/<orden>/<foto>` y los PDF a `ordenes-compra/<id>.pdf` en el bucket de evidencias (privado). El Worker nunca borra objetos; reconcilie huérfanos como en §9.4 (aplica también a fotos con `subido = 0` en `incident_photos` y PDF con `pdf_subido = 0`).
+- **Backups**: el cron exporta las tablas v2 (`products`, `incident_types`, `mfg_orders`, `stage_reports`, `stage_incidents`, `incident_photos`, `purchase_orders`, `purchase_order_lines`, `po_allocations`, `corrections`, `import_batches`, `import_rows`); `route_steps` es un catálogo fijo y no se exporta.
+
+### 13.3 Verificación después de desplegar la v2
+
+1. `node scripts/verificar-despliegue.mjs https://<host>`: salud, cabeceras, 426 sin versión, las 8 rutas v2 protegidas (401, nunca 404), CSRF y la PWA. Debe terminar con "Todo en orden".
+2. Con el administrador: crear un supervisor y un coordinador de logística (los dos roles nuevos); el coordinador crea un producto y una orden con ruta completa y otra con ruta corta.
+3. Desde una tablet con la PWA instalada: el supervisor inicia una etapa y registra un avance **sin conexión** (modo avión) con una novedad y foto; reconectar y comprobar que sube, que el saldo cuadra y que aparece en la cola del administrador.
+4. El administrador aprueba la novedad: debe nacer la suborden `<orden>-S1` ligada; rechazar otra y comprobar que vuelve al supervisor.
+5. El coordinador registra la recepción (con y sin diferencia), crea una orden de compra con PDF, asigna piezas y comprueba que no deja pasar de lo recibido.
+6. Importar `docs/referencia/v2/muestras/` (CSV y XLSX anonimizados) y confirmar que la vista previa clasifica nuevas, cambian y errores. **No** importar datos reales en staging sin autorización del cliente.
+7. Indicadores del coordinador con los datos del paso anterior.
+
+### 13.4 Restaurar un backup anterior a la v2
+
+Un backup de la v1 (rol `jefe`) se restaura sobre una base en la migración 0009 y después se aplican 0010–0012 (la 0010 remapea los roles con su auditoría). La restauración exige que la base de destino esté en la misma migración que el backup (§9.2); no existe migración inversa: el único retroceso es Time Travel al bookmark anterior a la 0010 (§9.1).
