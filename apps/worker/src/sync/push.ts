@@ -58,6 +58,7 @@ import {
   registrarConsumo,
 } from '../dominio/consumos';
 import type { Actor, Contexto } from '../dominio/contexto';
+import { corregirNovedadEtapa, crearNovedadEtapa, registrarReporteEtapa } from '../dominio/etapas';
 import { registrarNovedad } from '../dominio/novedades';
 import { ejecutarPlanConResultados, type PlanDeEscritura } from '../dominio/plan';
 import { aprobarConsumo, rechazarConsumo } from '../dominio/validaciones';
@@ -123,10 +124,9 @@ function consumoQueCrea(mutacion: unknown): string | null {
 
 /** Consumo del que depende la mutación (o `null` si no depende de ninguno). */
 /**
- * Tipos de mutación de la producción por etapas (ADR 0034). Sus comandos de dominio llegan en la
- * tarea F3.1; hasta entonces el push los responde `rechazada` SIN guardarlos en `sync_mutations`,
- * para que la misma mutación se pueda aplicar cuando el servidor los procese (ningún cliente v3 los
- * envía antes de F3).
+ * Tipos de mutación de la producción por etapas (ADR 0034, F3.1): los procesa el MISMO comando de
+ * dominio que su ruta REST (`dominio/etapas.ts`), con la fila `aplicada` de `sync_mutations` en el
+ * mismo batch. La recepción, las decisiones, las correcciones y lo demás de la v2 son solo en línea.
  */
 const TIPOS_MUTACION_PRODUCCION = [
   'etapa.reportar',
@@ -134,14 +134,12 @@ const TIPOS_MUTACION_PRODUCCION = [
   'novedad_etapa.corregir',
 ] as const;
 type MutacionProduccion = Extract<Mutacion, { tipo: (typeof TIPOS_MUTACION_PRODUCCION)[number] }>;
-/** Mutación del módulo de consumo: la que procesa hoy este push. */
-type MutacionConsumo = Exclude<Mutacion, MutacionProduccion>;
 
 function esMutacionProduccion(m: Mutacion): m is MutacionProduccion {
   return (TIPOS_MUTACION_PRODUCCION as readonly string[]).includes(m.tipo);
 }
 
-function consumoDelQueDepende(m: MutacionConsumo): string | null {
+function consumoDelQueDepende(m: Mutacion): string | null {
   switch (m.tipo) {
     case 'consumo.crear':
       return null;
@@ -151,6 +149,10 @@ function consumoDelQueDepende(m: MutacionConsumo): string | null {
     case 'consumo.aprobar':
     case 'consumo.rechazar':
       return m.payload.consumption_id;
+    case 'etapa.reportar':
+    case 'novedad_etapa.crear':
+    case 'novedad_etapa.corregir':
+      return null;
   }
 }
 
@@ -289,7 +291,7 @@ async function guardarRespuesta(
   return guardada === null ? respuesta : respuestaDeGuardada(sesion, guardada);
 }
 
-function planDe(ctx: Contexto, m: MutacionConsumo): Promise<PlanDeEscritura<unknown>> {
+function planDe(ctx: Contexto, m: Mutacion): Promise<PlanDeEscritura<unknown>> {
   switch (m.tipo) {
     case 'consumo.crear':
       return registrarConsumo(ctx, m.payload);
@@ -301,6 +303,18 @@ function planDe(ctx: Contexto, m: MutacionConsumo): Promise<PlanDeEscritura<unkn
       return aprobarConsumo(ctx, m.payload);
     case 'consumo.rechazar':
       return rechazarConsumo(ctx, m.payload);
+    case 'etapa.reportar': {
+      const { order_id: ordenId, ...reporte } = m.payload;
+      return registrarReporteEtapa(ctx, ordenId, reporte);
+    }
+    case 'novedad_etapa.crear': {
+      const { order_id: ordenId, ...novedad } = m.payload;
+      return crearNovedadEtapa(ctx, ordenId, novedad);
+    }
+    case 'novedad_etapa.corregir': {
+      const { corrige_a: rechazadaId, ...novedad } = m.payload;
+      return corregirNovedadEtapa(ctx, rechazadaId, novedad);
+    }
   }
 }
 
@@ -311,7 +325,7 @@ function planDe(ctx: Contexto, m: MutacionConsumo): Promise<PlanDeEscritura<unkn
  */
 async function aplicar(
   sesion: SesionPush,
-  m: MutacionConsumo,
+  m: Mutacion,
   presupuesto: PresupuestoConsultas,
 ): Promise<RespuestaGuardada> {
   for (let intento = 1; ; intento += 1) {
@@ -328,6 +342,11 @@ async function aplicar(
       resultado: 'aplicada',
       servidor: JSON.parse(JSON.stringify(plan.respuesta)) as Record<string, unknown>,
     };
+    if (plan.sentencias.length === 0) {
+      // Ya estaba registrado (reintento idempotente del reporte): no hay nada que escribir; solo
+      // se guarda la respuesta de la mutación.
+      return guardarRespuesta(sesion, m.mutation_id, m, respuesta);
+    }
     if (plan.aplicada === undefined) {
       throw new Error(`El plan de ${m.tipo} no expone la marca de su sentencia principal`);
     }
@@ -366,6 +385,16 @@ async function aplicar(
         }
         throw new ErrorTransitorio(error);
       }
+      // Carrera con otra petición que registró el mismo `id` o el mismo `inicio` entre la lectura y
+      // el batch: se vuelve a planear, y el comando lo reconoce como ya registrado (AR-10a).
+      if (
+        esMutacionProduccion(m) &&
+        error instanceof ErrorApi &&
+        (error.code === 'CONFLICTO' || error.code === 'ID_DUPLICADO') &&
+        intento < MAX_INTENTOS
+      ) {
+        continue;
+      }
       throw error;
     }
   }
@@ -402,7 +431,7 @@ async function creacionRechazadaGuardada(sesion: SesionPush, consumoId: string):
  */
 async function aplicadaPorClaveNatural(
   sesion: SesionPush,
-  m: MutacionConsumo,
+  m: Mutacion,
 ): Promise<RespuestaGuardada | null> {
   const { db } = sesion;
   const yo = sesion.actor.id;
@@ -474,14 +503,37 @@ async function aplicadaPorClaveNatural(
         : aplicada({ consumo: consumoDe(filaConsumo), validacion: filaValidacion });
     }
     case 'consumo.editar':
+    case 'etapa.reportar':
+      // El comando de `etapa.reportar` ya reconoce por sí mismo el reporte repetido.
       return null;
+    case 'novedad_etapa.crear':
+    case 'novedad_etapa.corregir': {
+      const p = m.payload;
+      const fila = await db
+        .prepare(
+          `SELECT id, order_id, etapa, tipo_id, cantidad, descripcion, estado, corrige_a,
+             reportado_por, client_created_at, server_received_at, version, created_at, updated_at
+           FROM stage_incidents
+           WHERE id = ? AND reportado_por = ? AND client_created_at = ?
+             AND (CASE WHEN ?4 IS NULL THEN order_id = ?5 ELSE corrige_a = ?4 END)`,
+        )
+        .bind(
+          p.id,
+          yo,
+          p.client_created_at,
+          m.tipo === 'novedad_etapa.corregir' ? m.payload.corrige_a : null,
+          m.tipo === 'novedad_etapa.crear' ? m.payload.order_id : null,
+        )
+        .first<Record<string, unknown>>();
+      return fila === null ? null : aplicada(fila);
+    }
   }
 }
 
 /** Clasifica un error de negocio en `rechazada` o `conflicto` (con la versión del servidor). */
 async function clasificar(
   sesion: SesionPush,
-  m: MutacionConsumo,
+  m: Mutacion,
   error: ErrorApi,
 ): Promise<RespuestaGuardada> {
   if (error.code === 'ID_DUPLICADO') {
@@ -548,10 +600,6 @@ async function procesar(
     return guardarRespuesta(sesion, mutationId, mutacion, rechazo('VALIDACION', mensaje));
   }
   const m = parseada.data;
-  if (esMutacionProduccion(m)) {
-    // Sin guardar: ver TIPOS_MUTACION_PRODUCCION.
-    return rechazo('VALIDACION', 'Este tipo de registro todavía no se puede sincronizar.');
-  }
   const dependeDe = consumoDelQueDepende(m);
   if (dependeDe !== null && lote.creacionesNoAplicadas.has(dependeDe)) {
     return guardarRespuesta(sesion, mutationId, mutacion, rechazo('DEPENDENCIA_RECHAZADA'));

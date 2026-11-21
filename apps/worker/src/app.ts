@@ -26,6 +26,7 @@ import { crearRutasTiposNovedad } from './rutas/tipos-novedad';
 import { crearRutasReportes } from './rutas/reportes';
 import { crearRutasSettings } from './rutas/settings';
 import { crearRutasSync } from './rutas/sync';
+import { crearRutasTablero } from './rutas/tablero';
 import { crearRutasUsuarios } from './rutas/usuarios';
 import { crearRutasValidaciones } from './rutas/validaciones';
 import type { AppEnv } from './tipos';
@@ -47,6 +48,7 @@ function crearApi(): Hono<AppEnv> {
   api.route('/purchase-orders', crearRutasOrdenesCompra());
   api.route('/allocations', crearRutasAsignaciones());
   api.route('/corrections', crearRutasCorrecciones());
+  api.route('/plant', crearRutasTablero());
   api.route('/incident-types', crearRutasTiposNovedad());
   api.route('/settings', crearRutasSettings());
   api.route('/orders', crearRutasOrdenes());
