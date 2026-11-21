@@ -1299,6 +1299,7 @@ export const PREFIJOS_RUTAS_V2 = [
   '/corrections',
   '/plant',
   '/product-imports',
+  '/indicators',
 ] as const;
 
 function esRutaV2(clave: string): boolean {
