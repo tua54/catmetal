@@ -27,8 +27,8 @@
 | F1.3 | Contratos en `packages/shared` (tipos, Zod, errores) | `general-purpose` (backend) | `packages/shared/src/*` | F1.2 | Pruebas de esquemas Zod nuevas | 100 % de líneas de shared se mantiene ≥ 80 % | ✅ |
 | F1.4 | Seed local realista y muestras anonimizadas | `general-purpose` (backend) | `scripts/seed*.mjs`, `docs/referencia/v2/muestras/` | F1.3 | Prueba del generador de muestras | Seed con 1000 bujes (100 rechazadas y su suborden), ruta completa y ruta corta; muestras XLSX/CSV sin datos reales | ✅ |
 | F1.5 | Revisión de esquema | `general-purpose` (rol `database-specialist`), solo lectura | `docs/auditoria/esquema-v2.md` | F1.4 | — | Altos y críticos corregidos | ✅ |
-| F2.1 | API productos y tipos de novedad | backend | `apps/worker/src/{dominio,rutas}/productos*`, `tipos-novedad*` | F1 | Pruebas de permisos y auditoría | CRUD auditado, concurrencia optimista por `version` | ⏳ |
-| F2.2 | API órdenes de producción | backend | `dominio/ordenes-produccion.ts`, `rutas/…` | F2.1 | Crear con ruta y copia del producto | R1, R2, copia del producto inmutable | ⏳ |
+| F2.1 | API productos y tipos de novedad | backend | `apps/worker/src/{dominio,rutas}/productos*`, `tipos-novedad*` | F1 | Pruebas de permisos y auditoría | CRUD auditado, concurrencia optimista por `version` | ✅ `45466dd` |
+| F2.2 | API órdenes de producción | backend | `dominio/ordenes-produccion.ts`, `rutas/…` | F2.1 | Crear con ruta y copia del producto | R1, R2, copia del producto inmutable | ✅ |
 | F2.3 | API reportes de etapa, novedades y fotos | backend | `dominio/etapas.ts`, `novedades-etapa.ts`, `rutas/…` | F2.2 | R3, R4, R5, conservación, entregas parciales | Invariantes con código claro | ⏳ |
 | F2.4 | API decisiones, suborden automática y cierre | backend | `dominio/decisiones.ts`, `cierre.ts` | F2.3 | R7, R8, R9 | Suborden única, cierre en cascada | ⏳ |
 | F2.5 | API recepción, órdenes de compra con PDF y asignaciones | backend | `dominio/recepcion.ts`, `ordenes-compra.ts`, `asignaciones-oc.ts` | F2.4 | R10, supuestos 5 y 6 | Diferencia como novedad; asignado ≤ recibido | ⏳ |

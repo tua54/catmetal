@@ -10,7 +10,7 @@
 
 ## Siguiente paso
 
-F2.2 (API de órdenes de producción: crear con ruta y copia del producto, listar y detalle con saldos; ver `docs/plan-v2.md`). Luego F2.3–F2.7. Pendientes de la revisión de esquema (`docs/auditoria/esquema-v2.md`): E-02/E-04/E-09d en el dominio de F2, E-05 en F3, E-08 en F7.
+F2.3 (API de reportes de etapa, novedades y fotos: R3, R4, R5, conservación, entregas parciales, `POST /mfg-orders/:id/reports`; ver `docs/plan-v2.md` y los esquemas de `packages/shared/src/esquemas-produccion.ts`). Luego F2.4–F2.7. Pendientes de la revisión de esquema: E-02/E-04/E-09d en el dominio de F2, E-05 en F3, E-08 en F7.
 
 ## Sesión v2
 
@@ -57,6 +57,7 @@ Verificado el 2026-11-15 en la lista de tipos de agente de la sesión. **Solo es
 - F1.5 (revisión de esquema por `general-purpose` con rol de `database-specialist`): sin críticos ni altos; E-01 corregido en `0012` (cierre exige la suborden de toda novedad aprobada con piezas) con prueba; el resto, registrado en `docs/auditoria/esquema-v2.md`. Autoauditoría: sin escrituras de negocio nuevas; trigger de cierre solo se endurece; worker (schema/flujo/seed) 171/171.
 - Cierre de F1 (2026-11-21): corregido un error de tipo en `v2-seed.test.ts` (TextDecoder de Workers sin `ignoreBOM`; el BOM se comprueba en los bytes, misma aserción). Gates: lint, typecheck, format OK; shared 339 (100 %), web 670, worker 1607 (98,43 %); E2E 36/36. Tag `v2-fase-1`.
 - F2.1 (productos y tipos de novedad): `dominio/{productos,tipos-novedad}.ts`, `rutas/{productos,tipos-novedad}.ts`, montadas en `/products` y `/incident-types`; prueba `v2-api-catalogos` (10). Autoauditoría: criterio cumplido (CRUD auditado en el mismo batch, versión optimista con marca ADR 0028, sin DELETE); permisos exactos de la matriz (productos solo coordinador, tipos solo supervisor, lectura `produccion.ver`); el tipo de sistema no se modifica (trigger); sin offline (fuera de alcance); sin supuestos nuevos. Gates: lint y typecheck OK.
+- F2.2 (órdenes de producción): `dominio/ordenes-produccion.ts` y `rutas/ordenes-produccion.ts` (`POST/GET /mfg-orders`, `GET /mfg-orders/:id` con saldos derivados, reportes, novedades con fotos y `falta_foto`, subórdenes y correcciones); prueba `v2-api-ordenes` (9), incluida la comparación de los saldos con la vista `stage_balance`. Autoauditoría: solo el coordinador crea; copia del producto inmutable (probado al editar el producto); código reservado -S<n>, duplicado y producto inactivo rechazados sin escribir; auditoría `orden_produccion.crear` con `order_id` en el mismo batch; sin DELETE; sin supuestos nuevos. Gates: lint y typecheck OK.
 
 ## Sesión de correcciones v1.2
 
