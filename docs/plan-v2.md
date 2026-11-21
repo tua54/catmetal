@@ -37,7 +37,7 @@
 | F3.1 | Sync servidor: mutaciones de planta y tablero | backend | `apps/worker/src/sync/push.ts`, `rutas/tablero.ts` | F2 | Push idempotente de `etapa.reportar` | ADR 0034 | ✅ |
 | F3.2 | Sync cliente: Dexie, outbox, fotos | `general-purpose` (rol `react-developer`, sync) | `apps/web/src/{datos,sync}` | F3.1 | Outbox de `etapa.reportar` offline | Registro offline y envío al volver | ✅ |
 | F4.1 | Pantallas del supervisor | frontend | `apps/web/src/pages/supervisor`, `features/produccion` | F3.2 | Testing Library | Tablero, registrar etapa, novedades con foto, tipos | ✅ |
-| F4.2 | Pantallas del coordinador | frontend | `pages/logistica` | F4.1 | Testing Library | Órdenes, tablero de etapas, rechazos, productos, OC, recepción, asignación | ⏳ |
+| F4.2 | Pantallas del coordinador | frontend | `pages/logistica` | F4.1 | Testing Library | Órdenes, tablero de etapas, rechazos, productos, OC, recepción, asignación | 🔄 parte a `hecha` |
 | F4.3 | Pantallas del administrador | frontend | `pages/admin` | F4.2 | Testing Library | Tablero general, cola de aprobación, correcciones, usuarios, historial | ⏳ |
 | F5.1 | Importación de productos (servidor y cliente) | backend + frontend | `dominio/importacion-productos.ts`, `features/importacion` | F4.2 | Bomba ZIP, fórmulas, idempotencia | ADR 0035 | ⚠️ servidor `c0c7138`; falta cliente |
 | F5.2 | Órdenes de compra con PDF (pantalla) | frontend | `pages/logistica/ordenes-compra` | F2.5 | PDF inválido rechazado | Formulario con los campos del ejemplo | ⏳ |

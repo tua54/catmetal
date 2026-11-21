@@ -5,7 +5,7 @@ import { NotFoundPage } from '../pages/NotFoundPage';
 import { PantallaCarga } from '../pages/comunes/PantallaCarga';
 import { RouteErrorPage } from '../pages/RouteErrorPage';
 import { LoginPage } from '../pages/comunes/LoginPage';
-import { InicioPorRol, RequiereArea, RequiereSesion } from './guardas';
+import { InicioPorRol, RequiereArea, RequierePermiso, RequiereSesion } from './guardas';
 import { RaizApp } from './RaizApp';
 
 /** Carga diferida de la página `/diseno`. */
@@ -178,35 +178,101 @@ export function crearRutas({ diseno }: OpcionesRutas): RouteObject[] {
                         subtitulo: 'Coordinación de logística · Gestión de órdenes',
                       } satisfies HandleRuta,
                       // Pantallas del coordinador en su propio fragmento (carga diferida por rol), como
-                      // las del supervisor: también quedan en el precache del Service Worker. Desde la
-                      // v2 (ADR 0031) reemplazan la gestión de órdenes del antiguo panel del jefe.
+                      // las del supervisor: también quedan en el precache del Service Worker. El inicio
+                      // son las órdenes de producción (v2, F4.2); la gestión de órdenes de materia
+                      // prima (v1, ADR 0031) se conserva en /coordinador/ordenes. Las pantallas de
+                      // producción exigen su permiso propio: el admin comparte el del área por el
+                      // módulo de consumo pero no gestiona órdenes ni productos.
                       children: [
                         {
-                          index: true,
                           lazy: async () => ({
-                            Component: (await import('../pages/coordinador')).OrdenesPage,
+                            Component: (await import('../pages/coordinador')).CoordinadorLayout,
                           }),
-                        },
-                        {
-                          path: 'ordenes',
                           children: [
                             {
-                              index: true,
-                              lazy: async () => ({
-                                Component: (await import('../pages/coordinador')).OrdenesPage,
-                              }),
+                              element: <RequierePermiso permiso="ordenes_produccion.gestionar" />,
+                              children: [
+                                {
+                                  index: true,
+                                  lazy: async () => ({
+                                    Component: (await import('../pages/coordinador'))
+                                      .OrdenesProduccionPage,
+                                  }),
+                                },
+                                {
+                                  path: 'produccion/nueva',
+                                  handle: {
+                                    titulo: 'Nueva orden de producción',
+                                    subtitulo: 'Coordinación de logística · Requiere conexión',
+                                  } satisfies HandleRuta,
+                                  lazy: async () => ({
+                                    Component: (await import('../pages/coordinador'))
+                                      .NuevaOrdenProduccionPage,
+                                  }),
+                                },
+                                {
+                                  path: 'produccion/:id',
+                                  handle: {
+                                    titulo: 'Detalle de orden',
+                                    subtitulo: 'Coordinación de logística · Producción por etapas',
+                                  } satisfies HandleRuta,
+                                  lazy: async () => ({
+                                    Component: (await import('../pages/coordinador'))
+                                      .DetalleOrdenProduccionPage,
+                                  }),
+                                },
+                                {
+                                  path: 'tablero',
+                                  handle: {
+                                    titulo: 'Tablero de etapas y rechazos',
+                                    subtitulo: 'Coordinación de logística · Producción por etapas',
+                                  } satisfies HandleRuta,
+                                  lazy: async () => ({
+                                    Component: (await import('../pages/coordinador'))
+                                      .TableroEtapasPage,
+                                  }),
+                                },
+                              ],
                             },
                             {
-                              path: 'nueva',
-                              lazy: async () => ({
-                                Component: (await import('../pages/coordinador')).NuevaOrdenPage,
-                              }),
+                              element: <RequierePermiso permiso="productos.gestionar" />,
+                              children: [
+                                {
+                                  path: 'productos',
+                                  handle: {
+                                    titulo: 'Productos',
+                                    subtitulo: 'Coordinación de logística · Requiere conexión',
+                                  } satisfies HandleRuta,
+                                  lazy: async () => ({
+                                    Component: (await import('../pages/coordinador')).ProductosPage,
+                                  }),
+                                },
+                              ],
                             },
                             {
-                              path: ':id',
-                              lazy: async () => ({
-                                Component: (await import('../pages/coordinador')).DetalleOrdenPage,
-                              }),
+                              path: 'ordenes',
+                              children: [
+                                {
+                                  index: true,
+                                  lazy: async () => ({
+                                    Component: (await import('../pages/coordinador')).OrdenesPage,
+                                  }),
+                                },
+                                {
+                                  path: 'nueva',
+                                  lazy: async () => ({
+                                    Component: (await import('../pages/coordinador'))
+                                      .NuevaOrdenPage,
+                                  }),
+                                },
+                                {
+                                  path: ':id',
+                                  lazy: async () => ({
+                                    Component: (await import('../pages/coordinador'))
+                                      .DetalleOrdenPage,
+                                  }),
+                                },
+                              ],
                             },
                           ],
                         },

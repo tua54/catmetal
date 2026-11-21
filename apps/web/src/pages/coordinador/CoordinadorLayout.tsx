@@ -1,0 +1,88 @@
+import type { Permiso } from '@catmetal/shared';
+import { Link, Outlet, useLocation } from 'react-router';
+import { useSesion } from '../../auth';
+import { cx } from '../../components/ui/clases';
+import { tienePermisoCacheado } from '../../rutas/acceso';
+
+interface Seccion {
+  ruta: string;
+  texto: string;
+  /** Prefijos de ruta en los que la sección figura como actual. */
+  prefijos: readonly string[];
+  /** La sección solo se ofrece a quien tiene este permiso. */
+  permiso: Permiso;
+}
+
+const SECCIONES: readonly Seccion[] = [
+  {
+    ruta: '/coordinador',
+    texto: 'Órdenes de producción',
+    prefijos: ['/coordinador/produccion'],
+    permiso: 'ordenes_produccion.gestionar',
+  },
+  {
+    ruta: '/coordinador/tablero',
+    texto: 'Tablero de etapas y rechazos',
+    prefijos: ['/coordinador/tablero'],
+    permiso: 'ordenes_produccion.gestionar',
+  },
+  {
+    ruta: '/coordinador/productos',
+    texto: 'Productos',
+    prefijos: ['/coordinador/productos'],
+    permiso: 'productos.gestionar',
+  },
+  // El módulo de consumo de materia prima se conserva, fuera del flujo principal (ADR 0031).
+  {
+    ruta: '/coordinador/ordenes',
+    texto: 'Consumo de materia prima',
+    prefijos: ['/coordinador/ordenes'],
+    permiso: 'ordenes.gestionar',
+  },
+];
+
+/**
+ * Estructura de `/coordinador`: navegación entre las órdenes de producción (inicio), el tablero de
+ * etapas, los productos y el módulo de consumo de materia prima. Cada sección se ofrece solo a
+ * quien tiene su permiso (el admin entra al módulo de consumo desde la cola de validación y no ve
+ * las demás). Cada pantalla trae su propio `<h1>`.
+ */
+export function CoordinadorLayout() {
+  const { pathname } = useLocation();
+  const usuario = useSesion((estado) => estado.usuario);
+  const permisos = useSesion((estado) => estado.permisos);
+  const secciones = SECCIONES.filter((s) => tienePermisoCacheado({ usuario, permisos }, s.permiso));
+
+  return (
+    <div className="flex flex-col gap-6">
+      {secciones.length > 1 && (
+        <nav aria-label="Secciones del coordinador">
+          <ul className="flex flex-wrap gap-2 border-b border-line-200">
+            {secciones.map((seccion) => {
+              const activa =
+                pathname === seccion.ruta ||
+                seccion.prefijos.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+              return (
+                <li key={seccion.ruta}>
+                  <Link
+                    to={seccion.ruta}
+                    aria-current={activa ? 'page' : undefined}
+                    className={cx(
+                      '-mb-px inline-flex min-h-12 items-center border-b-[3px] px-4 text-base font-semibold',
+                      activa
+                        ? 'border-brand-600 text-brand-600'
+                        : 'border-transparent text-ink-700 active:bg-surface-200',
+                    )}
+                  >
+                    {seccion.texto}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </nav>
+      )}
+      <Outlet />
+    </div>
+  );
+}
