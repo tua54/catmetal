@@ -1280,11 +1280,41 @@ export function rutasDeLaTabla(): string[] {
  * ignoran los middlewares (método `ALL`): cada ruta aparece una vez por handler.
  */
 export function rutasRegistradas(): string[] {
+  return rutasBajoPrefijo().filter((clave) => !esRutaV2(clave));
+}
+
+/**
+ * Prefijos de las rutas de la v2 (producción por etapas). Esta matriz es la de la v1 y del módulo
+ * de consumo; las rutas v2 tienen la suya, con la misma exigencia de cobertura exacta contra
+ * `app.routes`, en `v2-matriz-rutas.test.ts`.
+ */
+export const PREFIJOS_RUTAS_V2 = [
+  '/products',
+  '/incident-types',
+  '/mfg-orders',
+  '/stage-incidents',
+  '/incident-photos',
+  '/purchase-orders',
+  '/allocations',
+  '/corrections',
+] as const;
+
+function esRutaV2(clave: string): boolean {
+  const ruta = clave.slice(clave.indexOf(' ') + 1);
+  return PREFIJOS_RUTAS_V2.some((p) => ruta === p || ruta.startsWith(`${p}/`));
+}
+
+function rutasBajoPrefijo(): string[] {
   const prefijo = '/api/v1';
   const claves = app.routes
     .filter((ruta) => ruta.method !== 'ALL' && ruta.path.startsWith(prefijo))
     .map((ruta) => `${ruta.method} ${ruta.path.slice(prefijo.length)}`);
   return [...new Set(claves)].sort();
+}
+
+/** Rutas v2 registradas (para la matriz de `v2-matriz-rutas.test.ts`). */
+export function rutasRegistradasV2(): string[] {
+  return rutasBajoPrefijo().filter(esRutaV2);
 }
 
 export function buscarFila(metodo: string, ruta: string, variante?: string): FilaDeRuta {
