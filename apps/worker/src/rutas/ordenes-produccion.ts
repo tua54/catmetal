@@ -6,11 +6,12 @@ import {
   crearOrdenProduccionSchema,
   idParamSchema,
   listarOrdenesProduccionQuerySchema,
+  registrarRecepcionSchema,
   reportarEtapaSchema,
 } from '@catmetal/shared';
 import { Hono } from 'hono';
 import { contextoDesdeHono } from '../dominio/contexto';
-import { crearNovedadEtapa, registrarReporteEtapa } from '../dominio/etapas';
+import { crearNovedadEtapa, registrarRecepcion, registrarReporteEtapa } from '../dominio/etapas';
 import {
   crearOrdenProduccion,
   detalleOrdenProduccion,
@@ -54,6 +55,23 @@ export function crearRutasOrdenesProduccion(): Hono<AppEnv> {
     validar('json', reportarEtapaSchema),
     async (c) => {
       const plan = await registrarReporteEtapa(
+        contextoDesdeHono(c),
+        c.req.valid('param').id,
+        c.req.valid('json'),
+      );
+      const resultado = await ejecutarPlan(c.env.DB, plan);
+      return c.json(resultado, resultado.ya_registrado ? 200 : 201);
+    },
+  );
+
+  // Recepción del coordinador: forma de `avance` en `recepcion` (AR-01); 201 o 200 si ya estaba.
+  rutas.post(
+    '/:id/receptions',
+    requierePermiso('recepcion.registrar'),
+    validar('param', idParamSchema),
+    validar('json', registrarRecepcionSchema),
+    async (c) => {
+      const plan = await registrarRecepcion(
         contextoDesdeHono(c),
         c.req.valid('param').id,
         c.req.valid('json'),

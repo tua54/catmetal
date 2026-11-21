@@ -16,6 +16,7 @@ import {
   type Etapa,
   etapaEnRuta,
   type NovedadEtapa,
+  type RegistrarRecepcion,
   type ReportarEtapa,
   type ReporteEtapa,
   tienePermiso,
@@ -29,6 +30,7 @@ import {
 } from '../auditoria/auditar';
 import { ErrorApi } from '../errores';
 import type { Contexto } from './contexto';
+import { sentenciasDeCierre } from './cierre';
 import { buscarOrdenProduccion } from './ordenes-produccion';
 import type { PlanDeEscritura } from './plan';
 import { planSinCambios } from './plan';
@@ -246,7 +248,18 @@ function sentenciasNovedad(
   return { sentencias, novedad };
 }
 
-/** `POST /mfg-orders/:id/reports`. */
+/** Reporte de cualquier paso de la ruta; la recepción tiene la forma de un `avance` (AR-01). */
+interface DatosReporte {
+  id: string;
+  etapa: Etapa;
+  tipo: ReportarEtapa['tipo'];
+  buenas: number;
+  fin: boolean;
+  novedad?: NovedadDeEntrada | undefined;
+  client_created_at: string;
+}
+
+/** `POST /mfg-orders/:id/reports`: solo etapas productivas (AR-12). */
 export async function registrarReporteEtapa(
   ctx: Contexto,
   orderId: string,
@@ -255,6 +268,44 @@ export async function registrarReporteEtapa(
   if (!tienePermiso(ctx.actor.rol, 'produccion.reportar')) {
     throw new ErrorApi('PERMISO_DENEGADO');
   }
+  return planReporte(ctx, orderId, entrada, false);
+}
+
+/**
+ * `POST /mfg-orders/:id/receptions`: las piezas recibidas son un `avance` de `recepcion`. La
+ * diferencia u otra novedad se DECLARA (`novedad`); nada se calcula a escondidas (AR-01). Después se
+ * intenta el cierre automático de la orden y de sus ancestros.
+ */
+export async function registrarRecepcion(
+  ctx: Contexto,
+  orderId: string,
+  entrada: RegistrarRecepcion,
+): Promise<PlanDeEscritura<ResultadoReporte>> {
+  if (!tienePermiso(ctx.actor.rol, 'recepcion.registrar')) {
+    throw new ErrorApi('PERMISO_DENEGADO');
+  }
+  return planReporte(
+    ctx,
+    orderId,
+    {
+      id: entrada.id,
+      etapa: 'recepcion',
+      tipo: 'avance',
+      buenas: entrada.recibidas,
+      fin: entrada.fin,
+      novedad: entrada.novedad,
+      client_created_at: entrada.client_created_at,
+    },
+    true,
+  );
+}
+
+async function planReporte(
+  ctx: Contexto,
+  orderId: string,
+  entrada: DatosReporte,
+  esRecepcion: boolean,
+): Promise<PlanDeEscritura<ResultadoReporte>> {
   const orden = await buscarOrdenProduccion(ctx.db, orderId);
   if (orden === null) {
     throw new ErrorApi('NO_ENCONTRADO');
@@ -344,7 +395,11 @@ export async function registrarReporteEtapa(
       {
         entidad: 'stage_reports',
         entidad_id: reporte.id,
-        accion: reporte.tipo === 'inicio' ? 'etapa.iniciar' : 'etapa.reportar',
+        accion: esRecepcion
+          ? 'recepcion.registrar'
+          : reporte.tipo === 'inicio'
+            ? 'etapa.iniciar'
+            : 'etapa.reportar',
         order_id: orderId,
         actor_id: ctx.actor.id,
         device_id: ctx.deviceId,
@@ -372,6 +427,9 @@ export async function registrarReporteEtapa(
     );
     sentencias.push(...hecha.sentencias);
     novedad = hecha.novedad;
+  }
+  if (esRecepcion) {
+    sentencias.push(...(await sentenciasDeCierre(ctx, orderId)));
   }
   return {
     sentencias,

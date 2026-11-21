@@ -31,7 +31,7 @@
 | F2.2 | API órdenes de producción | backend | `dominio/ordenes-produccion.ts`, `rutas/…` | F2.1 | Crear con ruta y copia del producto | R1, R2, copia del producto inmutable | ✅ |
 | F2.3 | API reportes de etapa, novedades y fotos | backend | `dominio/etapas.ts`, `novedades-etapa.ts`, `rutas/…` | F2.2 | R3, R4, R5, conservación, entregas parciales | Invariantes con código claro | ✅ |
 | F2.4 | API decisiones, suborden automática y cierre | backend | `dominio/decisiones.ts`, `cierre.ts` | F2.3 | R7, R8, R9 | Suborden única, cierre en cascada | ✅ |
-| F2.5 | API recepción, órdenes de compra con PDF y asignaciones | backend | `dominio/recepcion.ts`, `ordenes-compra.ts`, `asignaciones-oc.ts` | F2.4 | R10, supuestos 5 y 6 | Diferencia como novedad; asignado ≤ recibido | ⏳ |
+| F2.5 | API recepción, órdenes de compra con PDF y asignaciones | backend | `dominio/recepcion.ts`, `ordenes-compra.ts`, `asignaciones-oc.ts` | F2.4 | R10, supuestos 5 y 6 | Diferencia como novedad; asignado ≤ recibido | ✅ |
 | F2.6 | API correcciones auditadas | backend | `dominio/correcciones.ts` | F2.5 | R11 | Valor anterior/nuevo/quién/por qué; conflicto si desactualizada | ⏳ |
 | F2.7 | Concurrencia determinista | backend | `apps/worker/test/v2-concurrencia-*.test.ts` | F2.6 | Dos reportes misma etapa; dos asignaciones mismo lote; doble aprobación | Una sola suborden; ninguna invariante rota | ⏳ |
 | F3.1 | Sync servidor: mutaciones de planta y tablero | backend | `apps/worker/src/sync/push.ts`, `rutas/tablero.ts` | F2 | Push idempotente de `etapa.reportar` | ADR 0034 | ⏳ |
