@@ -8,6 +8,7 @@
 // - `GET /sync/pull?cursor=`: `audit_log` por `seq`, estado actual, `hay_mas`, cursor = último revisado.
 // - `GET /sync/snapshot`: estado actual paginado; cursor = `MAX(seq)` al pedir la primera página.
 // - `PUT /evidences/:id`: sha256 del cuerpo; 404 `EVIDENCIA_DESCONOCIDA`; 409 si ya se subió otra.
+// - v2: mutaciones de planta (aplicadas o rechazadas por regla), `GET /plant/board` y `PUT /incident-photos/:id`.
 // - Toda petición: `X-Version-Cliente` menor que `versionMinima` → 426 `CLIENTE_DESACTUALIZADO`
 //   sin procesar nada (B5, ADR 0026).
 // El token es `tok-<user_id>`.
@@ -26,6 +27,7 @@ import {
   type Mutacion,
   type Novedad,
   type ResultadoMutacion,
+  type TableroPlanta,
   type Validacion,
   versionClienteDe,
 } from '@catmetal/shared';
@@ -93,6 +95,16 @@ export interface ServidorSync {
   upsert(entidad: string, id: string, datos: Datos, registrar?: boolean): void;
   agregarCambio(tipo: CambioSync['tipo'], entidad: string, id: string): void;
   fotosSubidas(): string[];
+  /** Tablero que responde `GET /plant/board` (`null` = 404). */
+  tablero: TableroPlanta | null;
+  /** Próximos N `GET /plant/board` fallan por red. */
+  tableroFalla: number;
+  /** Mutaciones de planta aplicadas (incluye las repetidas por reenvío: el servidor las guarda una vez). */
+  mutacionesPlanta(): Mutacion[];
+  /** Fotos de novedades de etapa ya subidas. */
+  fotosIncidenteSubidas(): string[];
+  /** Próximos PUT de `incident-photos` responden este error permanente. */
+  errorFotoIncidente: CodigoError | null;
   /** Restauración con Time Travel: época nueva y se pierde lo escrito por mutaciones. */
   restaurar(epocaNueva: string): void;
 }
@@ -128,6 +140,9 @@ export function crearServidorSync(): ServidorSync {
   >();
   const creacionesRechazadas = new Set<string>();
   const fotos = new Map<string, string>();
+  const planta: Mutacion[] = [];
+  const fotosIncidenteDeclaradas = new Map<string, string>();
+  const fotosIncidente = new Map<string, string>();
   let seq = 0;
 
   const clave = (entidad: string, id: string): string => `${entidad}:${id}`;
@@ -148,8 +163,23 @@ export function crearServidorSync(): ServidorSync {
       m.tipo === 'novedad_etapa.crear' ||
       m.tipo === 'novedad_etapa.corregir'
     ) {
-      // Igual que el Worker hasta F3.1: la producción por etapas aún no se sincroniza.
-      return { mutation_id: m.mutation_id, resultado: 'rechazada', code: 'VALIDACION' };
+      // Producción por etapas (F3.1): el servidor falso solo la acepta o la rechaza con la regla;
+      // las invariantes de saldo las prueba el Worker.
+      if (rechazo !== null) {
+        return {
+          mutation_id: m.mutation_id,
+          resultado: 'rechazada',
+          code: rechazo,
+          message: 'Rechazada.',
+        };
+      }
+      planta.push(m);
+      const fotosDeclaradas =
+        m.tipo === 'etapa.reportar' ? (m.payload.novedad?.fotos ?? []) : m.payload.fotos;
+      for (const f of fotosDeclaradas) {
+        fotosIncidenteDeclaradas.set(f.id, f.sha256);
+      }
+      return { mutation_id: m.mutation_id, resultado: 'aplicada', servidor: { id: m.payload.id } };
     }
     const consumoId =
       m.tipo === 'consumo.crear' || m.tipo === 'consumo.editar'
@@ -372,6 +402,22 @@ export function crearServidorSync(): ServidorSync {
     return json({ resultados });
   }
 
+  async function subirFotoIncidente(id: string, cuerpo: unknown): Promise<Response> {
+    const declarada = fotosIncidenteDeclaradas.get(id);
+    if (declarada === undefined) {
+      return error('EVIDENCIA_DESCONOCIDA');
+    }
+    if (servidor.errorFotoIncidente !== null) {
+      return error(servidor.errorFotoIncidente);
+    }
+    const sha = await sha256(cuerpo as ArrayBuffer);
+    if (sha !== declarada) {
+      return error('VALIDACION');
+    }
+    fotosIncidente.set(id, sha);
+    return json({ id, subido: true });
+  }
+
   function pull(query: URLSearchParams): Response {
     const cursor = Number(query.get('cursor') ?? '0');
     const ventana = log.filter((r) => r.seq > cursor);
@@ -474,6 +520,11 @@ export function crearServidorSync(): ServidorSync {
       log.push({ seq, tipo, entidad, id, datos: null });
     },
     fotosSubidas: () => [...fotos.keys()],
+    tablero: null,
+    tableroFalla: 0,
+    mutacionesPlanta: () => [...planta],
+    fotosIncidenteSubidas: () => [...fotosIncidente.keys()],
+    errorFotoIncidente: null,
     restaurar(epocaNueva) {
       servidor.epoca = epocaNueva;
       mutaciones.clear();
@@ -537,6 +588,17 @@ export function crearServidorSync(): ServidorSync {
           return error('VALIDACION');
         }
         return snapshot(url.searchParams);
+      }
+      if (metodo === 'GET' && url.pathname === '/api/v1/plant/board') {
+        if (servidor.tableroFalla > 0) {
+          servidor.tableroFalla -= 1;
+          throw new TypeError('Failed to fetch');
+        }
+        return servidor.tablero === null ? error('NO_ENCONTRADO') : json(servidor.tablero);
+      }
+      const fotoIncidente = /^\/api\/v1\/incident-photos\/(.+)$/.exec(url.pathname);
+      if (metodo === 'PUT' && fotoIncidente?.[1] !== undefined) {
+        return subirFotoIncidente(fotoIncidente[1], init?.body);
       }
       const foto = /^\/api\/v1\/evidences\/(.+)$/.exec(url.pathname);
       if (metodo === 'PUT' && foto?.[1] !== undefined) {

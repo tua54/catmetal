@@ -208,8 +208,10 @@ describe('recepción', () => {
   });
 });
 
-function pdfBytes(extra = ''): Uint8Array {
-  return new TextEncoder().encode(`%PDF-1.4\n% orden de compra de prueba ${extra}\n%%EOF\n`);
+function pdfBytes(extra = '', relleno = 0): Uint8Array {
+  return new TextEncoder().encode(
+    `%PDF-1.4\n% orden de compra de prueba ${extra}${'x'.repeat(relleno)}\n%%EOF\n`,
+  );
 }
 
 function cuerpoOrdenCompra(producto: Producto, extra: Record<string, unknown> = {}) {

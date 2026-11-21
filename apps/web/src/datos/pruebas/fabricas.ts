@@ -1,11 +1,18 @@
 // Fábricas de datos para las pruebas de la capa local (no se usan en producción).
 
 import {
+  estadoDeEtapa,
+  saldosDeOrden,
   uuidv7,
   type Consumo,
   type Evidencia,
+  type EventoNovedad,
+  type EventoReporte,
   type Novedad,
+  type NovedadEtapa,
+  type OrdenProduccion,
   type ResultadoMutacion,
+  type TableroPlanta,
   type Validacion,
 } from '@catmetal/shared';
 import { db } from '../db';
@@ -119,4 +126,87 @@ export function resultado(
 
 export function fotoDe(contenido: string, mime = 'image/jpeg'): Blob {
   return new Blob([new TextEncoder().encode(contenido)], { type: mime });
+}
+
+// ---------------------------------------------------------------------------------------------
+// Producción por etapas (v2)
+// ---------------------------------------------------------------------------------------------
+
+/** Orden de producción del tablero con sus saldos calculados con las reglas de `shared`. */
+export function ordenTablero(
+  base: Partial<OrdenProduccion> = {},
+  reportes: readonly EventoReporte[] = [],
+  novedades: readonly EventoNovedad[] = [],
+): TableroPlanta['ordenes'][number] {
+  const ruta = base.ruta ?? 'fundicion,mecanizado,alistamiento';
+  const cantidad = base.cantidad ?? 100;
+  const saldos = saldosDeOrden(ruta, cantidad, reportes, novedades).map((s) => ({
+    ...s,
+    estado: estadoDeEtapa(
+      s.etapa,
+      reportes.filter((r) => r.etapa === s.etapa),
+      s.en_proceso,
+    ),
+  }));
+  return {
+    id: uuidv7(),
+    codigo: 'OP-001',
+    product_id: uuidv7(),
+    producto_codigo: 'P-1',
+    producto_cliente: 'Cliente',
+    producto_descripcion: 'Pieza',
+    producto_material: 'Bronce',
+    producto_peso_kg: 1.5,
+    cantidad,
+    fecha_entrega: '2026-12-01',
+    ruta,
+    parent_id: null,
+    raiz_id: base.id ?? uuidv7(),
+    origen_novedad_id: null,
+    estado: 'abierta',
+    cerrada_at: null,
+    creada_por: uuidv7(),
+    version: 1,
+    created_at: '2026-11-01T10:00:00.000Z',
+    updated_at: '2026-11-01T10:00:00.000Z',
+    ...base,
+    saldos,
+  };
+}
+
+export function tableroServidor(base: Partial<TableroPlanta> = {}): TableroPlanta {
+  return {
+    generado_at: '2026-11-20T15:00:00.000Z',
+    truncado: false,
+    ordenes: [],
+    tipos_novedad: [],
+    novedades_por_corregir: [],
+    ...base,
+  };
+}
+
+export function novedadEtapaServidor(base: Partial<NovedadEtapa> = {}): NovedadEtapa {
+  return {
+    id: uuidv7(),
+    order_id: uuidv7(),
+    etapa: 'fundicion',
+    tipo_id: uuidv7(),
+    cantidad: 2,
+    descripcion: 'Poro',
+    estado: 'rechazada',
+    corrige_a: null,
+    reponer_desde_inicio: false,
+    decidida_por: uuidv7(),
+    decidida_at: '2026-11-20T14:00:00.000Z',
+    motivo_decision: 'Falta detalle',
+    reportado_por: uuidv7(),
+    client_created_at: '2026-11-20T13:00:00.000Z',
+    server_received_at: '2026-11-20T13:00:01.000Z',
+    version: 1,
+    created_at: '2026-11-20T13:00:01.000Z',
+    updated_at: '2026-11-20T14:00:00.000Z',
+    fotos: [],
+    falta_foto: false,
+    ...base,
+  };
 }
