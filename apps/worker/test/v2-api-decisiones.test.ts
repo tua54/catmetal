@@ -436,5 +436,6 @@ describe('cierre automático', () => {
       'PROFUNDIDAD_MAXIMA',
     );
     expect(await auditoriaDesde(seq)).toHaveLength(0);
-  });
+    // ~45 llamadas a la API en serie: con la suite completa en paralelo necesita más de 5 s.
+  }, 120_000);
 });
