@@ -139,7 +139,7 @@ async function sembrarConsumo(
   return id;
 }
 
-const RUTA_REGISTRO = `/supervisor/ordenes/${ORDEN}/registrar`;
+const RUTA_REGISTRO = `/supervisor/consumo/ordenes/${ORDEN}/registrar`;
 
 async function abrirRegistro(sincronizacion = sincronizacionFalsa()) {
   const resultado = renderizarApp(RUTA_REGISTRO, { sincronizacion });
@@ -175,7 +175,7 @@ afterEach(reiniciarApp);
 describe('Mis órdenes en proceso', () => {
   it('lista las órdenes asignadas con su avance y accesos', async () => {
     await sembrarConsumo({}, null);
-    renderizarApp('/supervisor');
+    renderizarApp('/supervisor/consumo');
     const lista = await screen.findByRole('list', { name: 'Órdenes en proceso' });
     const orden = within(lista).getByRole('region', { name: 'Orden OP-2026-0587' });
     expect(orden).toHaveTextContent('Línea Moldeo 1');
@@ -188,12 +188,12 @@ describe('Mis órdenes en proceso', () => {
     ).toHaveAttribute('href', RUTA_REGISTRO);
     expect(
       within(orden).getByRole('link', { name: 'Ver detalle de la orden OP-2026-0587' }),
-    ).toHaveAttribute('href', `/supervisor/ordenes/${ORDEN}`);
+    ).toHaveAttribute('href', `/supervisor/consumo/ordenes/${ORDEN}`);
   });
 
   it('sin órdenes asignadas muestra el estado vacío', async () => {
     await db.asignaciones.clear();
-    renderizarApp('/supervisor');
+    renderizarApp('/supervisor/consumo');
     expect(
       await screen.findByRole('heading', { name: 'No tiene órdenes en proceso asignadas' }),
     ).toBeInTheDocument();
@@ -203,7 +203,7 @@ describe('Mis órdenes en proceso', () => {
 describe('Detalle de orden', () => {
   it('muestra planeado vs consumido con barras accesibles y marca lo que supera la tolerancia', async () => {
     await sembrarConsumo({ cantidad: 110, base_local: null }, { cantidad: 110 });
-    renderizarApp(`/supervisor/ordenes/${ORDEN}`);
+    renderizarApp(`/supervisor/consumo/ordenes/${ORDEN}`);
 
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Orden OP-2026-0587' }),
@@ -638,7 +638,7 @@ describe('accesibilidad básica', () => {
 describe('estados vacíos, errores y foco (tarea 6.2)', () => {
   it('sin órdenes: el estado vacío ofrece ir a sincronización', async () => {
     await db.asignaciones.clear();
-    renderizarApp('/supervisor');
+    renderizarApp('/supervisor/consumo');
     await screen.findByRole('heading', { name: 'No tiene órdenes en proceso asignadas' });
     expect(screen.getByRole('link', { name: 'Ir a sincronización' })).toHaveAttribute(
       'href',
@@ -647,20 +647,20 @@ describe('estados vacíos, errores y foco (tarea 6.2)', () => {
   });
 
   it('una orden que no está en la tablet: h1 "Orden no disponible" y salidas', async () => {
-    renderizarApp(`/supervisor/ordenes/${uuidv7()}`);
+    renderizarApp(`/supervisor/consumo/ordenes/${uuidv7()}`);
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Orden no disponible' }),
     ).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Volver a mis órdenes' })).toHaveAttribute(
       'href',
-      '/supervisor',
+      '/supervisor/consumo',
     );
     expect(screen.getByRole('link', { name: 'Ir a sincronización' })).toBeInTheDocument();
   });
 
   it('al abrir el registro desde "Mis órdenes", el foco va al h1 de la pantalla nueva', async () => {
     const usuario = userEvent.setup();
-    renderizarApp('/supervisor');
+    renderizarApp('/supervisor/consumo');
     await usuario.click(
       await screen.findByRole('link', { name: 'Registrar consumo en la orden OP-2026-0587' }),
     );

@@ -28,7 +28,7 @@ describe('guardas de sesión', () => {
 
 describe('redirección inicial por rol', () => {
   it.each([
-    ['supervisor', '/supervisor', 'Mis órdenes en proceso', 'Mis órdenes en proceso'],
+    ['supervisor', '/supervisor', 'Tablero de planta', 'Tablero de planta'],
     ['coordinador_logistica', '/coordinador', 'Órdenes de producción', 'Órdenes de producción'],
     ['admin', '/admin', 'Administración', 'Administración'],
   ] as const)('%s → %s', async (rol, ruta, titulo, tituloBarra) => {

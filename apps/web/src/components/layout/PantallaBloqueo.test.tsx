@@ -13,7 +13,7 @@ afterEach(reiniciarApp);
 async function abrirBloqueada() {
   const perfil = await entrarSinConexion('supervisor', 'Ana Gómez');
   const app = renderizarApp('/supervisor');
-  const titulo = await screen.findByRole('heading', { level: 1, name: 'Mis órdenes en proceso' });
+  const titulo = await screen.findByRole('heading', { level: 1, name: 'Tablero de planta' });
   act(() => sesion.bloquear());
   const dialogo = await screen.findByRole('dialog', { name: 'Confirme que es Ana Gómez' });
   return { ...app, perfil, titulo, dialogo };

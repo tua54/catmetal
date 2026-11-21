@@ -119,7 +119,7 @@ describe('LoginPage', () => {
     await escribirCredenciales(perfil.email, CLAVE);
 
     expect(
-      await screen.findByRole('heading', { level: 1, name: 'Mis órdenes en proceso' }),
+      await screen.findByRole('heading', { level: 1, name: 'Tablero de planta' }),
     ).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/supervisor');
     expect(sesion.estado().modo).toBe('offline');
@@ -203,7 +203,7 @@ describe('LoginPage', () => {
     await usuario.click(screen.getByRole('button', { name: 'Iniciar sesión' }));
 
     expect(
-      await screen.findByRole('heading', { level: 1, name: 'Mis órdenes en proceso' }),
+      await screen.findByRole('heading', { level: 1, name: 'Tablero de planta' }),
     ).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/supervisor');
     expect(sesion.estado().usuario?.id).toBe(ana.id);

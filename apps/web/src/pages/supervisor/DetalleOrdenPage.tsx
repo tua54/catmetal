@@ -25,7 +25,7 @@ const NOMBRE_ESTADO_ORDEN: Readonly<Record<string, string>> = {
 const CLASE_ENLACE_PRIMARIO =
   'inline-flex min-h-14 w-full items-center justify-center rounded-lg bg-brand-600 px-5 text-lg font-semibold text-white active:bg-brand-700';
 
-/** `/supervisor/ordenes/:id`: planeado vs consumido por material (cálculo de esta tablet). */
+/** `/supervisor/consumo/ordenes/:id`: planeado vs consumido por material (cálculo de esta tablet). */
 export function DetalleOrdenPage() {
   const { id = '' } = useParams();
   const userId = useSesion((estado) => estado.usuario?.id ?? null);
@@ -43,7 +43,7 @@ export function DetalleOrdenPage() {
   const encabezado = (
     <div>
       <Link
-        to="/supervisor"
+        to="/supervisor/consumo"
         className="inline-flex min-h-11 items-center font-semibold text-brand-600 underline-offset-4 active:underline"
       >
         ← Mis órdenes
@@ -92,7 +92,7 @@ export function DetalleOrdenPage() {
             texto="Puede que no esté asignada a usted o que aún no se haya sincronizado. Si acaba de pasar, sincronice para traer los cambios."
             accion={
               <div className="flex flex-wrap justify-center gap-3">
-                <EnlaceBoton to="/supervisor" variante="primario">
+                <EnlaceBoton to="/supervisor/consumo" variante="primario">
                   Volver a mis órdenes
                 </EnlaceBoton>
                 <EnlaceBoton to="/sincronizacion">Ir a sincronización</EnlaceBoton>

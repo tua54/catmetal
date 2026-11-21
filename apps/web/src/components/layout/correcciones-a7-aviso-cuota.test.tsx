@@ -13,7 +13,7 @@ describe('A7: aviso de almacenamiento lleno', () => {
   it('aparece como alerta mientras dura y desaparece al resolverse', async () => {
     await entrarSinConexion('supervisor');
     renderizarApp('/supervisor');
-    await screen.findByRole('heading', { level: 1, name: 'Mis órdenes en proceso' });
+    await screen.findByRole('heading', { level: 1, name: 'Tablero de planta' });
     expect(
       screen.queryByText('Almacenamiento lleno: sincroniza o libera espacio'),
     ).not.toBeInTheDocument();

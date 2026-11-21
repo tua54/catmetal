@@ -12,7 +12,7 @@ const CLASE_ENLACE_PRIMARIO =
 const CLASE_ENLACE_SECUNDARIO =
   'inline-flex min-h-14 items-center justify-center rounded-lg border border-ink-400 bg-white px-5 text-lg font-semibold text-ink-700 active:bg-surface-200';
 
-/** `/supervisor`: órdenes en proceso asignadas al supervisor, con su avance según esta tablet. */
+/** `/supervisor/consumo`: órdenes en proceso asignadas al supervisor, con su avance según esta tablet. */
 export function MisOrdenesPage() {
   const userId = useSesion((estado) => estado.usuario?.id ?? null);
   const consulta = useCallback(

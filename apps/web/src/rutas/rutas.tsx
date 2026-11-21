@@ -74,32 +74,99 @@ export function crearRutas({ diseno }: OpcionesRutas): RouteObject[] {
                       path: 'supervisor',
                       element: <RequiereArea area="supervisor" />,
                       handle: {
-                        titulo: 'Mis órdenes en proceso',
-                        subtitulo: 'Supervisor · Registro de consumo',
+                        titulo: 'Tablero de planta',
+                        subtitulo: 'Supervisor · Producción por etapas',
                       } satisfies HandleRuta,
                       // Pantallas del supervisor en un fragmento aparte (carga diferida por rol): el
-                      // coordinador y el admin no descargan el formulario ni el compresor de fotos. Los
-                      // fragmentos igual quedan en el precache del Service Worker (funcionan offline).
+                      // coordinador y el admin no descargan los formularios ni el compresor de fotos. Los
+                      // fragmentos igual quedan en el precache del Service Worker (funcionan offline). El
+                      // inicio es el tablero de planta (v2); el consumo de materia prima se conserva en
+                      // /supervisor/consumo, fuera del flujo principal (ADR 0031).
                       children: [
                         {
-                          index: true,
                           lazy: async () => ({
-                            Component: (await import('../pages/supervisor')).MisOrdenesPage,
+                            Component: (await import('../pages/supervisor')).SupervisorLayout,
                           }),
-                        },
-                        {
-                          path: 'ordenes/:id',
-                          handle: { titulo: 'Detalle de orden' } satisfies HandleRuta,
-                          lazy: async () => ({
-                            Component: (await import('../pages/supervisor')).DetalleOrdenPage,
-                          }),
-                        },
-                        {
-                          path: 'ordenes/:id/registrar',
-                          handle: { titulo: 'Registro de Consumo' } satisfies HandleRuta,
-                          lazy: async () => ({
-                            Component: (await import('../pages/supervisor')).RegistroConsumoPage,
-                          }),
+                          children: [
+                            {
+                              index: true,
+                              lazy: async () => ({
+                                Component: (await import('../pages/supervisor')).TableroPlantaPage,
+                              }),
+                            },
+                            {
+                              path: 'planta/:ordenId/:etapa',
+                              handle: {
+                                titulo: 'Registrar etapa',
+                                subtitulo: 'Supervisor · Producción por etapas',
+                              } satisfies HandleRuta,
+                              lazy: async () => ({
+                                Component: (await import('../pages/supervisor')).RegistrarEtapaPage,
+                              }),
+                            },
+                            {
+                              path: 'planta/:ordenId/:etapa/novedad',
+                              handle: {
+                                titulo: 'Novedad de etapa',
+                                subtitulo: 'Supervisor · Producción por etapas',
+                              } satisfies HandleRuta,
+                              lazy: async () => ({
+                                Component: (await import('../pages/supervisor')).NovedadEtapaPage,
+                              }),
+                            },
+                            {
+                              path: 'novedades/:id/corregir',
+                              handle: {
+                                titulo: 'Corregir novedad',
+                                subtitulo: 'Supervisor · Producción por etapas',
+                              } satisfies HandleRuta,
+                              lazy: async () => ({
+                                Component: (await import('../pages/supervisor'))
+                                  .CorregirNovedadPage,
+                              }),
+                            },
+                            {
+                              path: 'tipos-novedad',
+                              handle: {
+                                titulo: 'Tipos de novedad',
+                                subtitulo: 'Supervisor · Requiere conexión',
+                              } satisfies HandleRuta,
+                              lazy: async () => ({
+                                Component: (await import('../pages/supervisor')).TiposNovedadPage,
+                              }),
+                            },
+                            {
+                              path: 'consumo',
+                              handle: {
+                                titulo: 'Mis órdenes en proceso',
+                                subtitulo: 'Supervisor · Consumo de materia prima',
+                              } satisfies HandleRuta,
+                              children: [
+                                {
+                                  index: true,
+                                  lazy: async () => ({
+                                    Component: (await import('../pages/supervisor')).MisOrdenesPage,
+                                  }),
+                                },
+                                {
+                                  path: 'ordenes/:id',
+                                  handle: { titulo: 'Detalle de orden' } satisfies HandleRuta,
+                                  lazy: async () => ({
+                                    Component: (await import('../pages/supervisor'))
+                                      .DetalleOrdenPage,
+                                  }),
+                                },
+                                {
+                                  path: 'ordenes/:id/registrar',
+                                  handle: { titulo: 'Registro de Consumo' } satisfies HandleRuta,
+                                  lazy: async () => ({
+                                    Component: (await import('../pages/supervisor'))
+                                      .RegistroConsumoPage,
+                                  }),
+                                },
+                              ],
+                            },
+                          ],
                         },
                       ],
                     },

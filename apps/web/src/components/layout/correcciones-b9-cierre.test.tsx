@@ -45,7 +45,7 @@ describe('B9: cerrar sesión con una foto bloqueada', () => {
     const perfil = await entrarSinConexion('supervisor', 'Ana Gómez');
     const id = await fotoBloqueadaDe(perfil.id);
     renderizarApp('/supervisor');
-    await screen.findByRole('heading', { level: 1, name: 'Mis órdenes en proceso' });
+    await screen.findByRole('heading', { level: 1, name: 'Tablero de planta' });
 
     await usuario.click(screen.getByRole('button', { name: /^Cuenta de Ana Gómez/ }));
     await usuario.click(screen.getByRole('button', { name: 'Cerrar sesión' }));

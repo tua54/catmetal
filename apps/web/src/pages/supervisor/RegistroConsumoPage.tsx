@@ -71,7 +71,7 @@ function leerModoPedido(params: URLSearchParams): { parametro: Parametro; id: st
 }
 
 /**
- * `/supervisor/ordenes/:id/registrar` (Figma "Supervisor · Registro de Consumo"): formulario a la
+ * `/supervisor/consumo/ordenes/:id/registrar` (Figma "Supervisor · Registro de Consumo"): formulario a la
  * izquierda; registros de hoy y trazabilidad del dispositivo a la derecha (una columna en vertical).
  */
 export function RegistroConsumoPage() {
@@ -223,7 +223,7 @@ export function RegistroConsumoPage() {
             titulo="No se pudo leer la orden guardada en esta tablet"
             alReintentar={reintentarOrden}
             accion={
-              <EnlaceBoton to="/supervisor" variante="fantasma">
+              <EnlaceBoton to="/supervisor/consumo" variante="fantasma">
                 Volver a mis órdenes
               </EnlaceBoton>
             }
@@ -248,7 +248,7 @@ export function RegistroConsumoPage() {
             texto="Puede que no esté asignada a usted o que aún no se haya sincronizado. Si acaba de pasar, sincronice para traer los cambios."
             accion={
               <div className="flex flex-wrap justify-center gap-3">
-                <EnlaceBoton to="/supervisor" variante="primario">
+                <EnlaceBoton to="/supervisor/consumo" variante="primario">
                   Volver a mis órdenes
                 </EnlaceBoton>
                 <EnlaceBoton to="/sincronizacion">Ir a sincronización</EnlaceBoton>

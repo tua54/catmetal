@@ -25,7 +25,7 @@ function consumo(lote = 'L-1') {
 }
 
 async function abrirSupervisor() {
-  await screen.findByRole('heading', { level: 1, name: 'Mis órdenes en proceso' });
+  await screen.findByRole('heading', { level: 1, name: 'Tablero de planta' });
 }
 
 describe('píldora de conexión', () => {
