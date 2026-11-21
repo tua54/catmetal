@@ -10,7 +10,7 @@
 
 ## Siguiente paso
 
-Cerrar la fase 1: gates completos (lint, typecheck, test, `pnpm test:e2e`, `format:check`) y tag `v2-fase-1`; luego F2.1 (API de productos y tipos de novedad). Pendientes de la revisión de esquema (`docs/auditoria/esquema-v2.md`): E-02/E-04/E-09d en el dominio de F2, E-05 en F3, E-08 en F7.
+F2.1 (API de productos y tipos de novedad). Pendientes de la revisión de esquema (`docs/auditoria/esquema-v2.md`): E-02/E-04/E-09d en el dominio de F2, E-05 en F3, E-08 en F7. Revisa `docs/plan-v2.md` para el detalle de F2.
 
 ## Sesión v2
 
@@ -55,6 +55,7 @@ Verificado el 2026-11-15 en la lista de tipos de agente de la sesión. **Solo es
   - **Resuelto (2026-11-19)**: `maxWorkers: 4` en `apps/web/vitest.config.ts` y `asyncUtilTimeout: 15000` en `src/test/setup.ts`, sin tocar aserciones (causa en `docs/notas-plataforma.md`). Web completa: 2 corridas seguidas en verde (75 archivos, 670 pruebas, ~230 s). Worker completo: 83 archivos, 1600 pruebas. shared: 339, 100 % de líneas. lint, typecheck y format OK. Autoauditoría F1.3: criterio cumplido; el push rechaza provisionalmente las mutaciones v2 hasta F3.1 (sin escritura de negocio, sin auditoría que añadir); sin cambios de permisos; el parseo tolerante (AR-11) mantiene la compatibilidad de la v3 del cliente; sin supuestos nuevos.
 - F1.4 (seed y muestras, orquestador sin subagente por el modo eficiente): `scripts/seed-v2.mjs` (productos, tipos de novedad, OP-2026-1000 con 1000 bujes, 100 rechazadas aprobadas y su suborden, OP-2026-1001 corta recibida/cerrada/asignada a OC-0001 con PDF en el R2 local, OP-2026-1002 nueva) llamado por `seed.mjs`; `scripts/generar-muestras-v2.mjs` (CSV, XLSX y PDF inventados, deterministas, en `docs/referencia/v2/muestras/`). Prueba `apps/worker/test/v2-seed.test.ts` aplica el SQL del seed a la D1 real con todos los triggers y lo repite (idempotente). Worker completo 84 archivos, 1606 pruebas. Autoauditoría: el seed escribe auditoría `seed` por fila con el estado final; inserta con `INSERT … SELECT … WHERE NOT EXISTS` (los triggers BEFORE INSERT corren antes de ON CONFLICT); sin DELETE; sin supuestos nuevos. La ruta de la suborden es el tramo desde la etapa rechazada (`mecanizado,alistamiento`).
 - F1.5 (revisión de esquema por `general-purpose` con rol de `database-specialist`): sin críticos ni altos; E-01 corregido en `0012` (cierre exige la suborden de toda novedad aprobada con piezas) con prueba; el resto, registrado en `docs/auditoria/esquema-v2.md`. Autoauditoría: sin escrituras de negocio nuevas; trigger de cierre solo se endurece; worker (schema/flujo/seed) 171/171.
+- Cierre de F1 (2026-11-21): corregido un error de tipo en `v2-seed.test.ts` (TextDecoder de Workers sin `ignoreBOM`; el BOM se comprueba en los bytes, misma aserción). Gates: lint, typecheck, format OK; shared 339 (100 %), web 670, worker 1607 (98,43 %); E2E 36/36. Tag `v2-fase-1`.
 
 ## Sesión de correcciones v1.2
 

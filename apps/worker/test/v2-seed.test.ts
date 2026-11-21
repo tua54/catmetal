@@ -35,7 +35,10 @@ describe('muestras anonimizadas (F1.4)', () => {
   });
 
   it('el CSV lleva BOM, separador ";" y los encabezados del contrato', () => {
-    const texto = new TextDecoder('utf-8', { ignoreBOM: true }).decode(generarCsv());
+    const bytes = generarCsv();
+    // El tipo de TextDecoder de Workers no admite ignoreBOM: se comprueba el BOM en los bytes.
+    expect(Array.from(bytes.slice(0, 3))).toEqual([0xef, 0xbb, 0xbf]);
+    const texto = '﻿' + new TextDecoder('utf-8').decode(bytes);
     expect(texto.startsWith('﻿CODIGO;CLIENTE;DESCRIPCION;MATERIAL;PESO\r\n')).toBe(true);
     expect(texto.trimEnd().split('\r\n')).toHaveLength(31);
     expect(texto).toContain(`${PRODUCTOS_MUESTRA[0]!.codigo};CLI1;`);
