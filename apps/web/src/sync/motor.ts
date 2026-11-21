@@ -24,6 +24,13 @@
 // llega en el refresh que el motor hace tras un 401 (A4, ADR 0026 Enmienda 1): la sesión lo lanza
 // (`lanzarSiDesactualizado`) en lugar de devolver "sin token", que contaría un intento y espera.
 //
+// Producción por etapas (v2; ADR 0034 y 0038): las mutaciones `etapa.reportar` y `novedad_etapa.*` salen
+// por el mismo push (la dependencia por orden las mantiene en secuencia). Tras cada sync con resultados
+// (y al iniciar sesión, volver la conexión o pedirlo la pantalla) el motor descarga la foto COMPLETA del
+// tablero (`GET /plant/board`) y la guarda en Dexie; un tablero que no se pueda leer o guardar NUNCA
+// rompe ni atasca el outbox (AR-11). Las fotos de las novedades suben por `PUT /incident-photos/:id` con
+// los mismos reintentos y topes que las evidencias; las de mutaciones rechazadas se descartan (AR-15).
+//
 // Cuota de almacenamiento agotada en la descarga (A7, ADR 0022 Enmienda 1): si el pull o el snapshot
 // fallan con `QuotaExceededError`, se descarta el área temporal (el estado vivo no se toca), la
 // descarga del usuario queda en espera exponencial (`calcularRetrasoMs`, como los transitorios) y se
@@ -37,6 +44,7 @@ import {
   snapshotResponseSchema,
   syncPullResponseToleranteSchema,
   syncPushResponseToleranteSchema,
+  tableroPlantaSchema,
   type CodigoError,
   type Perfil,
 } from '@catmetal/shared';
@@ -84,6 +92,8 @@ import {
   recuperarEnviando,
   siguienteLote,
 } from '../datos/outbox';
+import { fotosIncidenteListasParaSubir } from '../datos/outbox-planta';
+import { guardarTablero, leerTablero } from '../datos/tablero-planta';
 import { ErrorDatosLocales } from '../datos/errores';
 import type { ErrorSync } from '../datos/tipos';
 import { registrarEvento } from '../datos/trazabilidad';
@@ -127,6 +137,21 @@ export interface ResumenSync {
    * entonces el aviso de almacenamiento lleno.
    */
   almacenamiento_lleno: boolean;
+  /** v2: se descargó y guardó una foto nueva del tablero de planta en esta sync. */
+  tablero_actualizado: boolean;
+  /**
+   * v2: la descarga del tablero falló (403, 404, formato nuevo, cuota…). No es un error de sync: se
+   * conserva la foto anterior y el outbox sigue su camino.
+   */
+  tablero_error: ErrorSync | null;
+  error: ErrorSync | null;
+}
+
+/** Resultado de `refrescarTablero` (la pantalla del tablero lo llama al entrar). */
+export interface ResultadoTablero {
+  actualizado: boolean;
+  /** Por qué no se intentó (sin sesión, sin conexión…). */
+  omitida: MotivoOmision | null;
   error: ErrorSync | null;
 }
 
@@ -215,6 +240,19 @@ const MOTIVOS_RECONEXION: readonly MotivoSync[] = [
   'visible',
   'background',
   'sesion',
+];
+
+/**
+ * Motivos que, además de un push con resultados, piden una foto nueva del tablero (ADR 0034): al abrir
+ * la app o iniciar sesión, al volver la conexión o la pestaña y al sincronizar a mano.
+ */
+const MOTIVOS_TABLERO: readonly MotivoSync[] = [
+  'apertura',
+  'online',
+  'sesion',
+  'manual',
+  'visible',
+  'background',
 ];
 
 /** Señal que nunca se aborta (sesiones sin `senalDeSesion`, por ejemplo en pruebas). */
@@ -315,6 +353,8 @@ function resumenVacio(motivo: MotivoSync): ResumenSync {
     fotos_con_error: 0,
     siguiente_intento_at: null,
     almacenamiento_lleno: false,
+    tablero_actualizado: false,
+    tablero_error: null,
     error: null,
   };
 }
@@ -599,6 +639,9 @@ export class MotorSync {
           resumen.error = { code: 'EPOCA_CAMBIADA', message: MENSAJES_ERROR.EPOCA_CAMBIADA };
         }
       }
+      if (!ocupado && resumen.error === null && (await this.#tableroPendiente(userId, resumen))) {
+        await this.#refrescarTablero(userId, resumen);
+      }
       if (!ocupado && (resumen.error === null || !detieneLaRed(resumen.error))) {
         await this.#subirEvidencias(userId, resumen);
       }
@@ -612,6 +655,99 @@ export class MotorSync {
       await this.#cerrar(userId, resumen);
     }
     return resumen;
+  }
+
+  /**
+   * Foto nueva del tablero para la pantalla que la abre (ADR 0034). Espera su turno detrás de la
+   * sincronización en curso (mismo candado): nunca corre a la vez que un push. No cuenta como sync:
+   * no toca el indicador global. Sin sesión, sin conexión o sin permiso no hace nada.
+   */
+  refrescarTablero(): Promise<ResultadoTablero> {
+    return conCandado(NOMBRE_CANDADO_SYNC, () => this.#ejecutarTablero(), {
+      locks: this.#opciones.locks,
+      duracionMs: this.#opciones.candado?.duracionMs ?? DURACION_CANDADO_SYNC_MS,
+      intervaloMs: this.#opciones.candado?.intervaloMs,
+    });
+  }
+
+  async #ejecutarTablero(): Promise<ResultadoTablero> {
+    // Motivo `local`: no intenta recuperar la sesión del servidor (eso es de las sincronizaciones).
+    const resumen = resumenVacio('local');
+    this.#senal = this.#opciones.sesion.senalDeSesion?.() ?? SIN_SENAL;
+    const userId = await this.#precondiciones('local', resumen);
+    if (userId === null) {
+      return { actualizado: false, omitida: resumen.omitida, error: null };
+    }
+    try {
+      await this.#refrescarTablero(userId, resumen);
+    } catch (error) {
+      if (!esErrorEsperado(error)) {
+        throw error;
+      }
+      resumen.error = errorSyncDe(error);
+    }
+    return {
+      actualizado: resumen.tablero_actualizado,
+      omitida: null,
+      error: resumen.error ?? resumen.tablero_error,
+    };
+  }
+
+  /** ¿Esta sync debe descargar el tablero? Con resultados, por su motivo, o si nunca se descargó. */
+  async #tableroPendiente(userId: string, resumen: ResumenSync): Promise<boolean> {
+    if (!this.#puedeVerTablero(userId)) {
+      return false;
+    }
+    return (
+      resumen.aplicadas + resumen.rechazadas + resumen.conflictos > 0 ||
+      MOTIVOS_TABLERO.includes(resumen.motivo) ||
+      (await leerTablero(userId)) === undefined
+    );
+  }
+
+  #puedeVerTablero(userId: string): boolean {
+    const usuario = this.#opciones.sesion.usuarioDeLaSesion();
+    return usuario?.id === userId && usuario.permisos.includes('produccion.ver');
+  }
+
+  /**
+   * Descarga y guarda la foto completa del tablero. Los errores de red y de sesión (incluido el 426)
+   * se propagan como en el resto del motor; cualquier otro fallo (403, 404, formato desconocido,
+   * cuota agotada) deja la foto anterior y se anota en `tablero_error` sin tocar `error` (AR-11).
+   */
+  async #refrescarTablero(userId: string, resumen: ResumenSync): Promise<void> {
+    if (!this.#puedeVerTablero(userId)) {
+      return;
+    }
+    try {
+      this.#verificarSesion(userId);
+      const cruda = await this.#peticion(userId, '/plant/board');
+      this.#verificarAutor(userId);
+      const leido = tableroPlantaSchema.safeParse(cruda);
+      if (!leido.success) {
+        resumen.tablero_error = {
+          code: 'ERROR_INTERNO',
+          message: 'El tablero de planta tiene un formato que esta versión no reconoce.',
+        };
+        return;
+      }
+      await guardarTablero(userId, leido.data, this.#ahora());
+      resumen.tablero_actualizado = true;
+    } catch (error) {
+      if (
+        error instanceof SesionCambiada ||
+        error instanceof ErrorRed ||
+        esClienteDesactualizado(error) ||
+        (error instanceof ErrorApi && CODIGOS_DE_SESION.includes(error.code))
+      ) {
+        throw error;
+      }
+      if (error instanceof ErrorApi || error instanceof SyntaxError || esCuotaAgotada(error)) {
+        resumen.tablero_error = errorSyncDe(error);
+        return;
+      }
+      throw error;
+    }
   }
 
   async #cerrar(userId: string, resumen: ResumenSync): Promise<void> {
@@ -974,11 +1110,21 @@ export class MotorSync {
   // -------------------------------------------------------------------------------------------
 
   async #subirEvidencias(userId: string, resumen: ResumenSync): Promise<void> {
-    const listas = await evidenciasListasParaSubir(userId, this.#ahora());
+    // Evidencias de consumo (v1) y fotos de novedades de etapa (v2): misma cola, otra ruta.
+    const listas = [
+      ...(await evidenciasListasParaSubir(userId, this.#ahora())).map((f) => ({
+        ...f,
+        ruta: '/evidences/',
+      })),
+      ...(await fotosIncidenteListasParaSubir(userId, this.#ahora())).map((f) => ({
+        ...f,
+        ruta: '/incident-photos/',
+      })),
+    ];
     for (const foto of listas) {
       this.#verificarSesion(userId);
       try {
-        await this.#peticion(userId, `/evidences/${encodeURIComponent(foto.id)}`, {
+        await this.#peticion(userId, `${foto.ruta}${encodeURIComponent(foto.id)}`, {
           metodo: 'PUT',
           binario: { datos: foto.datos, tipo: foto.mime },
           tiempoEsperaMs: 60_000,

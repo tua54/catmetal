@@ -18,6 +18,8 @@
     // Tipos del seed v2 y de las muestras anonimizadas (los importa una prueba del Worker; F1.4).
     "scripts/seed-v2.d.mts",
     "scripts/generar-muestras-v2.d.mts",
+    // Tipos del script de verificación posdespliegue (lo importa una prueba del Worker; F8).
+    "scripts/verificar-despliegue.d.mts",
     "e2e/**/*.ts"
   ]
 }

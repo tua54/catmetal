@@ -103,6 +103,8 @@ describe('B5: X-Version-Cliente en toda petición', () => {
         '/api/v1/sync/push',
         '/api/v1/sync/snapshot',
         '/api/v1/sync/pull',
+        // v2 (F3.2): el supervisor también descarga el tablero de planta, con la misma cabecera.
+        '/api/v1/plant/board',
         expect.stringMatching(/^\/api\/v1\/evidences\//) as unknown as string,
       ]),
     );

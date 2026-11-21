@@ -17,6 +17,10 @@ const TIPO_POR_ACCION: Readonly<Record<EventoTrazabilidad['accion'], TipoEventoL
   'consumo.aprobado': 'validacion',
   'consumo.rechazado': 'rechazo',
   'sync.completada': 'sistema',
+  'etapa.registrada': 'registro',
+  'novedad_etapa.registrada': 'novedad',
+  'novedad_etapa.corregida': 'novedad',
+  'foto.descartada': 'sistema',
 };
 
 export interface PropsTrazabilidadDispositivo {

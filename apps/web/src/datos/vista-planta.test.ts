@@ -28,7 +28,7 @@ function reporte(
       client_created_at: AHORA,
       ...parcial,
     },
-  } as Mutacion;
+  };
 }
 
 function saldo(vista: ReturnType<typeof aplicarPendientes>, orderId: string, etapa: string) {
@@ -89,7 +89,10 @@ describe('aplicarPendientes', () => {
       reporte(orden.id, 'fundicion', { tipo: 'inicio' }),
       reporte(orden.id, 'fundicion', { buenas: 10, fin: true }),
     ]);
-    expect(saldo(vista, orden.id, 'fundicion')).toMatchObject({ estado: 'terminada', en_proceso: 0 });
+    expect(saldo(vista, orden.id, 'fundicion')).toMatchObject({
+      estado: 'terminada',
+      en_proceso: 0,
+    });
     // La última etapa productiva entrega a la recepción.
     const orden2 = ordenTablero({ cantidad: 10, ruta: 'fundicion' });
     const vista2 = aplicarPendientes(tableroServidor({ ordenes: [orden2] }), [
@@ -105,7 +108,10 @@ describe('aplicarPendientes', () => {
       reporte(orden.id, 'fundicion', { tipo: 'inicio' }),
       reporte(orden.id, 'fundicion', { buenas: 4, fin: true }),
     ]);
-    expect(saldo(vista, orden.id, 'fundicion')).toMatchObject({ estado: 'en_proceso', en_proceso: 6 });
+    expect(saldo(vista, orden.id, 'fundicion')).toMatchObject({
+      estado: 'en_proceso',
+      en_proceso: 6,
+    });
   });
 
   it('la novedad de un avance resta de en proceso, suma detenidas y aparece como pendiente', () => {
@@ -158,9 +164,11 @@ describe('aplicarPendientes', () => {
   });
 
   it('corregir una novedad rechazada la saca de por corregir y ajusta lo detenido', () => {
-    const orden = ordenTablero({ cantidad: 100 }, [{ etapa: 'fundicion', tipo: 'inicio', buenas: 0, fin: false }], [
-      { id: 'n1', etapa: 'fundicion', cantidad: 4, estado: 'rechazada', corrige_a: null },
-    ]);
+    const orden = ordenTablero(
+      { cantidad: 100 },
+      [{ etapa: 'fundicion', tipo: 'inicio', buenas: 0, fin: false }],
+      [{ id: 'n1', etapa: 'fundicion', cantidad: 4, estado: 'rechazada', corrige_a: null }],
+    );
     const original = novedadEtapaServidor({ id: 'n1', order_id: orden.id, cantidad: 4 });
     const tablero = tableroServidor({ ordenes: [orden], novedades_por_corregir: [original] });
     expect(saldo(aplicarPendientes(tablero, []), orden.id, 'fundicion').detenidas).toBe(4);
@@ -179,7 +187,7 @@ describe('aplicarPendientes', () => {
           fotos: [],
           client_created_at: AHORA,
         },
-      } as Mutacion,
+      },
     ]);
     expect(vista.novedades_por_corregir).toEqual([]);
     expect(saldo(vista, orden.id, 'fundicion')).toMatchObject({ detenidas: 6, en_proceso: 94 });
@@ -199,8 +207,15 @@ describe('aplicarPendientes', () => {
   it('cuenta los pendientes por orden y conserva truncado y generado_at', () => {
     const orden = ordenTablero({ cantidad: 100 });
     const vista = aplicarPendientes(
-      tableroServidor({ ordenes: [orden], truncado: true, generado_at: '2026-11-20T10:00:00.000Z' }),
-      [reporte(orden.id, 'fundicion', { tipo: 'inicio' }), reporte(orden.id, 'fundicion', { buenas: 1 })],
+      tableroServidor({
+        ordenes: [orden],
+        truncado: true,
+        generado_at: '2026-11-20T10:00:00.000Z',
+      }),
+      [
+        reporte(orden.id, 'fundicion', { tipo: 'inicio' }),
+        reporte(orden.id, 'fundicion', { buenas: 1 }),
+      ],
     );
     expect(vista.pendientes_por_orden[orden.id]).toBe(2);
     expect(vista.truncado).toBe(true);

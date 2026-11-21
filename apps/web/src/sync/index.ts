@@ -11,15 +11,18 @@ import {
   type OpcionesDisparadores,
 } from './disparadores';
 import { actualizarContadores, useEstadoSync, type StoreEstadoSync } from './estado';
-import { MotorSync, type SesionParaSync } from './motor';
+import { MotorSync, type ResultadoTablero, type SesionParaSync } from './motor';
 
 export * from './almacenamiento';
 export * from './disparadores';
 export * from './estado';
 export * from './motor';
+export * from './use-tablero-planta';
 
 export interface Sincronizacion extends Disparadores {
   motor: MotorSync;
+  /** Foto nueva del tablero de planta: la pantalla del tablero la llama al entrar (ADR 0034). */
+  refrescarTablero: () => Promise<ResultadoTablero>;
 }
 
 export interface OpcionesSincronizacion {
@@ -46,6 +49,7 @@ export function iniciarSincronizacion(opciones: OpcionesSincronizacion = {}): Si
     ...opciones.disparadores,
     motor,
     estado,
+    refrescarTablero: () => motor.refrescarTablero(),
     actualizarContadores: contar,
     hayPendientes: async () => {
       const userId = usuarioActual();
@@ -66,6 +70,7 @@ export function iniciarSincronizacion(opciones: OpcionesSincronizacion = {}): Si
   return {
     ...disparadores,
     motor,
+    refrescarTablero: () => motor.refrescarTablero(),
     cambioLocal() {
       disparadores.cambioLocal();
       if (estado.getState().conexion === 'sin_conexion') {

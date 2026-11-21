@@ -120,3 +120,7 @@ Fuente: informe de `documentation-researcher` (URLs en cada punto).
 - Síntoma: la suite web completa fallaba en 2 a 6 pruebas distintas por corrida (esperas `findBy*`/`waitFor` agotadas), todas verdes al correr solas.
 - Causa: demasiados workers jsdom en paralelo (un worker por núcleo) con carga en frío de React Router, Dexie en memoria y el contrato de shared; las esperas de Testing Library (5 s) se agotaban por CPU, no por lógica.
 - Arreglo: `maxWorkers: 4` y `testTimeout: 15_000` en `apps/web/vitest.config.ts`, y `asyncUtilTimeout: 15000` en `apps/web/src/test/setup.ts`. Ninguna aserción cambió; una espera que nunca se cumple sigue fallando.
+
+## jsdom + fake-indexeddb: filas con `ArrayBuffer` (F3.2)
+
+Reescribir una fila que contiene un `ArrayBuffer` con `Dexie.modify` o `put` la vuelve a clonar; después `crypto.subtle.digest` sobre ese buffer falla con `TypeError` y la subida lo trata como error de red. Para adelantar el backoff de una foto en pruebas, usa el `ahora` inyectable del motor, no `modify`.

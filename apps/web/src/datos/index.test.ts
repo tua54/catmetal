@@ -45,7 +45,13 @@ describe('API pública de la capa de datos', () => {
       'conflicto',
       'rechazado_sync',
     ]);
-    expect(datos.ESTADOS_SUBIDA).toEqual(['pendiente', 'subida', 'bloqueada', 'remota']);
-    expect(datos.ACCIONES_TRAZABILIDAD).toHaveLength(7);
+    expect(datos.ESTADOS_SUBIDA).toEqual([
+      'pendiente',
+      'subida',
+      'bloqueada',
+      'remota',
+      'descartada',
+    ]);
+    expect(datos.ACCIONES_TRAZABILIDAD).toHaveLength(11);
   });
 });

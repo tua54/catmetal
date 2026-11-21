@@ -25,10 +25,10 @@ beforeEach(async () => {
 });
 
 describe('esquema Dexie', () => {
-  it('abre catmetal-mp v3: las tablas de la ADR 0012, los candados (tarea 3.4) y el área temporal del snapshot (ADR 0022)', async () => {
+  it('abre catmetal-mp v4: las tablas de la ADR 0012, los candados (tarea 3.4), el área temporal del snapshot (ADR 0022) y el tablero de planta (v2, ADR 0034)', async () => {
     await db.open();
     expect(db.name).toBe(NOMBRE_DB);
-    expect(db.verno).toBe(3);
+    expect(db.verno).toBe(4);
     expect(db.tables.map((t) => t.name).sort()).toEqual(
       [
         'asignaciones',
@@ -46,6 +46,7 @@ describe('esquema Dexie', () => {
         'settings',
         'snapshot_entidades',
         'snapshot_progreso',
+        'tablero_planta',
         'trazabilidad',
         'usuarios',
         'validaciones',
@@ -62,11 +63,11 @@ describe('esquema Dexie', () => {
   it('permite instancias con otro nombre (pruebas aisladas)', async () => {
     const otra = new CatmetalDb(`prueba-${uuidv7()}`);
     await otra.open();
-    expect(otra.verno).toBe(3);
+    expect(otra.verno).toBe(4);
     await otra.delete();
   });
 
-  it('la actualización de v2 a v3 no pierde datos (outbox, fotos ni particiones de otros usuarios)', async () => {
+  it('la actualización de v2 a v4 (snapshot y tablero de planta) no pierde datos (outbox, fotos ni particiones de otros usuarios)', async () => {
     const nombre = `migracion-${uuidv7()}`;
     const A = uuidv7();
     const B = uuidv7();
@@ -101,7 +102,7 @@ describe('esquema Dexie', () => {
 
     const v3 = new CatmetalDb(nombre);
     await v3.open();
-    expect(v3.verno).toBe(3);
+    expect(v3.verno).toBe(4);
     expect(await v3.outbox.get('m1')).toMatchObject({ user_id: A, estado: 'pendiente' });
     expect(await v3.consumos.count()).toBe(2);
     expect(await v3.consumos.get([B, 'c2'])).toMatchObject({ estado_local: 'sincronizado' });
@@ -111,6 +112,7 @@ describe('esquema Dexie', () => {
     expect(await v3.meta.get(B)).toMatchObject({ cursor: 7, epoca: 'epoca-1' });
     expect(await v3.snapshot_entidades.count()).toBe(0);
     expect(await v3.snapshot_progreso.count()).toBe(0);
+    expect(await v3.tablero_planta.count()).toBe(0);
     await v3.delete();
   });
 

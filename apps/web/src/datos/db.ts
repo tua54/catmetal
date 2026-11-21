@@ -30,6 +30,7 @@ import type {
   ProgresoSnapshot,
   SettingLocal,
   TablaMutable,
+  TableroLocal,
   UsuarioLocal,
   ValidacionLocal,
 } from './tipos';
@@ -84,6 +85,15 @@ export const ESQUEMA_V3 = {
   snapshot_progreso: 'user_id',
 } as const;
 
+/**
+ * v4 (v2, F3.2; ADR 0034): foto completa del tablero de planta, una fila por usuario. Solo agrega
+ * una tabla: no requiere `upgrade()`, no toca ningún dato existente y no necesita re-hidratación
+ * (la foto se descarga entera en cada actualización).
+ */
+export const ESQUEMA_V4 = {
+  tablero_planta: 'user_id',
+} as const;
+
 export class CatmetalDb extends Dexie {
   declare outbox: Table<MutacionOutbox, string>;
   declare consumos: Table<ConsumoLocal, ClaveUsuario>;
@@ -103,12 +113,14 @@ export class CatmetalDb extends Dexie {
   declare candados: Table<CandadoLocal, string>;
   declare snapshot_entidades: Table<EntidadSnapshotLocal, [string, string, string]>;
   declare snapshot_progreso: Table<ProgresoSnapshot, string>;
+  declare tablero_planta: Table<TableroLocal, string>;
 
   constructor(nombre: string = NOMBRE_DB) {
     super(nombre);
     this.version(1).stores(ESQUEMA_V1);
     this.version(2).stores(ESQUEMA_V2);
     this.version(3).stores(ESQUEMA_V3);
+    this.version(4).stores(ESQUEMA_V4);
   }
 }
 
@@ -132,6 +144,7 @@ export function tablasDeDatos(): Table[] {
     db.meta,
     db.perfiles,
     db.trazabilidad,
+    db.tablero_planta,
   ];
 }
 

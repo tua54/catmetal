@@ -141,7 +141,12 @@ describe('registrar etapas y novedades sin conexión', () => {
       etapa: 'fundicion',
       tipo: 'inicio',
     });
-    await registrarEtapaLocal(ANA, { order_id: ORDEN, etapa: 'fundicion', tipo: 'avance', buenas: 5 });
+    await registrarEtapaLocal(ANA, {
+      order_id: ORDEN,
+      etapa: 'fundicion',
+      tipo: 'avance',
+      buenas: 5,
+    });
     const futuro = new Date(Date.now() + 60_000).toISOString();
     await db.outbox.update(inicio.mutation_id, { siguiente_intento_at: futuro });
     const lote = await siguienteLote(ANA);
@@ -225,7 +230,10 @@ describe('tablero de planta guardado', () => {
     const a = ordenTablero({ codigo: 'A' });
     const b = ordenTablero({ codigo: 'B' });
     await guardarTablero(ANA, tableroServidor({ ordenes: [a, b], truncado: true }));
-    await guardarTablero(ANA, tableroServidor({ ordenes: [b], generado_at: '2026-11-20T16:00:00.000Z' }));
+    await guardarTablero(
+      ANA,
+      tableroServidor({ ordenes: [b], generado_at: '2026-11-20T16:00:00.000Z' }),
+    );
     const fila = await leerTablero(ANA);
     expect(fila?.tablero.ordenes.map((o) => o.codigo)).toEqual(['B']);
     expect(fila?.tablero.truncado).toBe(false);

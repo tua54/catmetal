@@ -13,6 +13,8 @@ import type { StoreEstadoSync } from './estado';
 export const TAG_BACKGROUND_SYNC = 'catmetal-sync';
 export const MENSAJE_SYNC = 'catmetal-sync';
 export const INTERVALO_MS = 60_000;
+/** Refresco del tablero de planta con la pantalla visible (ADR 0034). */
+export const INTERVALO_TABLERO_MS = 60_000;
 export const ESPERA_MS = 1_500;
 
 interface Escuchable {
@@ -27,6 +29,12 @@ export interface OpcionesDisparadores {
   hayPendientes: () => Promise<boolean>;
   /** Recalcula los contadores del indicador tras un cambio local. */
   actualizarContadores?: () => Promise<void>;
+  /**
+   * v2 (ADR 0034): descarga una foto nueva del tablero de planta. Se llama cada `intervaloTableroMs`
+   * (60 s), solo con la pestaña visible y con conexión. Sin esta opción no hay temporizador.
+   */
+  refrescarTablero?: () => Promise<unknown>;
+  intervaloTableroMs?: number;
   ventana?: Escuchable;
   documento?: Escuchable & { visibilityState: DocumentVisibilityState };
   serviceWorker?: Escuchable | null;
@@ -118,6 +126,20 @@ export function iniciarDisparadores(opciones: OpcionesDisparadores): Disparadore
       .catch(alError);
   }, opciones.intervaloMs ?? INTERVALO_MS);
 
+  const refrescarTablero = opciones.refrescarTablero;
+  const intervaloTablero =
+    refrescarTablero === undefined
+      ? null
+      : setInterval(() => {
+          if (
+            documento?.visibilityState === 'hidden' ||
+            opciones.estado.getState().conexion !== 'en_linea'
+          ) {
+            return;
+          }
+          refrescarTablero().catch(alError);
+        }, opciones.intervaloTableroMs ?? INTERVALO_TABLERO_MS);
+
   // Apertura de la app.
   programar('apertura');
 
@@ -135,6 +157,9 @@ export function iniciarDisparadores(opciones: OpcionesDisparadores): Disparadore
         temporizador = null;
       }
       clearInterval(intervalo);
+      if (intervaloTablero !== null) {
+        clearInterval(intervaloTablero);
+      }
       ventana?.removeEventListener('online', alOnline);
       ventana?.removeEventListener('offline', alOffline);
       documento?.removeEventListener('visibilitychange', alVisible);

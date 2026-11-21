@@ -16,6 +16,7 @@ import type {
   Orden,
   Perfil,
   Rol,
+  TableroPlanta,
   TipoMutacion,
   TipoNovedad,
   TipoResultadoMutacion,
@@ -66,7 +67,14 @@ export interface UltimoResultado {
 }
 
 /** Tablas locales que pueden recibir mutaciones propias (se usan en las claves de `outbox.claves`). */
-export type TablaMutable = 'consumos' | 'novedades' | 'evidencias' | 'validaciones';
+export type TablaMutable =
+  | 'consumos'
+  | 'novedades'
+  | 'evidencias'
+  | 'validaciones'
+  // Producción por etapas (v2, ADR 0034): entidades que crean las mutaciones de planta.
+  | 'reportes_etapa'
+  | 'novedades_etapa';
 
 // ---------------------------------------------------------------------------------------------
 // Outbox
@@ -191,8 +199,10 @@ export interface NovedadLocal {
  * - `subida`: el servidor la marcó como subida.
  * - `bloqueada`: la novedad fue rechazada; los bytes se conservan (dato de planta) y no se suben.
  * - `remota`: metadatos recibidos por el pull, sin bytes locales (foto de otro dispositivo).
+ * - `descartada` (v2, AR-15): la mutación de planta que la declaraba fue rechazada o quedó en
+ *   conflicto; los bytes se liberan, no se suben y el descarte queda en la trazabilidad.
  */
-export const ESTADOS_SUBIDA = ['pendiente', 'subida', 'bloqueada', 'remota'] as const;
+export const ESTADOS_SUBIDA = ['pendiente', 'subida', 'bloqueada', 'remota', 'descartada'] as const;
 export type EstadoSubida = (typeof ESTADOS_SUBIDA)[number];
 
 export interface EvidenciaLocal {
@@ -215,6 +225,14 @@ export interface EvidenciaLocal {
   subido_at: string | null;
   servidor: Evidencia | null;
   actualizado_at: string;
+  /**
+   * `'incidente'`: foto de una novedad de etapa (v2, `PUT /incident-photos/:id`); `incident_id` es el
+   * id de la novedad de etapa. Ausente = evidencia de consumo (v1, `PUT /evidences/:id`). Opcional y
+   * sin índice: las filas anteriores no lo tienen y no cambia el esquema de Dexie.
+   */
+  tipo_foto?: 'incidente';
+  /** Mutación del outbox que declara la foto (solo `tipo_foto: 'incidente'`). */
+  mutation_id?: string;
 }
 
 export interface ValidacionLocal {
@@ -296,6 +314,18 @@ export interface UsuarioLocal {
   nombre: string;
   rol: Rol | null;
   activo: boolean;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Tablero de planta (v2, ADR 0034)
+// ---------------------------------------------------------------------------------------------
+
+/** Última foto COMPLETA del tablero de planta de un usuario (una fila por usuario, reemplazo total). */
+export interface TableroLocal {
+  user_id: string;
+  tablero: TableroPlanta;
+  /** Hora del dispositivo en que se guardó (ISO). */
+  descargado_at: string;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -417,6 +447,10 @@ export const ACCIONES_TRAZABILIDAD = [
   'consumo.aprobado',
   'consumo.rechazado',
   'sync.completada',
+  'etapa.registrada',
+  'novedad_etapa.registrada',
+  'novedad_etapa.corregida',
+  'foto.descartada',
 ] as const;
 export type AccionTrazabilidad = (typeof ACCIONES_TRAZABILIDAD)[number];
 

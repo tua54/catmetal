@@ -119,7 +119,8 @@ export class ErrorValidacionLocal extends ErrorDatosLocales {
 }
 
 /** Arma y valida la mutación EXACTA que se enviará, con el esquema del contrato. */
-function construirMutacion<T extends TipoMutacion>(
+/** @internal Lo usa también `outbox-planta.ts`; no es parte de la API de la UI. */
+export function construirMutacion<T extends TipoMutacion>(
   tipo: T,
   payload: unknown,
   ahora: string,
@@ -146,14 +147,16 @@ export function aMutacion(m: MutacionOutbox): Mutacion {
   } as Mutacion;
 }
 
-interface DestinoMutacion {
+/** @internal */
+export interface DestinoMutacion {
   tabla: TablaMutable;
   entidad_id: string;
   consumo_id: string;
   claves: string[];
 }
 
-async function encolar(
+/** @internal Agrega la fila al outbox con el siguiente `seq_local`; va dentro de la transacción. */
+export async function encolar(
   userId: string,
   mutacion: Mutacion,
   destino: DestinoMutacion,
@@ -189,13 +192,15 @@ export async function sha256Hex(datos: ArrayBuffer): Promise<string> {
   return hex(await crypto.subtle.digest('SHA-256', datos));
 }
 
-interface FotoPreparada {
+/** @internal */
+export interface FotoPreparada {
   meta: EvidenciaMeta;
   datos: ArrayBuffer;
 }
 
 /** Lee las fotos (ya comprimidas) y calcula sus metadatos. Fuera de la transacción. */
-async function prepararFotos(fotos: readonly Blob[]): Promise<FotoPreparada[]> {
+/** @internal */
+export async function prepararFotos(fotos: readonly Blob[]): Promise<FotoPreparada[]> {
   const preparadas: FotoPreparada[] = [];
   for (const foto of fotos) {
     const datos = await leerBlob(foto);
@@ -788,12 +793,57 @@ async function marcarUltimoResultado(
   }
 }
 
+/** Fotos declaradas por una mutación de planta (v2); vacío para las demás. */
+function fotosDeMutacionPlanta(m: MutacionOutbox): readonly { id: string }[] {
+  switch (m.tipo) {
+    case 'etapa.reportar':
+      return m.payload.novedad?.fotos ?? [];
+    case 'novedad_etapa.crear':
+    case 'novedad_etapa.corregir':
+      return m.payload.fotos;
+    default:
+      return [];
+  }
+}
+
+/**
+ * AR-15 (ADR 0038): las fotos de una mutación de planta rechazada o en conflicto no se suben. Se
+ * liberan sus bytes, quedan `descartada` con el motivo y el descarte se registra en la trazabilidad.
+ * La mutación se conserva (visible en /sincronizacion). Va dentro de la transacción de los resultados.
+ */
+async function descartarFotosPlanta(
+  userId: string,
+  m: MutacionOutbox,
+  error: ErrorSync,
+  ahora: string,
+): Promise<void> {
+  const orderId = 'order_id' in m.payload ? m.payload.order_id : null;
+  for (const { id } of fotosDeMutacionPlanta(m)) {
+    const e = await db.evidencias.get([userId, id]);
+    if (e !== undefined && e.tipo_foto === 'incidente' && e.estado_subida === 'pendiente') {
+      await db.evidencias.put({
+        ...e,
+        datos: null,
+        estado_subida: 'descartada',
+        error_subida: error,
+        siguiente_intento_at: null,
+        actualizado_at: ahora,
+      });
+      await registrarEvento(userId, 'foto.descartada', id, orderId, ahora);
+    }
+  }
+}
+
 async function bloquearFotos(
   userId: string,
   m: MutacionOutbox,
   error: ErrorSync,
   ahora: string,
 ): Promise<void> {
+  if (fotosDeMutacionPlanta(m).length > 0) {
+    await descartarFotosPlanta(userId, m, error, ahora);
+    return;
+  }
   if (m.tipo !== 'novedad.crear') {
     return;
   }
@@ -983,6 +1033,10 @@ export async function aplicarResultados(
           });
         }
         await marcarUltimoResultado(userId, m, 'conflicto', error);
+        // v2 (AR-15): las fotos de una mutación de planta en conflicto tampoco se suben.
+        if (fotosDeMutacionPlanta(m).length > 0) {
+          await bloquearFotos(userId, m, error, iso);
+        }
         if (!conflictoSobreEntidadExistente(m)) {
           // B3: una creación en conflicto (colisión de id con una fila ajena) NO existe en el
           // servidor como suya. Lo que dependía de ella no debe salir contra la fila de otra persona:
@@ -1236,6 +1290,8 @@ export async function borrarDatosDeUsuario(
       .between(...rango)
       .delete();
     await db.snapshot_progreso.delete(userId);
+    // v2: la foto del tablero es del usuario; ningún dato suyo queda visible para el siguiente.
+    await db.tablero_planta.delete(userId);
     const meta = await db.meta.get(userId);
     if (meta !== undefined) {
       // Se conserva la época (para detectar una restauración al volver); el estado sincronizado se
@@ -1275,6 +1331,7 @@ export async function evidenciasListasParaSubir(
     const listas = [];
     for (const e of pendientes) {
       if (
+        e.tipo_foto === 'incidente' ||
         e.datos === null ||
         (e.siguiente_intento_at !== null && Date.parse(e.siguiente_intento_at) > ahora.getTime())
       ) {

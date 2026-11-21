@@ -13,6 +13,10 @@ export const DESCRIPCIONES_TRAZABILIDAD: Readonly<Record<AccionTrazabilidad, str
   'consumo.aprobado': 'aprobó consumo',
   'consumo.rechazado': 'rechazó consumo',
   'sync.completada': 'sincronizó',
+  'etapa.registrada': 'registró una etapa',
+  'novedad_etapa.registrada': 'registró una novedad de etapa',
+  'novedad_etapa.corregida': 'corrigió una novedad de etapa',
+  'foto.descartada': 'descartó una foto de un registro rechazado',
 };
 
 /** "Juan Sebastián Pérez" → "Juan S."; un solo nombre se deja igual; vacío → "Usuario". */

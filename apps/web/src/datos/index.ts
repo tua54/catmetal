@@ -7,12 +7,16 @@ export {
   ESQUEMA_V1,
   ESQUEMA_V2,
   ESQUEMA_V3,
+  ESQUEMA_V4,
   db,
   obtenerInstalacionId,
   claveEntidad,
 } from './db';
 export { ErrorDatosLocales, type CodigoErrorLocal } from './errores';
 export * from './outbox';
+export * from './outbox-planta';
+export * from './tablero-planta';
+export * from './vista-planta';
 export * from './retencion';
 export * from './consultas';
 export {

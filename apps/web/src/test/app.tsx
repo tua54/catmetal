@@ -35,6 +35,8 @@ export const RESUMEN_VACIO: ResumenSync = {
   fotos_con_error: 0,
   siguiente_intento_at: null,
   almacenamiento_lleno: false,
+  tablero_actualizado: false,
+  tablero_error: null,
   error: null,
 };
 
@@ -42,6 +44,9 @@ export function sincronizacionFalsa(resumen: Partial<ResumenSync> = {}) {
   return {
     sincronizarAhora: vi.fn(() => Promise.resolve({ ...RESUMEN_VACIO, ...resumen })),
     cambioLocal: vi.fn(),
+    refrescarTablero: vi.fn(() =>
+      Promise.resolve({ actualizado: false, omitida: null, error: null }),
+    ),
   };
 }
 
