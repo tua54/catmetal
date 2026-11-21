@@ -71,6 +71,9 @@ const FILAS: readonly Fila[] = [
   { ruta: 'GET /corrections', esperado: [401, 403, 200, 200] },
   { ruta: 'POST /corrections', esperado: [401, 403, 403, 400] },
   { ruta: 'GET /plant/board', esperado: [401, 200, 200, 200] },
+  { ruta: 'POST /product-imports', esperado: [401, 403, 400, 403] },
+  { ruta: 'GET /product-imports/:id', esperado: [401, 403, 404, 403] },
+  { ruta: 'POST /product-imports/:id/aplicar', esperado: [401, 403, 404, 403] },
 ];
 
 const ACTORES: readonly Actor[] = ['anonimo', 'supervisor', 'coordinador', 'admin'];
