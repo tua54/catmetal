@@ -33,7 +33,7 @@ import type { Contexto } from './contexto';
 import { sentenciasDeCierre } from './cierre';
 import { buscarOrdenProduccion } from './ordenes-produccion';
 import type { PlanDeEscritura } from './plan';
-import { planSinCambios } from './plan';
+import { ejecutarPlan, planSinCambios } from './plan';
 
 type NovedadDeEntrada = NonNullable<ReportarEtapa['novedad']>;
 
@@ -543,4 +543,31 @@ function planNovedad(
     aplicada,
     respuesta: fila,
   };
+}
+
+/**
+ * Ejecuta un reporte o una recepción de forma idempotente también ante una carrera: si otra
+ * petición con el mismo `id` (o el mismo `inicio`) escribió entre la lectura y el batch, el
+ * `UNIQUE` hace fallar éste con `CONFLICTO` o `ID_DUPLICADO`; se vuelve a planear UNA vez y, si ya
+ * está registrado, se responde como un reintento (ADR 0034, AR-10a). Cualquier otro caso conserva
+ * el error original.
+ */
+export async function ejecutarReporteIdempotente(
+  ctx: Contexto,
+  planear: () => Promise<PlanDeEscritura<ResultadoReporte>>,
+): Promise<ResultadoReporte> {
+  try {
+    return await ejecutarPlan(ctx.db, await planear());
+  } catch (error) {
+    if (
+      error instanceof ErrorApi &&
+      (error.code === 'CONFLICTO' || error.code === 'ID_DUPLICADO')
+    ) {
+      const replan = await planear().catch(() => null);
+      if (replan !== null && replan.sentencias.length === 0) {
+        return replan.respuesta;
+      }
+    }
+    throw error;
+  }
 }
