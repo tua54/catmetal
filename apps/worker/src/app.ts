@@ -13,6 +13,7 @@ import { verificarVersionCliente } from './middleware/version-cliente';
 import { crearRutasAuditoria } from './rutas/auditoria';
 import { crearRutasAuth } from './rutas/auth';
 import { crearRutasConsumos } from './rutas/consumos';
+import { crearRutasCorrecciones } from './rutas/correcciones';
 import { crearRutasEvidencias } from './rutas/evidencias';
 import { crearRutasFotosNovedadEtapa } from './rutas/fotos-novedad-etapa';
 import { crearRutasMateriales } from './rutas/materiales';
@@ -45,6 +46,7 @@ function crearApi(): Hono<AppEnv> {
   api.route('/incident-photos', crearRutasFotosNovedadEtapa());
   api.route('/purchase-orders', crearRutasOrdenesCompra());
   api.route('/allocations', crearRutasAsignaciones());
+  api.route('/corrections', crearRutasCorrecciones());
   api.route('/incident-types', crearRutasTiposNovedad());
   api.route('/settings', crearRutasSettings());
   api.route('/orders', crearRutasOrdenes());
