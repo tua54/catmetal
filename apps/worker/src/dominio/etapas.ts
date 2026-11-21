@@ -450,6 +450,35 @@ function planNovedad(
     marca,
   );
   const fila = hecha.novedad;
+  if (corrigeA !== null) {
+    // La rechazada pasa a `corregida` en el mismo batch (su reemplazo toma las piezas, AR-02); si
+    // quedara `rechazada` seguiría bloqueando el cierre de la orden.
+    hecha.sentencias.push(
+      sentenciaDependiente(
+        ctx.db,
+        `UPDATE stage_incidents SET estado = 'corregida', version = version + 1, updated_at = ?
+         WHERE id = ? AND estado = 'rechazada' AND ${MARCADOR_CONDICION}`,
+        [ctx.ahora, corrigeA],
+        aplicada,
+      ),
+      sentenciaAuditoriaCondicional(
+        ctx.db,
+        {
+          entidad: 'stage_incidents',
+          entidad_id: corrigeA,
+          accion: 'novedad_etapa.corregida',
+          order_id: orderId,
+          actor_id: ctx.actor.id,
+          device_id: ctx.deviceId,
+          antes: { estado: 'rechazada' },
+          despues: { estado: 'corregida' },
+          server_at: ctx.ahora,
+          alerta_reloj: ctx.alertaReloj,
+        },
+        aplicada,
+      ),
+    );
+  }
   return {
     sentencias: hecha.sentencias,
     principal: { indice: 0, cambiosEsperados: 1 },
