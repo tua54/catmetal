@@ -2,12 +2,15 @@
 // Los reportes, la recepción y las decisiones cuelgan de este prefijo (F2.3 en adelante).
 
 import {
+  crearNovedadEtapaSchema,
   crearOrdenProduccionSchema,
   idParamSchema,
   listarOrdenesProduccionQuerySchema,
+  reportarEtapaSchema,
 } from '@catmetal/shared';
 import { Hono } from 'hono';
 import { contextoDesdeHono } from '../dominio/contexto';
+import { crearNovedadEtapa, registrarReporteEtapa } from '../dominio/etapas';
 import {
   crearOrdenProduccion,
   detalleOrdenProduccion,
@@ -39,6 +42,38 @@ export function crearRutasOrdenesProduccion(): Hono<AppEnv> {
     validar('json', crearOrdenProduccionSchema),
     async (c) => {
       const plan = await crearOrdenProduccion(contextoDesdeHono(c), c.req.valid('json'));
+      return c.json(await ejecutarPlan(c.env.DB, plan), 201);
+    },
+  );
+
+  // Reporte de etapa: 201 si se escribió, 200 si ya estaba (reintento idempotente, ADR 0034).
+  rutas.post(
+    '/:id/reports',
+    requierePermiso('produccion.reportar'),
+    validar('param', idParamSchema),
+    validar('json', reportarEtapaSchema),
+    async (c) => {
+      const plan = await registrarReporteEtapa(
+        contextoDesdeHono(c),
+        c.req.valid('param').id,
+        c.req.valid('json'),
+      );
+      const resultado = await ejecutarPlan(c.env.DB, plan);
+      return c.json(resultado, resultado.ya_registrado ? 200 : 201);
+    },
+  );
+
+  // Novedad suelta: el permiso depende de la etapa (AR-12) y lo exige el dominio.
+  rutas.post(
+    '/:id/incidents',
+    validar('param', idParamSchema),
+    validar('json', crearNovedadEtapaSchema),
+    async (c) => {
+      const plan = await crearNovedadEtapa(
+        contextoDesdeHono(c),
+        c.req.valid('param').id,
+        c.req.valid('json'),
+      );
       return c.json(await ejecutarPlan(c.env.DB, plan), 201);
     },
   );
