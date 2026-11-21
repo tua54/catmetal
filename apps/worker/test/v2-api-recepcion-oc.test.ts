@@ -362,6 +362,20 @@ describe('órdenes de compra', () => {
     );
   });
 
+  it('un PDF de varios cientos de KB pasa el límite general de 64 KB de la API', async () => {
+    const p = await nuevoProducto();
+    const bytes = pdfBytes('grande', 300_000);
+    const { orden_compra: oc } = await (
+      await api('/purchase-orders', {
+        token: coordinador.token,
+        body: cuerpoOrdenCompra(p, {
+          pdf: { tamano_bytes: bytes.byteLength, sha256: await sha256Hex(bytes) },
+        }),
+      })
+    ).json<DetalleOrdenCompra>();
+    expect((await subirPdf(coordinador.token, oc.id, bytes, 'application/pdf')).status).toBe(200);
+  });
+
   it('subir un PDF a una orden que no declaró ninguno → 404', async () => {
     const p = await nuevoProducto();
     const { orden_compra: oc } = await (

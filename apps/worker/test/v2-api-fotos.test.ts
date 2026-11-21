@@ -121,6 +121,13 @@ describe('fotos de novedades de etapa', () => {
     );
   });
 
+  it('una foto de varios cientos de KB pasa el límite general de 64 KB de la API', async () => {
+    const f = await declararFoto('image/jpeg', jpeg(400_000));
+    const r = await subir(supervisor.token, f.id, f.bytes, 'image/jpeg');
+    expect(r.status).toBe(200);
+    expect(await r.json<FotoNovedadEtapa>()).toMatchObject({ subido: true });
+  });
+
   it('solo el autor de la novedad sube; otros usuarios → 403; foto desconocida → 404', async () => {
     const f = await declararFoto();
     for (const s of [otroSupervisor, coordinador, admin]) {
