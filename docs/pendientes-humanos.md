@@ -77,3 +77,22 @@ Los comandos exactos, en orden, están en `docs/despliegue.md` (secciones 2 a 6)
 
 - **S-08 (anterior a la v1.1)**: `mp_refresh` se lee con `getCookie` (una sola aparición) y solo se borra la del host. Un subdominio hermano de `catmetal.com` podría plantar otra con `Domain=` para forzar un cierre de sesión o fijar una sesión. Mitigación recomendada: no delegar subdominios de `catmetal.com` a terceros, o servir la app desde un dominio propio. Si no, aplicar la misma lectura robusta de `mp_dispositivo` (ADR 0018) a `mp_refresh` en una versión futura.
 - **Crecimiento de `audit_log` (S-01, ADR 0018)**: los bloqueos de login se auditan todos (spec §5 d), como máximo unas 5 filas por cuenta cada 15 min si hay un ataque sostenido. Conviene una alerta en Workers Logs si `tamano_base` o el conteo diario de `audit_log` crecen más de lo esperado.
+
+## v2 (producción por etapas): para el equipo humano
+
+Orden recomendado. La sesión no hizo ninguna de estas acciones (todo fue local).
+
+1. **Auditar y hacer push** de la rama y los tags locales (`v2-fase-0` a `v2-fase-7` y `v2.0.0-rc1`):
+
+   ```
+   git log --oneline main..feat/v2-produccion-etapas
+   git push -u origin feat/v2-produccion-etapas --follow-tags
+   ```
+
+2. **Pull request a `main`** y revisión (ver `docs/INFORME-V2.md`). En el CI conviene revisar las pruebas de concurrencia v2 y los E2E v2 (Chromium y WebKit).
+3. **Plan Workers Paid** activo en la cuenta antes de desplegar (límite de consultas D1 por invocación del push y del cron de backup; `docs/despliegue.md`, checklist).
+4. **Staging** (workflow `deploy-staging.yml`, solo manual): aplicar las migraciones `0010` a `0012` en la D1 de staging, crear el admin con `scripts/crear-admin-sql.mjs`, correr `node scripts/verificar-despliegue.mjs` y seguir `docs/despliegue.md`.
+5. **Prueba en una tablet real** con supervisor, coordinador y administrador: flujo de `docs/manual-usuario.md`, modo avión, foto con la cámara, importación de un XLSX real y el PDF de una orden de compra real. Lighthouse y axe se midieron en Chromium de Playwright, no en la tablet (D17).
+6. **Confirmar con el cliente** los supuestos de `docs/preguntas-abiertas.md` (sección "Sesión v2"): S2 a S8, S10 y P28 a P39.
+7. **Producción**: solo después de 4 y 5. Los datos reales (`docs/referencia/v2/*.xlsx` y `*.pdf`) no están en git.
+8. **Pendientes de contrato menores** (no bloquean): nombres de usuario en reportes, novedades y correcciones; total asignado por orden de producción; `id` de idempotencia en asignaciones.

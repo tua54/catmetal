@@ -21,9 +21,9 @@
 | H1 | Higiene: pruebas web en Node 25+ | orquestador | `apps/web/vitest.config.ts` | — | `sesion.test.ts` falla con Node 26 (32) | 32/32 pasan con Node 26 | ✅ `4e5fa4d` |
 | F0.1 | Plan | orquestador | `docs/plan-v2.md` | C0 | — | Este archivo | ✅ |
 | F0.2 | ADR 0030–0037 | orquestador | `docs/adr/` | F0.1 | — | Modelo, roles, rutas, novedad, sync, importación, cierre, correcciones/OC | ✅ |
-| F0.3 | Segunda opinión de arquitectura | `general-purpose` (rol `software-architect`), solo lectura | `docs/auditoria/arquitectura-v2.md` | F0.2 | — | Hallazgos altos y críticos incorporados a los ADR | ⏳ |
-| F1.1 | Migración de roles (0010) y permisos v2 | `general-purpose` (backend) | `migrations/0010*`, `packages/shared/src/{dominio,permisos}.ts`, `apps/worker/src/**` (remapeo `jefe`), pruebas | F0.3 | `permisos-matriz` con la matriz v2 falla; prueba de migración `jefe → coordinador_logistica` falla | Matriz exacta, sin cruces; módulo de consumo funcionando con los roles nuevos; `VERSION_CLIENTE` 3 | ⏳ |
-| F1.2 | Esquema v2 (0011 tablas, 0012 triggers y vista) + Drizzle + auditoría + backup | `general-purpose` (backend) | `migrations/0011*`, `0012*`, `apps/worker/src/db/schema.ts`, `auditoria/auditar.ts`, `cron/tablas.ts`, `scripts/restauracion-nucleo.mjs`, pruebas | F1.1 | Pruebas de triggers: conservación, inicio sin entradas, cierre incompleto, asignación excedida, corrección desactualizada, no autoaprobación, inmutabilidad | Todas las invariantes de ADR 0030 en SQL con prueba; `esquema-vs-migraciones` y `integridad-esquema` actualizadas | ⏳ |
+| F0.3 | Segunda opinión de arquitectura | `general-purpose` (rol `software-architect`), solo lectura | `docs/auditoria/arquitectura-v2.md` | F0.2 | — | Hallazgos altos y críticos incorporados a los ADR | ✅ |
+| F1.1 | Migración de roles (0010) y permisos v2 | `general-purpose` (backend) | `migrations/0010*`, `packages/shared/src/{dominio,permisos}.ts`, `apps/worker/src/**` (remapeo `jefe`), pruebas | F0.3 | `permisos-matriz` con la matriz v2 falla; prueba de migración `jefe → coordinador_logistica` falla | Matriz exacta, sin cruces; módulo de consumo funcionando con los roles nuevos; `VERSION_CLIENTE` 3 | ✅ |
+| F1.2 | Esquema v2 (0011 tablas, 0012 triggers y vista) + Drizzle + auditoría + backup | `general-purpose` (backend) | `migrations/0011*`, `0012*`, `apps/worker/src/db/schema.ts`, `auditoria/auditar.ts`, `cron/tablas.ts`, `scripts/restauracion-nucleo.mjs`, pruebas | F1.1 | Pruebas de triggers: conservación, inicio sin entradas, cierre incompleto, asignación excedida, corrección desactualizada, no autoaprobación, inmutabilidad | Todas las invariantes de ADR 0030 en SQL con prueba; `esquema-vs-migraciones` y `integridad-esquema` actualizadas | ✅ |
 | F1.3 | Contratos en `packages/shared` (tipos, Zod, errores) | `general-purpose` (backend) | `packages/shared/src/*` | F1.2 | Pruebas de esquemas Zod nuevas | 100 % de líneas de shared se mantiene ≥ 80 % | ✅ |
 | F1.4 | Seed local realista y muestras anonimizadas | `general-purpose` (backend) | `scripts/seed*.mjs`, `docs/referencia/v2/muestras/` | F1.3 | Prueba del generador de muestras | Seed con 1000 bujes (100 rechazadas y su suborden), ruta completa y ruta corta; muestras XLSX/CSV sin datos reales | ✅ |
 | F1.5 | Revisión de esquema | `general-purpose` (rol `database-specialist`), solo lectura | `docs/auditoria/esquema-v2.md` | F1.4 | — | Altos y críticos corregidos | ✅ |
@@ -42,10 +42,10 @@
 | F5.1 | Importación de productos (servidor y cliente) | backend + frontend | `dominio/importacion-productos.ts`, `features/importacion` | F4.2 | Bomba ZIP, fórmulas, idempotencia | ADR 0035 | ⚠️ servidor `c0c7138`; falta cliente |
 | F5.2 | Órdenes de compra con PDF (pantalla) | frontend | `pages/logistica/ordenes-compra` | F2.5 | PDF inválido rechazado | Formulario con los campos del ejemplo | ✅ |
 | F6.1 | Indicadores y reportes + CSV | backend + frontend | `dominio/indicadores.ts`, `pages/*/indicadores` | F5 | Cálculo de % buenas con datos conocidos | Supuesto 10 + avance por orden y OC; CSV seguro | ⚠️ servidor `5db82ac`; falta pantalla |
-| F7.1 | Revisión de seguridad | `general-purpose` (rol `security-reviewer`) | `docs/auditoria/seguridad-v2.md` | F6 | — | Altos y críticos corregidos | ⏳ |
-| F7.2 | E2E completos | `general-purpose` (rol `test-engineer`) | `e2e/v2-*.spec.ts` | F7.1 | — | Los 10 escenarios del prompt | ⏳ |
-| F8.1 | Preparación de producción | orquestador | `docs/despliegue.md`, `scripts/verificar-despliegue.mjs`, `docs/manual-usuario.md` | F7 | — | Checklist, Paid vs Free, verificación posdespliegue | ⏳ |
-| F8.2 | Informe final | orquestador | `docs/INFORME-V2.md`, `docs/evidencia/v2.md` | F8.1 | — | Gates finales, 20 repeticiones, tag `v2.0.0-rc1` | ⏳ |
+| F7.1 | Revisión de seguridad | `general-purpose` (rol `security-reviewer`) | `docs/auditoria/seguridad-v2.md` | F6 | — | Altos y críticos corregidos | ✅ |
+| F7.2 | E2E completos | `general-purpose` (rol `test-engineer`) | `e2e/v2-*.spec.ts` | F7.1 | — | Los 10 escenarios del prompt | ✅ |
+| F8.1 | Preparación de producción | orquestador | `docs/despliegue.md`, `scripts/verificar-despliegue.mjs`, `docs/manual-usuario.md` | F7 | — | Checklist, Paid vs Free, verificación posdespliegue | ✅ |
+| F8.2 | Informe final | orquestador | `docs/INFORME-V2.md`, `docs/evidencia/v2.md` | F8.1 | — | Gates finales, 20 repeticiones, tag `v2.0.0-rc1` | ✅ |
 
 ## Gates por fase
 
