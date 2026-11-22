@@ -47,7 +47,7 @@ export async function esperarTodoSincronizado(page: Page): Promise<void> {
  * página con `goto`: en WebKit una recarga pierde la sesión en línea (cookie `Secure` sin enviar).
  */
 export async function abrirRegistroDeConsumo(page: Page): Promise<void> {
-  await expect(page).toHaveURL(/\/supervisor$/);
+  await expect(page).toHaveURL(/\/supervisor\/consumo$/);
   const enlace = page.getByRole('link', {
     name: `Registrar consumo en la orden ${ORDEN_0587.codigo}`,
   });

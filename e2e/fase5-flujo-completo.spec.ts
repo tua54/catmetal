@@ -21,7 +21,7 @@ import {
   MATERIAL,
 } from './apoyo/fase5';
 import { cortarRed, restablecerRed } from './apoyo/red';
-import { abrirValidacion, iniciarSesionPorUI } from './apoyo/ui';
+import { abrirConsumo, abrirValidacion, iniciarSesionPorUI } from './apoyo/ui';
 import { ORDEN_0587 } from './apoyo/usuarios';
 
 /** Fuerza una sincronización inmediata (el evento `online` la dispara; si no, el ciclo es de 60 s). */
@@ -67,6 +67,7 @@ test.describe('Flujo completo: registro, rechazo, corrección y aprobación', ()
     try {
       // 1. El supervisor registra un consumo con conexión y se sincroniza.
       await iniciarSesionPorUI(paginaSupervisor, supervisor);
+      await abrirConsumo(paginaSupervisor);
       await abrirRegistroDeConsumo(paginaSupervisor);
       await esperarTodoSincronizado(paginaSupervisor);
       await registrarConsumoPorUI(paginaSupervisor, { material, cantidad: '2', lote });

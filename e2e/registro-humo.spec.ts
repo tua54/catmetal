@@ -22,7 +22,7 @@ import {
   loteUnico,
   registrarConsumoPorUI,
 } from './apoyo/consumos';
-import { iniciarSesionPorUI } from './apoyo/ui';
+import { abrirConsumo, iniciarSesionPorUI } from './apoyo/ui';
 import { ORDEN_0587, SUPERVISOR_2 } from './apoyo/usuarios';
 
 test.describe('Registro de consumo con conexión', () => {
@@ -33,6 +33,7 @@ test.describe('Registro de consumo con conexión', () => {
     const lote = loteUnico('HUMO');
 
     await iniciarSesionPorUI(page, SUPERVISOR_2);
+    await abrirConsumo(page);
     await abrirRegistroDeConsumo(page);
     await esperarTodoSincronizado(page);
     await registrarConsumoPorUI(page, {

@@ -14,7 +14,13 @@ import {
   MATERIAL,
   registrarConsumoPorApi,
 } from './apoyo/fase5';
-import { abrirLogin, abrirValidacion, iniciarSesionPorUI } from './apoyo/ui';
+import {
+  abrirConsumo,
+  abrirLogin,
+  abrirUsuarios,
+  abrirValidacion,
+  iniciarSesionPorUI,
+} from './apoyo/ui';
 import { ORDEN_0587 } from './apoyo/usuarios';
 
 const ETIQUETAS_WCAG = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
@@ -83,6 +89,7 @@ test.describe('Accesibilidad (axe, WCAG 2.1 AA)', () => {
     const supervisor = await crearUsuarioPorApi(request, 'supervisor', 'Axe');
     await asignarSupervisoresPorApi(request, ORDEN_0587.id, [supervisor]);
     await iniciarSesionPorUI(page, supervisor);
+    await abrirConsumo(page);
 
     // Inicio: espera a que la orden esté en la tablet.
     await expect(
@@ -163,6 +170,7 @@ test.describe('Accesibilidad (axe, WCAG 2.1 AA)', () => {
   test('admin: usuarios y diálogo de creación', async ({ page, request }) => {
     const admin = await crearUsuarioPorApi(request, 'admin', 'Axe');
     await iniciarSesionPorUI(page, admin);
+    await abrirUsuarios(page);
     await expect(page.getByRole('heading', { name: 'Administración', level: 1 })).toBeVisible();
     await expect(page.getByRole('list', { name: 'Usuarios' })).toBeVisible();
     await analizar(page, 'Admin · Usuarios');

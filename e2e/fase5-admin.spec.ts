@@ -5,7 +5,7 @@
 import { expect, test } from '@playwright/test';
 import { llamarApiOk } from './apoyo/fase5';
 import { crearUsuarioPorApi, iniciarOrdenPorApi, ORDEN_0588 } from './apoyo/fase5';
-import { cerrarSesionPorUI, iniciarSesionPorUI } from './apoyo/ui';
+import { abrirConsumo, abrirUsuarios, cerrarSesionPorUI, iniciarSesionPorUI } from './apoyo/ui';
 import { CONTRASENA, type UsuarioSeed } from './apoyo/usuarios';
 import { randomBytes } from 'node:crypto';
 
@@ -31,6 +31,7 @@ test.describe('Administración', () => {
 
     // 1. El admin entra y crea el usuario desde "Crear usuario".
     await iniciarSesionPorUI(page, admin);
+    await abrirUsuarios(page);
     await expect(page.getByRole('heading', { name: 'Administración', level: 1 })).toBeVisible();
     await page.getByRole('button', { name: 'Crear usuario' }).click();
     const dialogoCrear = page.getByRole('dialog', { name: 'Crear usuario' });
@@ -69,6 +70,7 @@ test.describe('Administración', () => {
     // 4. El supervisor nuevo inicia sesión y ve la orden en "Mis órdenes en proceso".
     await cerrarSesionPorUI(page, admin);
     await iniciarSesionPorUI(page, nuevo);
+    await abrirConsumo(page);
     await expect(
       page.getByRole('heading', { name: 'Mis órdenes en proceso', level: 1 }),
     ).toBeVisible();

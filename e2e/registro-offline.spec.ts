@@ -24,7 +24,7 @@ import {
 } from './apoyo/consumos';
 import { cortarRed, restablecerRed } from './apoyo/red';
 import { ORDEN_0587, SUPERVISOR_1 } from './apoyo/usuarios';
-import { iniciarSesionPorUI } from './apoyo/ui';
+import { abrirConsumo, iniciarSesionPorUI } from './apoyo/ui';
 import { readFileSync } from 'node:fs';
 import type { Evidencia } from '../packages/shared/src/tipos';
 
@@ -56,6 +56,7 @@ test.describe('Registro sin conexión y sincronización al reconectar', () => {
 
     // 1. Con conexión: login y primera sincronización (la orden llega a la tablet).
     await iniciarSesionPorUI(page, SUPERVISOR_1);
+    await abrirConsumo(page);
     await abrirRegistroDeConsumo(page);
     await esperarTodoSincronizado(page);
 

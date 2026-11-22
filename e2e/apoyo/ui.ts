@@ -68,6 +68,21 @@ export async function iniciarSesionPorUI(
 }
 
 /**
+ * El inicio del supervisor es el tablero de planta (v2): el módulo de consumo de materia prima vive
+ * en `/supervisor/consumo`, al que se llega desde la navegación del área.
+ */
+export async function abrirConsumo(page: Page): Promise<void> {
+  await page.getByRole('link', { name: 'Consumo de materia prima' }).click();
+  await expect(page).toHaveURL(/\/supervisor\/consumo$/);
+}
+
+/** La lista de usuarios del admin está en `/admin/usuarios` (v2). */
+export async function abrirUsuarios(page: Page): Promise<void> {
+  await page.getByRole('link', { name: 'Usuarios', exact: true }).click();
+  await expect(page).toHaveURL(/\/admin\/usuarios$/);
+}
+
+/**
  * Abre la cola de validación de consumos del admin (`/admin/validacion`, ADR 0031) desde la pestaña de
  * la administración, como lo haría el usuario.
  */

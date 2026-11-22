@@ -13,7 +13,7 @@ import {
   registrarConsumoPorUI,
 } from './apoyo/consumos';
 import { cortarRed, restablecerRed } from './apoyo/red';
-import { abrirDialogoCerrarSesion, iniciarSesionPorUI } from './apoyo/ui';
+import { abrirConsumo, abrirDialogoCerrarSesion, iniciarSesionPorUI } from './apoyo/ui';
 import { ORDEN_0587, SUPERVISOR_1, SUPERVISOR_2 } from './apoyo/usuarios';
 
 interface PushCapturado {
@@ -42,6 +42,7 @@ test.describe('Tablet compartida', () => {
 
     // 1. A (supervisor 1) entra con conexión y la tablet sincroniza (orden y catálogo).
     await iniciarSesionPorUI(page, SUPERVISOR_1);
+    await abrirConsumo(page);
     await abrirRegistroDeConsumo(page);
     await esperarTodoSincronizado(page);
 
@@ -63,6 +64,7 @@ test.describe('Tablet compartida', () => {
     // 4. Vuelve la red y B (supervisor 2) entra en la misma tablet. Ve el aviso de los pendientes de A.
     await restablecerRed(context);
     await iniciarSesionPorUI(page, SUPERVISOR_2);
+    await abrirConsumo(page);
     await expect(page.getByText(/Hay 1 registro pendiente de Juan Sánchez/)).toBeVisible();
 
     // 5. B registra su propio consumo y espera a que se sincronice.
@@ -102,6 +104,7 @@ test.describe('Tablet compartida', () => {
 
     // 9. A vuelve a entrar con conexión: sus pendientes se envían ahora, con su autoría.
     await iniciarSesionPorUI(page, SUPERVISOR_1);
+    await abrirConsumo(page);
     await esperarTodoSincronizado(page);
     await abrirRegistroDeConsumo(page);
     await expect(filaDeLote(page, loteA).getByText('Sincronizado')).toBeVisible({
