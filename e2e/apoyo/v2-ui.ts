@@ -187,3 +187,14 @@ export function filaDeNovedad(page: Page, codigoOrden: string, tipo: string): Lo
     .getByRole('list', { name: 'Novedades', exact: true })
     .getByRole('listitem', { name: `${codigoOrden} · ${tipo}`, exact: true });
 }
+
+/**
+ * Espera a que el service worker esté activo y controle la página: solo entonces el shell y los
+ * chunks (p. ej. el compresor de fotos) están precacheados y la app funciona sin red.
+ */
+export async function esperarServiceWorkerActivo(page: Page): Promise<void> {
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready;
+  });
+  await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
+}

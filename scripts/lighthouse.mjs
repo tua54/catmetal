@@ -138,6 +138,8 @@ async function api(ruta, { metodo = 'GET', token, cuerpo } = {}) {
     method: metodo,
     headers: {
       Origin: ORIGEN_E2E,
+      // El Worker exige la versión del cliente (ADR 0031); sin ella responde 426.
+      'X-Version-Cliente': '3',
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...(cuerpo === undefined ? {} : { 'Content-Type': 'application/json' }),
     },
@@ -367,8 +369,9 @@ async function main() {
       usuario: usuarios.supervisor,
       inicio: '/supervisor',
       urls: [
-        ['Supervisor · Mis órdenes', '/supervisor'],
-        ['Supervisor · Registro de consumo', `/supervisor/ordenes/${ORDEN_0587}/registrar`],
+        ['Supervisor · Tablero de planta', '/supervisor'],
+        ['Supervisor · Tipos de novedad', '/supervisor/tipos-novedad'],
+        ['Supervisor · Registro de consumo', `/supervisor/consumo/ordenes/${ORDEN_0587}/registrar`],
         ['Estado de sincronización', '/sincronizacion'],
       ],
     },
@@ -376,14 +379,25 @@ async function main() {
       rol: 'coordinador',
       usuario: usuarios.coordinador,
       inicio: '/coordinador',
-      urls: [['Coordinador · Órdenes de producción', '/coordinador']],
+      urls: [
+        ['Coordinador · Órdenes de producción', '/coordinador'],
+        ['Coordinador · Nueva orden de producción', '/coordinador/produccion/nueva'],
+        ['Coordinador · Tablero de etapas', '/coordinador/tablero'],
+        ['Coordinador · Productos', '/coordinador/productos'],
+        ['Coordinador · Órdenes de compra', '/coordinador/ordenes-compra'],
+        ['Coordinador · Indicadores', '/coordinador/indicadores'],
+      ],
     },
     {
       rol: 'admin',
       usuario: usuarios.admin,
       inicio: '/admin',
       urls: [
-        ['Admin · Usuarios', '/admin'],
+        ['Admin · Tablero general', '/admin'],
+        ['Admin · Cola de aprobación', '/admin/novedades'],
+        ['Admin · Correcciones', '/admin/correcciones'],
+        ['Admin · Historial', '/admin/historial'],
+        ['Admin · Usuarios', '/admin/usuarios'],
         ['Admin · Validación de consumos', '/admin/validacion'],
       ],
     },

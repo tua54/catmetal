@@ -21,6 +21,7 @@ import {
 import {
   abrirRegistroDeEtapa,
   buscarOrdenEnTablero,
+  esperarServiceWorkerActivo,
   guardarEntrega,
   iniciarEtapaAbierta,
   llenarNovedad,
@@ -43,6 +44,7 @@ test.describe('v2: registro de planta sin conexión', () => {
     await iniciarSesionPorUI(page, supervisor);
     await buscarOrdenEnTablero(page, orden.codigo);
     await esperarTodoSincronizado(page);
+    await esperarServiceWorkerActivo(page);
 
     // 2. Se corta la red: la píldora lo dice.
     await cortarRed(contexto);

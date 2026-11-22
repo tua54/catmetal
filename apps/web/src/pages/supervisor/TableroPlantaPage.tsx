@@ -47,9 +47,15 @@ export function TableroPlantaPage() {
   const [actualizando, setActualizando] = useState(false);
   const [falloActualizar, setFalloActualizar] = useState(false);
 
+  // Mientras termina el primer intento de descarga no se muestra el vacío: evita el parpadeo de
+  // "Aún no se ha descargado" y el salto de diseño cuando llega el tablero.
+  const [descargaInicial, setDescargaInicial] = useState(true);
+
   // Foto nueva al entrar (sin conexión no hace nada y se queda la última guardada).
   useEffect(() => {
-    void refrescarTablero().catch(() => undefined);
+    void refrescarTablero()
+      .catch(() => undefined)
+      .finally(() => setDescargaInicial(false));
     // Solo al montar: el botón "Actualizar tablero" repite la llamada a pedido.
   }, [refrescarTablero]);
 
@@ -67,6 +73,7 @@ export function TableroPlantaPage() {
   }
 
   const tablero = vista.tablero;
+  const cargandoTablero = vista.cargando || (descargaInicial && tablero === null);
   const ordenes = useMemo(
     () => (tablero === null ? [] : filtrarOrdenes(tablero.ordenes, { texto, etapa })),
     [tablero, texto, etapa],
@@ -136,7 +143,7 @@ export function TableroPlantaPage() {
           aplicación.
         </ErrorCarga>
       )}
-      {vista.cargando && vista.error === undefined && (
+      {cargandoTablero && vista.error === undefined && (
         <TextoCargando texto="Cargando el tablero…" />
       )}
 
@@ -148,7 +155,7 @@ export function TableroPlantaPage() {
         />
       )}
 
-      {!vista.cargando && vista.error === undefined && tablero === null && (
+      {!vista.cargando && !descargaInicial && vista.error === undefined && tablero === null && (
         <EstadoVacio
           nivelTitulo={2}
           titulo="Aún no se ha descargado el tablero"
@@ -212,7 +219,8 @@ export function TableroPlantaPage() {
         </>
       )}
 
-      <RegistrosPlanta registros={registros ?? []} />
+      {/* Debajo del tablero: si se pintara mientras carga, el listado la empujaría (salto de diseño). */}
+      {!cargandoTablero && <RegistrosPlanta registros={registros ?? []} />}
     </div>
   );
 }

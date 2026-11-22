@@ -31,7 +31,7 @@ export function AdminLayout() {
     <div className="flex flex-col gap-6">
       <h1 className="text-2xl font-bold text-ink-950">Administración</h1>
       <nav aria-label="Secciones de administración">
-        <ul className="flex flex-wrap gap-2 border-b border-line-200">
+        <ul className="flex flex-nowrap gap-2 overflow-x-auto overflow-y-hidden border-b border-line-200">
           {SECCIONES.map((seccion) => (
             <li key={seccion.ruta}>
               <NavLink
@@ -39,7 +39,7 @@ export function AdminLayout() {
                 end={seccion.exacta}
                 className={({ isActive }) =>
                   cx(
-                    '-mb-px inline-flex min-h-12 items-center border-b-[3px] px-4 text-base font-semibold',
+                    '-mb-px inline-flex min-h-12 items-center whitespace-nowrap border-b-[3px] px-4 text-base font-semibold',
                     isActive
                       ? 'border-brand-600 text-brand-600'
                       : 'border-transparent text-ink-700 active:bg-surface-200',

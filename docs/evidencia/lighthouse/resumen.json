@@ -1,5 +1,5 @@
 {
-  "generado": "2026-10-30T23:14:20.594Z",
+  "generado": "2026-11-22T19:52:50.382Z",
   "umbral": 90,
   "perfil": {
     "viewport": {
@@ -26,27 +26,27 @@
       "etiqueta": "Login (sin sesión)",
       "url": "http://localhost:8788/login",
       "version_lighthouse": "13.6.0",
-      "hora": "2026-10-30T23:11:19.653Z",
+      "hora": "2026-11-22T19:42:37.108Z",
       "puntuaciones": {
-        "performance": 92,
+        "performance": 95,
         "accessibility": 100,
         "best-practices": 96
       },
       "metricas": {
-        "fcp_ms": 773,
-        "lcp_ms": 2651,
-        "tbt_ms": 251,
+        "fcp_ms": 781,
+        "lcp_ms": 2781,
+        "tbt_ms": 113,
         "cls": 0.017,
-        "speed_index_ms": 1070
+        "speed_index_ms": 781
       },
       "auditorias_fallidas": [
         {
           "categoria": "performance",
           "id": "largest-contentful-paint",
           "titulo": "Largest Contentful Paint",
-          "puntuacion": 0.86,
+          "puntuacion": 0.83,
           "peso": 25,
-          "valor": "2.7 s",
+          "valor": "2.8 s",
           "descripcion": null,
           "elementos": []
         },
@@ -54,9 +54,9 @@
           "categoria": "performance",
           "id": "total-blocking-time",
           "titulo": "Total Blocking Time",
-          "puntuacion": 0.84,
+          "puntuacion": 0.97,
           "peso": 30,
-          "valor": "250 ms",
+          "valor": "110 ms",
           "descripcion": null,
           "elementos": []
         },
@@ -78,73 +78,73 @@
       "corridas": [
         {
           "puntuaciones": {
+            "performance": 95,
+            "accessibility": 100,
+            "best-practices": 96
+          },
+          "metricas": {
+            "fcp_ms": 781,
+            "lcp_ms": 2781,
+            "tbt_ms": 113,
+            "cls": 0.017,
+            "speed_index_ms": 781
+          }
+        },
+        {
+          "puntuaciones": {
+            "performance": 93,
+            "accessibility": 100,
+            "best-practices": 96
+          },
+          "metricas": {
+            "fcp_ms": 782,
+            "lcp_ms": 2828,
+            "tbt_ms": 184,
+            "cls": 0.017,
+            "speed_index_ms": 1103
+          }
+        },
+        {
+          "puntuaciones": {
             "performance": 96,
             "accessibility": 100,
             "best-practices": 96
           },
           "metricas": {
-            "fcp_ms": 795,
-            "lcp_ms": 2770,
-            "tbt_ms": 80,
+            "fcp_ms": 778,
+            "lcp_ms": 2710,
+            "tbt_ms": 51,
             "cls": 0.017,
-            "speed_index_ms": 795
-          }
-        },
-        {
-          "puntuaciones": {
-            "performance": 92,
-            "accessibility": 100,
-            "best-practices": 96
-          },
-          "metricas": {
-            "fcp_ms": 785,
-            "lcp_ms": 2663,
-            "tbt_ms": 239,
-            "cls": 0,
-            "speed_index_ms": 1068
-          }
-        },
-        {
-          "puntuaciones": {
-            "performance": 92,
-            "accessibility": 100,
-            "best-practices": 96
-          },
-          "metricas": {
-            "fcp_ms": 773,
-            "lcp_ms": 2651,
-            "tbt_ms": 251,
-            "cls": 0.017,
-            "speed_index_ms": 1070
+            "speed_index_ms": 778
           }
         }
       ]
     },
     {
-      "etiqueta": "Supervisor · Mis órdenes",
+      "etiqueta": "Supervisor · Tablero de planta",
       "url": "http://localhost:8788/supervisor",
       "version_lighthouse": "13.6.0",
-      "hora": "2026-10-30T23:11:38.936Z",
+      "hora": "2026-11-22T19:43:18.641Z",
       "puntuaciones": {
-        "performance": 100,
+        "performance": 98,
         "accessibility": 100,
         "best-practices": 100
       },
       "metricas": {
-        "fcp_ms": 43,
-        "lcp_ms": 641,
-        "tbt_ms": 91,
-        "cls": 0.002,
-        "speed_index_ms": 440
+        "fcp_ms": 57,
+        "lcp_ms": 658,
+        "tbt_ms": 155,
+        "cls": 0.014,
+        "speed_index_ms": 507
       },
       "auditorias_fallidas": [
         {
           "categoria": "performance",
           "id": "total-blocking-time",
           "titulo": "Total Blocking Time",
-          "puntuacion": 0.99,
+          "puntuacion": 0.94,
           "peso": 30,
-          "valor": "90 ms",
+          "valor": "160 ms",
           "descripcion": null,
           "elementos": []
         }
@@ -152,73 +152,147 @@
       "corridas": [
         {
           "puntuaciones": {
+            "performance": 98,
+            "accessibility": 100,
+            "best-practices": 100
+          },
+          "metricas": {
+            "fcp_ms": 55,
+            "lcp_ms": 653,
+            "tbt_ms": 166,
+            "cls": 0.014,
+            "speed_index_ms": 571
+          }
+        },
+        {
+          "puntuaciones": {
+            "performance": 98,
+            "accessibility": 100,
+            "best-practices": 100
+          },
+          "metricas": {
+            "fcp_ms": 57,
+            "lcp_ms": 658,
+            "tbt_ms": 155,
+            "cls": 0.014,
+            "speed_index_ms": 507
+          }
+        },
+        {
+          "puntuaciones": {
             "performance": 99,
             "accessibility": 100,
             "best-practices": 100
           },
           "metricas": {
-            "fcp_ms": 42,
-            "lcp_ms": 642,
-            "tbt_ms": 108,
-            "cls": 0.002,
-            "speed_index_ms": 1042
+            "fcp_ms": 62,
+            "lcp_ms": 663,
+            "tbt_ms": 130,
+            "cls": 0.014,
+            "speed_index_ms": 520
           }
-        },
+        }
+      ]
+    },
+    {
+      "etiqueta": "Supervisor · Tipos de novedad",
+      "url": "http://localhost:8788/supervisor/tipos-novedad",
+      "version_lighthouse": "13.6.0",
+      "hora": "2026-11-22T19:43:42.895Z",
+      "puntuaciones": {
+        "performance": 98,
+        "accessibility": 100,
+        "best-practices": 100
+      },
+      "metricas": {
+        "fcp_ms": 49,
+        "lcp_ms": 666,
+        "tbt_ms": 150,
+        "cls": 0.004,
+        "speed_index_ms": 546
+      },
+      "auditorias_fallidas": [
+        {
+          "categoria": "performance",
+          "id": "total-blocking-time",
+          "titulo": "Total Blocking Time",
+          "puntuacion": 0.94,
+          "peso": 30,
+          "valor": "150 ms",
+          "descripcion": null,
+          "elementos": []
+        }
+      ],
+      "corridas": [
         {
           "puntuaciones": {
-            "performance": 100,
+            "performance": 98,
             "accessibility": 100,
             "best-practices": 100
           },
           "metricas": {
-            "fcp_ms": 43,
-            "lcp_ms": 641,
-            "tbt_ms": 91,
-            "cls": 0.002,
-            "speed_index_ms": 440
+            "fcp_ms": 49,
+            "lcp_ms": 666,
+            "tbt_ms": 150,
+            "cls": 0.004,
+            "speed_index_ms": 546
           }
         },
         {
           "puntuaciones": {
-            "performance": 100,
+            "performance": 99,
             "accessibility": 100,
             "best-practices": 100
           },
           "metricas": {
-            "fcp_ms": 40,
-            "lcp_ms": 643,
-            "tbt_ms": 75,
-            "cls": 0.002,
-            "speed_index_ms": 301
+            "fcp_ms": 51,
+            "lcp_ms": 665,
+            "tbt_ms": 147,
+            "cls": 0.004,
+            "speed_index_ms": 563
+          }
+        },
+        {
+          "puntuaciones": {
+            "performance": 97,
+            "accessibility": 100,
+            "best-practices": 100
+          },
+          "metricas": {
+            "fcp_ms": 82,
+            "lcp_ms": 699,
+            "tbt_ms": 199,
+            "cls": 0.004,
+            "speed_index_ms": 626
           }
         }
       ]
     },
     {
       "etiqueta": "Supervisor · Registro de consumo",
-      "url": "http://localhost:8788/supervisor/ordenes/019a3000-0003-7000-8000-000000000001/registrar",
+      "url": "http://localhost:8788/supervisor/consumo/ordenes/019a3000-0003-7000-8000-000000000001/registrar",
       "version_lighthouse": "13.6.0",
-      "hora": "2026-10-30T23:12:13.666Z",
+      "hora": "2026-11-22T19:44:30.072Z",
       "puntuaciones": {
-        "performance": 100,
+        "performance": 99,
         "accessibility": 100,
         "best-practices": 100
       },
       "metricas": {
-        "fcp_ms": 39,
-        "lcp_ms": 642,
-        "tbt_ms": 85,
+        "fcp_ms": 79,
+        "lcp_ms": 670,
+        "tbt_ms": 132,
         "cls": 0.002,
-        "speed_index_ms": 328
+        "speed_index_ms": 585
       },
       "auditorias_fallidas": [
         {
           "categoria": "performance",
           "id": "total-blocking-time",
           "titulo": "Total Blocking Time",
-          "puntuacion": 0.99,
+          "puntuacion": 0.96,
           "peso": 30,
-          "valor": "90 ms",
+          "valor": "130 ms",
           "descripcion": null,
           "elementos": []
         }
@@ -226,44 +300,44 @@
       "corridas": [
         {
           "puntuaciones": {
+            "performance": 97,
+            "accessibility": 100,
+            "best-practices": 100
+          },
+          "metricas": {
+            "fcp_ms": 60,
+            "lcp_ms": 661,
+            "tbt_ms": 182,
+            "cls": 0.002,
+            "speed_index_ms": 629
+          }
+        },
+        {
+          "puntuaciones": {
             "performance": 99,
             "accessibility": 100,
             "best-practices": 100
           },
           "metricas": {
-            "fcp_ms": 39,
-            "lcp_ms": 642,
-            "tbt_ms": 116,
+            "fcp_ms": 79,
+            "lcp_ms": 670,
+            "tbt_ms": 132,
             "cls": 0.002,
-            "speed_index_ms": 359
+            "speed_index_ms": 585
           }
         },
         {
           "puntuaciones": {
-            "performance": 100,
+            "performance": 99,
             "accessibility": 100,
             "best-practices": 100
           },
           "metricas": {
-            "fcp_ms": 39,
-            "lcp_ms": 642,
-            "tbt_ms": 85,
+            "fcp_ms": 54,
+            "lcp_ms": 659,
+            "tbt_ms": 126,
             "cls": 0.002,
-            "speed_index_ms": 328
-          }
-        },
-        {
-          "puntuaciones": {
-            "performance": 100,
-            "accessibility": 100,
-            "best-practices": 100
-          },
-          "metricas": {
-            "fcp_ms": 45,
-            "lcp_ms": 644,
-            "tbt_ms": 89,
-            "cls": 0.002,
-            "speed_index_ms": 386
+            "speed_index_ms": 547
           }
         }
       ]
@@ -272,27 +346,27 @@
       "etiqueta": "Estado de sincronización",
       "url": "http://localhost:8788/sincronizacion",
       "version_lighthouse": "13.6.0",
-      "hora": "2026-10-30T23:12:48.009Z",
+      "hora": "2026-11-22T19:45:05.404Z",
       "puntuaciones": {
-        "performance": 100,
+        "performance": 98,
         "accessibility": 100,
         "best-practices": 100
       },
       "metricas": {
-        "fcp_ms": 40,
-        "lcp_ms": 643,
-        "tbt_ms": 83,
+        "fcp_ms": 52,
+        "lcp_ms": 652,
+        "tbt_ms": 179,
         "cls": 0.003,
-        "speed_index_ms": 297
+        "speed_index_ms": 559
       },
       "auditorias_fallidas": [
         {
           "categoria": "performance",
           "id": "total-blocking-time",
           "titulo": "Total Blocking Time",
-          "puntuacion": 0.99,
+          "puntuacion": 0.92,
           "peso": 30,
-          "valor": "80 ms",
+          "valor": "180 ms",
           "descripcion": null,
           "elementos": []
         }
@@ -300,78 +374,32 @@
       "corridas": [
         {
           "puntuaciones": {
-            "performance": 100,
+            "performance": 98,
             "accessibility": 100,
             "best-practices": 100
           },
           "metricas": {
-            "fcp_ms": 45,
-            "lcp_ms": 644,
-            "tbt_ms": 74,
+            "fcp_ms": 70,
+            "lcp_ms": 662,
+            "tbt_ms": 166,
             "cls": 0.003,
-            "speed_index_ms": 321
+            "speed_index_ms": 605
           }
         },
         {
           "puntuaciones": {
-            "performance": 100,
+            "performance": 98,
             "accessibility": 100,
             "best-practices": 100
           },
           "metricas": {
-            "fcp_ms": 40,
-            "lcp_ms": 643,
-            "tbt_ms": 83,
+            "fcp_ms": 52,
+            "lcp_ms": 652,
+            "tbt_ms": 179,
             "cls": 0.003,
-            "speed_index_ms": 297
+            "speed_index_ms": 559
           }
         },
-        {
-          "puntuaciones": {
-            "performance": 100,
-            "accessibility": 100,
-            "best-practices": 100
-          },
-          "metricas": {
-            "fcp_ms": 45,
-            "lcp_ms": 642,
-            "tbt_ms": 76,
-            "cls": 0.003,
-            "speed_index_ms": 347
-          }
-        }
-      ]
-    },
-    {
-      "etiqueta": "Jefe · Validación de consumos",
-      "url": "http://localhost:8788/jefe",
-      "version_lighthouse": "13.6.0",
-      "hora": "2026-10-30T23:13:23.139Z",
-      "puntuaciones": {
-        "performance": 100,
-        "accessibility": 100,
-        "best-practices": 100
-      },
-      "metricas": {
-        "fcp_ms": 44,
-        "lcp_ms": 642,
-        "tbt_ms": 77,
-        "cls": 0.036,
-        "speed_index_ms": 345
-      },
-      "auditorias_fallidas": [
-        {
-          "categoria": "performance",
-          "id": "total-blocking-time",
-          "titulo": "Total Blocking Time",
-          "puntuacion": 0.99,
-          "peso": 30,
-          "valor": "80 ms",
-          "descripcion": null,
-          "elementos": []
-        }
-      ],
-      "corridas": [
         {
           "puntuaciones": {
             "performance": 99,
@@ -379,68 +407,868 @@
             "best-practices": 100
           },
           "metricas": {
-            "fcp_ms": 38,
-            "lcp_ms": 641,
-            "tbt_ms": 92,
-            "cls": 0.036,
-            "speed_index_ms": 363
-          }
-        },
-        {
-          "puntuaciones": {
-            "performance": 100,
-            "accessibility": 100,
-            "best-practices": 100
-          },
-          "metricas": {
-            "fcp_ms": 44,
-            "lcp_ms": 642,
-            "tbt_ms": 77,
-            "cls": 0.036,
-            "speed_index_ms": 345
-          }
-        },
-        {
-          "puntuaciones": {
-            "performance": 100,
-            "accessibility": 100,
-            "best-practices": 100
-          },
-          "metricas": {
-            "fcp_ms": 46,
-            "lcp_ms": 642,
-            "tbt_ms": 91,
-            "cls": 0.036,
-            "speed_index_ms": 368
+            "fcp_ms": 56,
+            "lcp_ms": 653,
+            "tbt_ms": 131,
+            "cls": 0.003,
+            "speed_index_ms": 493
           }
         }
       ]
     },
     {
-      "etiqueta": "Admin · Usuarios",
-      "url": "http://localhost:8788/admin",
+      "etiqueta": "Coordinador · Órdenes de producción",
+      "url": "http://localhost:8788/coordinador",
       "version_lighthouse": "13.6.0",
-      "hora": "2026-10-30T23:13:58.641Z",
+      "hora": "2026-11-22T19:45:42.879Z",
       "puntuaciones": {
-        "performance": 100,
+        "performance": 98,
         "accessibility": 100,
         "best-practices": 100
       },
       "metricas": {
-        "fcp_ms": 41,
-        "lcp_ms": 642,
-        "tbt_ms": 86,
-        "cls": 0.002,
-        "speed_index_ms": 306
+        "fcp_ms": 61,
+        "lcp_ms": 674,
+        "tbt_ms": 159,
+        "cls": 0.004,
+        "speed_index_ms": 567
       },
       "auditorias_fallidas": [
         {
           "categoria": "performance",
           "id": "total-blocking-time",
           "titulo": "Total Blocking Time",
-          "puntuacion": 0.99,
+          "puntuacion": 0.94,
           "peso": 30,
-          "valor": "90 ms",
+          "valor": "160 ms",
+          "descripcion": null,
+          "elementos": []
+        }
+      ],
+      "corridas": [
+        {
+          "puntuaciones": {
+            "performance": 98,
+            "accessibility": 100,
+            "best-practices": 100
+          },
+          "metricas": {
+            "fcp_ms": 54,
+            "lcp_ms": 688,
+            "tbt_ms": 178,
+            "cls": 0.004,
+            "speed_index_ms": 592
+          }
+        },
+        {
+          "puntuaciones": {
+            "performance": 98,
+            "accessibility": 100,
+            "best-practices": 100
+          },
+          "metricas": {
+            "fcp_ms": 61,
+            "lcp_ms": 674,
+            "tbt_ms": 159,
+            "cls": 0.004,
+            "speed_index_ms": 567
+          }
+        },
+        {
+          "puntuaciones": {
+            "performance": 99,
+            "accessibility": 100,
+            "best-practices": 100
+          },
+          "metricas": {
+            "fcp_ms": 62,
+            "lcp_ms": 672,
+            "tbt_ms": 140,
+            "cls": 0.004,
+            "speed_index_ms": 568
+          }
+        }
+      ]
+    },
+    {
+      "etiqueta": "Coordinador · Nueva orden de producción",
+      "url": "http://localhost:8788/coordinador/produccion/nueva",
+      "version_lighthouse": "13.6.0",
+      "hora": "2026-11-22T19:46:18.495Z",
+      "puntuaciones": {
+        "performance": 98,
+        "accessibility": 100,
+        "best-practices": 100
+      },
+      "metricas": {
+        "fcp_ms": 56,
+        "lcp_ms": 680,
+        "tbt_ms": 159,
+        "cls": 0.004,
+        "speed_index_ms": 604
+      },
+      "auditorias_fallidas": [
+        {
+          "categoria": "performance",
+          "id": "total-blocking-time",
+          "titulo": "Total Blocking Time",
+          "puntuacion": 0.94,
+          "peso": 30,
+          "valor": "160 ms",
+          "descripcion": null,
+          "elementos": []
+        }
+      ],
+      "corridas": [
+        {
+          "puntuaciones": {
+            "performance": 98,
+            "accessibility": 100,
+            "best-practices": 100
+          },
+          "metricas": {
+            "fcp_ms": 61,
+            "lcp_ms": 683,
+            "tbt_ms": 151,
+            "cls": 0.004,
+            "speed_index_ms": 589
+          }
+        },
+        {
+          "puntuaciones": {
+            "performance": 98,
+            "accessibility": 100,
+            "best-practices": 100
+          },
+          "metricas": {
+            "fcp_ms": 56,
+            "lcp_ms": 680,
+            "tbt_ms": 159,
+            "cls": 0.004,
+            "speed_index_ms": 604
+          }
+        },
+        {
+          "puntuaciones": {
+            "performance": 98,
+            "accessibility": 100,
+            "best-practices": 100
+          },
+          "metricas": {
+            "fcp_ms": 59,
+            "lcp_ms": 684,
+            "tbt_ms": 166,
+            "cls": 0.004,
+            "speed_index_ms": 599
+          }
+        }
+      ]
+    },
+    {
+      "etiqueta": "Coordinador · Tablero de etapas",
+      "url": "http://localhost:8788/coordinador/tablero",
+      "version_lighthouse": "13.6.0",
+      "hora": "2026-11-22T19:46:54.053Z",
+      "puntuaciones": {
+        "performance": 95,
+        "accessibility": 100,
+        "best-practices": 100
+      },
+      "metricas": {
+        "fcp_ms": 50,
+        "lcp_ms": 700,
+        "tbt_ms": 183,
+        "cls": 0.096,
+        "speed_index_ms": 618
+      },
+      "auditorias_fallidas": [
+        {
+          "categoria": "performance",
+          "id": "total-blocking-time",
+          "titulo": "Total Blocking Time",
+          "puntuacion": 0.91,
+          "peso": 30,
+          "valor": "180 ms",
+          "descripcion": null,
+          "elementos": []
+        },
+        {
+          "categoria": "performance",
+          "id": "cumulative-layout-shift",
+          "titulo": "Cumulative Layout Shift",
+          "puntuacion": 0.9,
+          "peso": 25,
+          "valor": "0.096",
+          "descripcion": null,
+          "elementos": [
+            {
+              "url": null
+            }
+          ]
+        }
+      ],
+      "corridas": [
+        {
+          "puntuaciones": {
+            "performance": 94,
+            "accessibility": 100,
+            "best-practices": 100
+          },
+          "metricas": {
+            "fcp_ms": 67,
+            "lcp_ms": 734,
+            "tbt_ms": 204,
+            "cls": 0.096,
+            "speed_index_ms": 657
+          }
+        },
+        {
+          "puntuaciones": {
+            "performance": 95,
+            "accessibility": 100,
+            "best-practices": 100
+          },
+          "metricas": {
+            "fcp_ms": 50,
+            "lcp_ms": 700,
+            "tbt_ms": 183,
+            "cls": 0.096,
+            "speed_index_ms": 618
+          }
+        },
+        {
+          "puntuaciones": {
+            "performance": 95,
+            "accessibility": 100,
+            "best-practices": 100
+          },
+          "metricas": {
+            "fcp_ms": 54,
+            "lcp_ms": 688,
+            "tbt_ms": 171,
+            "cls": 0.096,
+            "speed_index_ms": 539
+          }
+        }
+      ]
+    },
+    {
+      "etiqueta": "Coordinador · Productos",
+      "url": "http://localhost:8788/coordinador/productos",
+      "version_lighthouse": "13.6.0",
+      "hora": "2026-11-22T19:47:29.555Z",
+      "puntuaciones": {
+        "performance": 98,
+        "accessibility": 100,
+        "best-practices": 100
+      },
+      "metricas": {
+        "fcp_ms": 66,
+        "lcp_ms": 699,
+        "tbt_ms": 168,
+        "cls": 0.025,
+        "speed_index_ms": 574
+      },
+      "auditorias_fallidas": [
+        {
+          "categoria": "performance",
+          "id": "total-blocking-time",
+          "titulo": "Total Blocking Time",
+          "puntuacion": 0.93,
+          "peso": 30,
+          "valor": "170 ms",
+          "descripcion": null,
+          "elementos": []
+        }
+      ],
+      "corridas": [
+        {
+          "puntuaciones": {
+            "performance": 98,
+            "accessibility": 100,
+            "best-practices": 100
+          },
+          "metricas": {
+            "fcp_ms": 57,
+            "lcp_ms": 677,
+            "tbt_ms": 154,
+            "cls": 0.025,
+            "speed_index_ms": 555
+          }
+        },
+        {
+          "puntuaciones": {
+            "performance": 98,
+            "accessibility": 100,
+            "best-practices": 100
+          },
+          "metricas": {
+            "fcp_ms": 66,
+            "lcp_ms": 699,
+            "tbt_ms": 168,
+            "cls": 0.025,
+            "speed_index_ms": 574
+          }
+        },
+        {
+          "puntuaciones": {
+            "performance": 98,
+            "accessibility": 100,
+            "best-practices": 100
+          },
+          "metricas": {
+            "fcp_ms": 59,
+            "lcp_ms": 693,
+            "tbt_ms": 162,
+            "cls": 0.025,
+            "speed_index_ms": 613
+          }
+        }
+      ]
+    },
+    {
+      "etiqueta": "Coordinador · Órdenes de compra",
+      "url": "http://localhost:8788/coordinador/ordenes-compra",
+      "version_lighthouse": "13.6.0",
+      "hora": "2026-11-22T19:48:17.381Z",
+      "puntuaciones": {
+        "performance": 98,
+        "accessibility": 100,
+        "best-practices": 100
+      },
+      "metricas": {
+        "fcp_ms": 54,
+        "lcp_ms": 673,
+        "tbt_ms": 156,
+        "cls": 0.007,
+        "speed_index_ms": 536
+      },
+      "auditorias_fallidas": [
+        {
+          "categoria": "performance",
+          "id": "total-blocking-time",
+          "titulo": "Total Blocking Time",
+          "puntuacion": 0.94,
+          "peso": 30,
+          "valor": "160 ms",
+          "descripcion": null,
+          "elementos": []
+        }
+      ],
+      "corridas": [
+        {
+          "puntuaciones": {
+            "performance": 98,
+            "accessibility": 100,
+            "best-practices": 100
+          },
+          "metricas": {
+            "fcp_ms": 57,
+            "lcp_ms": 672,
+            "tbt_ms": 152,
+            "cls": 0.007,
+            "speed_index_ms": 594
+          }
+        },
+        {
+          "puntuaciones": {
+            "performance": 99,
+            "accessibility": 100,
+            "best-practices": 100
+          },
+          "metricas": {
+            "fcp_ms": 55,
+            "lcp_ms": 669,
+            "tbt_ms": 145,
+            "cls": 0.007,
+            "speed_index_ms": 570
+          }
+        },
+        {
+          "puntuaciones": {
+            "performance": 98,
+            "accessibility": 100,
+            "best-practices": 100
+          },
+          "metricas": {
+            "fcp_ms": 54,
+            "lcp_ms": 673,
+            "tbt_ms": 156,
+            "cls": 0.007,
+            "speed_index_ms": 536
+          }
+        }
+      ]
+    },
+    {
+      "etiqueta": "Coordinador · Indicadores",
+      "url": "http://localhost:8788/coordinador/indicadores",
+      "version_lighthouse": "13.6.0",
+      "hora": "2026-11-22T19:48:40.503Z",
+      "puntuaciones": {
+        "performance": 98,
+        "accessibility": 100,
+        "best-practices": 100
+      },
+      "metricas": {
+        "fcp_ms": 58,
+        "lcp_ms": 677,
+        "tbt_ms": 154,
+        "cls": 0.007,
+        "speed_index_ms": 559
+      },
+      "auditorias_fallidas": [
+        {
+          "categoria": "performance",
+          "id": "total-blocking-time",
+          "titulo": "Total Blocking Time",
+          "puntuacion": 0.94,
+          "peso": 30,
+          "valor": "150 ms",
+          "descripcion": null,
+          "elementos": []
+        }
+      ],
+      "corridas": [
+        {
+          "puntuaciones": {
+            "performance": 98,
+            "accessibility": 100,
+            "best-practices": 100
+          },
+          "metricas": {
+            "fcp_ms": 60,
+            "lcp_ms": 683,
+            "tbt_ms": 160,
+            "cls": 0.007,
+            "speed_index_ms": 562
+          }
+        },
+        {
+          "puntuaciones": {
+            "performance": 98,
+            "accessibility": 100,
+            "best-practices": 100
+          },
+          "metricas": {
+            "fcp_ms": 58,
+            "lcp_ms": 677,
+            "tbt_ms": 154,
+            "cls": 0.007,
+            "speed_index_ms": 559
+          }
+        },
+        {
+          "puntuaciones": {
+            "performance": 98,
+            "accessibility": 100,
+            "best-practices": 100
+          },
+          "metricas": {
+            "fcp_ms": 71,
+            "lcp_ms": 673,
+            "tbt_ms": 164,
+            "cls": 0.007,
+            "speed_index_ms": 624
+          }
+        }
+      ]
+    },
+    {
+      "etiqueta": "Admin · Tablero general",
+      "url": "http://localhost:8788/admin",
+      "version_lighthouse": "13.6.0",
+      "hora": "2026-11-22T19:49:17.302Z",
+      "puntuaciones": {
+        "performance": 99,
+        "accessibility": 100,
+        "best-practices": 100
+      },
+      "metricas": {
+        "fcp_ms": 55,
+        "lcp_ms": 671,
+        "tbt_ms": 143,
+        "cls": 0.004,
+        "speed_index_ms": 486
+      },
+      "auditorias_fallidas": [
+        {
+          "categoria": "performance",
+          "id": "total-blocking-time",
+          "titulo": "Total Blocking Time",
+          "puntuacion": 0.95,
+          "peso": 30,
+          "valor": "140 ms",
+          "descripcion": null,
+          "elementos": []
+        }
+      ],
+      "corridas": [
+        {
+          "puntuaciones": {
+            "performance": 98,
+            "accessibility": 100,
+            "best-practices": 100
+          },
+          "metricas": {
+            "fcp_ms": 71,
+            "lcp_ms": 686,
+            "tbt_ms": 178,
+            "cls": 0.004,
+            "speed_index_ms": 592
+          }
+        },
+        {
+          "puntuaciones": {
+            "performance": 99,
+            "accessibility": 100,
+            "best-practices": 100
+          },
+          "metricas": {
+            "fcp_ms": 55,
+            "lcp_ms": 671,
+            "tbt_ms": 143,
+            "cls": 0.004,
+            "speed_index_ms": 486
+          }
+        },
+        {
+          "puntuaciones": {
+            "performance": 99,
+            "accessibility": 100,
+            "best-practices": 100
+          },
+          "metricas": {
+            "fcp_ms": 56,
+            "lcp_ms": 674,
+            "tbt_ms": 141,
+            "cls": 0.004,
+            "speed_index_ms": 533
+          }
+        }
+      ]
+    },
+    {
+      "etiqueta": "Admin · Cola de aprobación",
+      "url": "http://localhost:8788/admin/novedades",
+      "version_lighthouse": "13.6.0",
+      "hora": "2026-11-22T19:49:51.968Z",
+      "puntuaciones": {
+        "performance": 98,
+        "accessibility": 100,
+        "best-practices": 100
+      },
+      "metricas": {
+        "fcp_ms": 60,
+        "lcp_ms": 686,
+        "tbt_ms": 172,
+        "cls": 0.004,
+        "speed_index_ms": 588
+      },
+      "auditorias_fallidas": [
+        {
+          "categoria": "performance",
+          "id": "total-blocking-time",
+          "titulo": "Total Blocking Time",
+          "puntuacion": 0.92,
+          "peso": 30,
+          "valor": "170 ms",
+          "descripcion": null,
+          "elementos": []
+        }
+      ],
+      "corridas": [
+        {
+          "puntuaciones": {
+            "performance": 98,
+            "accessibility": 100,
+            "best-practices": 100
+          },
+          "metricas": {
+            "fcp_ms": 58,
+            "lcp_ms": 680,
+            "tbt_ms": 153,
+            "cls": 0.004,
+            "speed_index_ms": 530
+          }
+        },
+        {
+          "puntuaciones": {
+            "performance": 98,
+            "accessibility": 100,
+            "best-practices": 100
+          },
+          "metricas": {
+            "fcp_ms": 60,
+            "lcp_ms": 686,
+            "tbt_ms": 172,
+            "cls": 0.004,
+            "speed_index_ms": 588
+          }
+        },
+        {
+          "puntuaciones": {
+            "performance": 98,
+            "accessibility": 100,
+            "best-practices": 100
+          },
+          "metricas": {
+            "fcp_ms": 59,
+            "lcp_ms": 674,
+            "tbt_ms": 150,
+            "cls": 0.004,
+            "speed_index_ms": 541
+          }
+        }
+      ]
+    },
+    {
+      "etiqueta": "Admin · Correcciones",
+      "url": "http://localhost:8788/admin/correcciones",
+      "version_lighthouse": "13.6.0",
+      "hora": "2026-11-22T19:50:38.891Z",
+      "puntuaciones": {
+        "performance": 98,
+        "accessibility": 100,
+        "best-practices": 100
+      },
+      "metricas": {
+        "fcp_ms": 60,
+        "lcp_ms": 682,
+        "tbt_ms": 155,
+        "cls": 0.004,
+        "speed_index_ms": 553
+      },
+      "auditorias_fallidas": [
+        {
+          "categoria": "performance",
+          "id": "total-blocking-time",
+          "titulo": "Total Blocking Time",
+          "puntuacion": 0.94,
+          "peso": 30,
+          "valor": "160 ms",
+          "descripcion": null,
+          "elementos": []
+        }
+      ],
+      "corridas": [
+        {
+          "puntuaciones": {
+            "performance": 95,
+            "accessibility": 100,
+            "best-practices": 100
+          },
+          "metricas": {
+            "fcp_ms": 69,
+            "lcp_ms": 754,
+            "tbt_ms": 251,
+            "cls": 0.004,
+            "speed_index_ms": 693
+          }
+        },
+        {
+          "puntuaciones": {
+            "performance": 99,
+            "accessibility": 100,
+            "best-practices": 100
+          },
+          "metricas": {
+            "fcp_ms": 54,
+            "lcp_ms": 678,
+            "tbt_ms": 148,
+            "cls": 0.004,
+            "speed_index_ms": 522
+          }
+        },
+        {
+          "puntuaciones": {
+            "performance": 98,
+            "accessibility": 100,
+            "best-practices": 100
+          },
+          "metricas": {
+            "fcp_ms": 60,
+            "lcp_ms": 682,
+            "tbt_ms": 155,
+            "cls": 0.004,
+            "speed_index_ms": 553
+          }
+        }
+      ]
+    },
+    {
+      "etiqueta": "Admin · Historial",
+      "url": "http://localhost:8788/admin/historial",
+      "version_lighthouse": "13.6.0",
+      "hora": "2026-11-22T19:51:14.398Z",
+      "puntuaciones": {
+        "performance": 97,
+        "accessibility": 100,
+        "best-practices": 100
+      },
+      "metricas": {
+        "fcp_ms": 54,
+        "lcp_ms": 704,
+        "tbt_ms": 186,
+        "cls": 0.004,
+        "speed_index_ms": 603
+      },
+      "auditorias_fallidas": [
+        {
+          "categoria": "performance",
+          "id": "total-blocking-time",
+          "titulo": "Total Blocking Time",
+          "puntuacion": 0.91,
+          "peso": 30,
+          "valor": "190 ms",
+          "descripcion": null,
+          "elementos": []
+        }
+      ],
+      "corridas": [
+        {
+          "puntuaciones": {
+            "performance": 97,
+            "accessibility": 100,
+            "best-practices": 100
+          },
+          "metricas": {
+            "fcp_ms": 65,
+            "lcp_ms": 686,
+            "tbt_ms": 191,
+            "cls": 0.004,
+            "speed_index_ms": 577
+          }
+        },
+        {
+          "puntuaciones": {
+            "performance": 99,
+            "accessibility": 100,
+            "best-practices": 100
+          },
+          "metricas": {
+            "fcp_ms": 70,
+            "lcp_ms": 692,
+            "tbt_ms": 142,
+            "cls": 0.004,
+            "speed_index_ms": 581
+          }
+        },
+        {
+          "puntuaciones": {
+            "performance": 97,
+            "accessibility": 100,
+            "best-practices": 100
+          },
+          "metricas": {
+            "fcp_ms": 54,
+            "lcp_ms": 704,
+            "tbt_ms": 186,
+            "cls": 0.004,
+            "speed_index_ms": 603
+          }
+        }
+      ]
+    },
+    {
+      "etiqueta": "Admin · Usuarios",
+      "url": "http://localhost:8788/admin/usuarios",
+      "version_lighthouse": "13.6.0",
+      "hora": "2026-11-22T19:51:28.393Z",
+      "puntuaciones": {
+        "performance": 98,
+        "accessibility": 100,
+        "best-practices": 100
+      },
+      "metricas": {
+        "fcp_ms": 89,
+        "lcp_ms": 705,
+        "tbt_ms": 177,
+        "cls": 0.004,
+        "speed_index_ms": 746
+      },
+      "auditorias_fallidas": [
+        {
+          "categoria": "performance",
+          "id": "total-blocking-time",
+          "titulo": "Total Blocking Time",
+          "puntuacion": 0.92,
+          "peso": 30,
+          "valor": "180 ms",
+          "descripcion": null,
+          "elementos": []
+        }
+      ],
+      "corridas": [
+        {
+          "puntuaciones": {
+            "performance": 98,
+            "accessibility": 100,
+            "best-practices": 100
+          },
+          "metricas": {
+            "fcp_ms": 89,
+            "lcp_ms": 705,
+            "tbt_ms": 177,
+            "cls": 0.004,
+            "speed_index_ms": 746
+          }
+        },
+        {
+          "puntuaciones": {
+            "performance": 98,
+            "accessibility": 100,
+            "best-practices": 100
+          },
+          "metricas": {
+            "fcp_ms": 59,
+            "lcp_ms": 694,
+            "tbt_ms": 180,
+            "cls": 0.004,
+            "speed_index_ms": 704
+          }
+        },
+        {
+          "puntuaciones": {
+            "performance": 97,
+            "accessibility": 100,
+            "best-practices": 100
+          },
+          "metricas": {
+            "fcp_ms": 64,
+            "lcp_ms": 710,
+            "tbt_ms": 185,
+            "cls": 0.004,
+            "speed_index_ms": 761
+          }
+        }
+      ]
+    },
+    {
+      "etiqueta": "Admin · Validación de consumos",
+      "url": "http://localhost:8788/admin/validacion",
+      "version_lighthouse": "13.6.0",
+      "hora": "2026-11-22T19:52:37.425Z",
+      "puntuaciones": {
+        "performance": 98,
+        "accessibility": 100,
+        "best-practices": 100
+      },
+      "metricas": {
+        "fcp_ms": 52,
+        "lcp_ms": 692,
+        "tbt_ms": 165,
+        "cls": 0.036,
+        "speed_index_ms": 717
+      },
+      "auditorias_fallidas": [
+        {
+          "categoria": "performance",
+          "id": "total-blocking-time",
+          "titulo": "Total Blocking Time",
+          "puntuacion": 0.93,
+          "peso": 30,
+          "valor": "170 ms",
           "descripcion": null,
           "elementos": []
         }
@@ -453,39 +1281,39 @@
             "best-practices": 100
           },
           "metricas": {
-            "fcp_ms": 39,
-            "lcp_ms": 642,
-            "tbt_ms": 79,
-            "cls": 0.002,
-            "speed_index_ms": 312
+            "fcp_ms": 55,
+            "lcp_ms": 659,
+            "tbt_ms": 90,
+            "cls": 0.036,
+            "speed_index_ms": 681
           }
         },
         {
           "puntuaciones": {
-            "performance": 100,
+            "performance": 98,
             "accessibility": 100,
             "best-practices": 100
           },
           "metricas": {
-            "fcp_ms": 41,
-            "lcp_ms": 642,
-            "tbt_ms": 86,
-            "cls": 0.002,
-            "speed_index_ms": 306
+            "fcp_ms": 67,
+            "lcp_ms": 710,
+            "tbt_ms": 178,
+            "cls": 0.014,
+            "speed_index_ms": 764
           }
         },
         {
           "puntuaciones": {
-            "performance": 100,
+            "performance": 98,
             "accessibility": 100,
             "best-practices": 100
           },
           "metricas": {
-            "fcp_ms": 42,
-            "lcp_ms": 643,
-            "tbt_ms": 76,
-            "cls": 0.002,
-            "speed_index_ms": 293
+            "fcp_ms": 52,
+            "lcp_ms": 692,
+            "tbt_ms": 165,
+            "cls": 0.036,
+            "speed_index_ms": 717
           }
         }
       ]
