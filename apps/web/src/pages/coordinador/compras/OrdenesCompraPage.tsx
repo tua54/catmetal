@@ -78,7 +78,7 @@ export function OrdenesCompraPage() {
               </div>
               <EnlaceBoton
                 to={`/coordinador/ordenes-compra/${o.id}`}
-                aria-label={`Ver la orden de compra ${o.numero}`}
+                aria-label={`Ver detalle de la orden de compra ${o.numero}`}
               >
                 Ver detalle
               </EnlaceBoton>

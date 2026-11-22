@@ -81,10 +81,9 @@ describe('lista de órdenes de producción', () => {
     expect(primera).toHaveTextContent('40 en proceso');
     expect(primera).not.toHaveTextContent('Vencida');
     expect(within(lista).getByRole('listitem', { name: /LOTE-002/ })).toHaveTextContent('Vencida');
-    expect(within(primera).getByRole('link', { name: /Ver la orden LOTE-001/ })).toHaveAttribute(
-      'href',
-      expect.stringMatching(/^\/coordinador\/produccion\//),
-    );
+    expect(
+      within(primera).getByRole('link', { name: /Ver detalle de la orden LOTE-001/ }),
+    ).toHaveAttribute('href', expect.stringMatching(/^\/coordinador\/produccion\//));
     // Por defecto, solo las abiertas; la pantalla avisa que necesita conexión.
     expect(servidor.peticionesA('GET', '/mfg-orders')[0]?.query.get('estado')).toBe('abierta');
     expect(screen.getByText(/necesita conexión/i)).toBeInTheDocument();

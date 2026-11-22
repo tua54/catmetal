@@ -30,8 +30,13 @@ export function crearApiCompras(api: ClienteApi = clienteApi) {
       return api.peticion<DetalleOrdenCompra>(`/purchase-orders/${encodeURIComponent(id)}`);
     },
 
-    crear(datos: CrearOrdenCompra): Promise<OrdenCompra> {
-      return api.peticion<OrdenCompra>('/purchase-orders', { metodo: 'POST', cuerpo: datos });
+    async crear(datos: CrearOrdenCompra): Promise<OrdenCompra> {
+      // El servidor responde `{ orden_compra }`: se desenvuelve aquí para que la UI reciba la orden.
+      const respuesta = await api.peticion<{ orden_compra: OrdenCompra }>('/purchase-orders', {
+        metodo: 'POST',
+        cuerpo: datos,
+      });
+      return respuesta.orden_compra;
     },
 
     /** Sube los bytes del PDF declarado al crear la orden. */

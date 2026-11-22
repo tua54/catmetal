@@ -25,7 +25,7 @@ function Cifra({ etiqueta, valor, alerta }: { etiqueta: string; valor: string; a
       aria-label={etiqueta}
       className={`rounded-lg border px-4 py-3 ${alerta ? 'border-warning-500 bg-warning-100/40' : 'border-line-200 bg-surface-50'}`}
     >
-      <p className="text-sm text-ink-500">{etiqueta}</p>
+      <p className={`text-sm ${alerta ? 'text-ink-700' : 'text-ink-500'}`}>{etiqueta}</p>
       <p className="cifras text-2xl font-bold text-ink-950">{valor}</p>
     </li>
   );

@@ -142,7 +142,7 @@ export function OrdenesProduccionPage() {
               <div>
                 <Link
                   to={`/coordinador/produccion/${orden.id}`}
-                  aria-label={`Ver la orden ${orden.codigo}`}
+                  aria-label={`Ver detalle de la orden ${orden.codigo}`}
                   className="inline-flex min-h-11 items-center text-base font-semibold text-brand-600 underline underline-offset-4"
                 >
                   Ver detalle

@@ -179,7 +179,7 @@ describe('crear', () => {
       expect(datos.lineas).toMatchObject([
         { product_id: PRODUCTO.id, cantidad: 40, unidad: 'und', precio_unitario: 12500 },
       ]);
-      return json(NUEVA, 201);
+      return json({ orden_compra: NUEVA }, 201);
     });
     servidor.en('PUT', `/purchase-orders/${NUEVA.id}/pdf`, () =>
       json({ ...NUEVA, pdf_subido: true }),
@@ -201,7 +201,7 @@ describe('crear', () => {
   });
 
   it('crea sin PDF: no declara metadatos ni sube nada', async () => {
-    servidor.en('POST', '/purchase-orders', () => json(NUEVA, 201));
+    servidor.en('POST', '/purchase-orders', () => json({ orden_compra: NUEVA }, 201));
     servidor.en('GET', `/purchase-orders/${NUEVA.id}`, () =>
       json(detalleCompra(NUEVA, [lineaCompra()])),
     );
@@ -234,7 +234,7 @@ describe('crear', () => {
 
   it('si la subida del PDF falla ofrece reintentar y entonces continúa', async () => {
     let intentos = 0;
-    servidor.en('POST', '/purchase-orders', () => json(NUEVA, 201));
+    servidor.en('POST', '/purchase-orders', () => json({ orden_compra: NUEVA }, 201));
     servidor.en('PUT', `/purchase-orders/${NUEVA.id}/pdf`, () => {
       intentos += 1;
       return intentos === 1 ? errorApi('ERROR_INTERNO') : json({ ...NUEVA, pdf_subido: true });
@@ -255,7 +255,7 @@ describe('crear', () => {
   });
 
   it('409 EVIDENCIA_YA_SUBIDA cuenta como PDF ya subido', async () => {
-    servidor.en('POST', '/purchase-orders', () => json(NUEVA, 201));
+    servidor.en('POST', '/purchase-orders', () => json({ orden_compra: NUEVA }, 201));
     servidor.en('PUT', `/purchase-orders/${NUEVA.id}/pdf`, () => errorApi('EVIDENCIA_YA_SUBIDA'));
     servidor.en('GET', `/purchase-orders/${NUEVA.id}`, () =>
       json(detalleCompra({ ...NUEVA, pdf_subido: true }, [lineaCompra()])),
