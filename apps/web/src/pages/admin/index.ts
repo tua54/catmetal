@@ -4,3 +4,8 @@ export { AsignacionesPage } from './AsignacionesPage';
 export { MaterialesPage } from './MaterialesPage';
 export { ToleranciaPage } from './ToleranciaPage';
 export { UsuariosPage } from './UsuariosPage';
+// Producción por etapas (v2, F4.3):
+export { ColaAprobacionPage } from './produccion/ColaAprobacionPage';
+export { CorreccionesPage } from './produccion/CorreccionesPage';
+export { HistorialPage } from './produccion/HistorialPage';
+export { TableroGeneralPage } from './produccion/TableroGeneralPage';

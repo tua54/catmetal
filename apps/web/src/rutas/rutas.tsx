@@ -358,7 +358,7 @@ export function crearRutas({ diseno }: OpcionesRutas): RouteObject[] {
                       element: <RequiereArea area="admin" />,
                       handle: {
                         titulo: 'Administración',
-                        subtitulo: 'Usuarios, materiales, asignaciones y tolerancia',
+                        subtitulo: 'Producción, aprobaciones, correcciones y usuarios',
                       } satisfies HandleRuta,
                       // Pantallas del admin en su propio fragmento (carga diferida por rol). Trabajan
                       // contra el servidor: sin conexión explican que la necesitan.
@@ -372,11 +372,84 @@ export function crearRutas({ diseno }: OpcionesRutas): RouteObject[] {
                               index: true,
                               handle: {
                                 titulo: 'Administración',
+                                subtitulo: 'Tablero general de producción',
+                              } satisfies HandleRuta,
+                              lazy: async () => ({
+                                Component: (await import('../pages/admin')).TableroGeneralPage,
+                              }),
+                            },
+                            {
+                              element: <RequierePermiso permiso="novedades.decidir" />,
+                              children: [
+                                {
+                                  path: 'novedades',
+                                  handle: {
+                                    titulo: 'Administración',
+                                    subtitulo: 'Aprobación de novedades',
+                                  } satisfies HandleRuta,
+                                  lazy: async () => ({
+                                    Component: (await import('../pages/admin')).ColaAprobacionPage,
+                                  }),
+                                },
+                              ],
+                            },
+                            {
+                              element: <RequierePermiso permiso="correcciones.registrar" />,
+                              children: [
+                                {
+                                  path: 'correcciones',
+                                  handle: {
+                                    titulo: 'Administración',
+                                    subtitulo: 'Correcciones',
+                                  } satisfies HandleRuta,
+                                  lazy: async () => ({
+                                    Component: (await import('../pages/admin')).CorreccionesPage,
+                                  }),
+                                },
+                              ],
+                            },
+                            {
+                              element: <RequierePermiso permiso="auditoria.ver_todo" />,
+                              children: [
+                                {
+                                  path: 'historial',
+                                  handle: {
+                                    titulo: 'Administración',
+                                    subtitulo: 'Historial',
+                                  } satisfies HandleRuta,
+                                  lazy: async () => ({
+                                    Component: (await import('../pages/admin')).HistorialPage,
+                                  }),
+                                },
+                              ],
+                            },
+                            {
+                              path: 'usuarios',
+                              handle: {
+                                titulo: 'Administración',
                                 subtitulo: 'Usuarios',
                               } satisfies HandleRuta,
                               lazy: async () => ({
                                 Component: (await import('../pages/admin')).UsuariosPage,
                               }),
+                            },
+                            {
+                              // Detalle de una orden de producción en solo lectura (GET /mfg-orders/:id):
+                              // la misma pantalla del coordinador, sin su permiso de gestión.
+                              element: <RequierePermiso permiso="produccion.ver" />,
+                              children: [
+                                {
+                                  path: 'ordenes/:id',
+                                  handle: {
+                                    titulo: 'Detalle de orden',
+                                    subtitulo: 'Administración · Solo lectura',
+                                  } satisfies HandleRuta,
+                                  lazy: async () => ({
+                                    Component: (await import('../pages/coordinador'))
+                                      .DetalleOrdenProduccionPage,
+                                  }),
+                                },
+                              ],
                             },
                             {
                               path: 'materiales',

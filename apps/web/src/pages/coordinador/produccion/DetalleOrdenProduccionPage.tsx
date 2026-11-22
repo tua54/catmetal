@@ -7,7 +7,7 @@ import {
 } from '@catmetal/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
-import { Link, useParams } from 'react-router';
+import { Link, useLocation, useParams } from 'react-router';
 import { useSesion } from '../../../auth';
 import { useSubtituloBarra } from '../../../app/encabezado';
 import { Boton, EstadoVacio, IconoAdvertencia, Tarjeta, useAvisos } from '../../../components/ui';
@@ -115,10 +115,12 @@ function Subordenes({
   padre,
   todas,
   nivel,
+  base,
 }: {
   padre: string;
   todas: readonly OrdenProduccion[];
   nivel: number;
+  base: string;
 }) {
   const hijas = todas.filter((o) => o.parent_id === padre);
   if (hijas.length === 0) {
@@ -135,14 +137,14 @@ function Subordenes({
     >
       {hijas.map((h) => (
         <li key={h.id}>
-          <Link to={`/coordinador/produccion/${h.id}`} className={CLASE_ENLACE}>
+          <Link to={`${base}/${h.id}`} className={CLASE_ENLACE}>
             {h.codigo}
           </Link>{' '}
           <span className="cifras text-[0.9375rem] text-ink-700">
             · {formatearCantidad(h.cantidad)} {h.cantidad === 1 ? 'pieza' : 'piezas'} ·{' '}
             {h.estado === 'abierta' ? 'Abierta' : 'Cerrada'} · Ruta {etiquetaRuta(h.ruta)}
           </span>
-          <Subordenes padre={h.id} todas={todas} nivel={nivel + 1} />
+          <Subordenes padre={h.id} todas={todas} nivel={nivel + 1} base={base} />
         </li>
       ))}
     </ul>
@@ -156,6 +158,10 @@ function Subordenes({
  */
 export function DetalleOrdenProduccionPage() {
   const { id = '' } = useParams();
+  // El admin abre la misma pantalla en solo lectura desde /admin/ordenes/:id (sin permiso de
+  // gestión: no ve la recepción), con los enlaces dentro de su propia área.
+  const esAdmin = useLocation().pathname.startsWith('/admin');
+  const base = esAdmin ? '/admin/ordenes' : '/coordinador/produccion';
   const enLinea = useEnLinea();
   const queryClient = useQueryClient();
   const avisos = useAvisos();
@@ -181,8 +187,8 @@ export function DetalleOrdenProduccionPage() {
   );
 
   const volver = (
-    <Link to="/coordinador" className={CLASE_ENLACE}>
-      ← Órdenes de producción
+    <Link to={esAdmin ? '/admin' : '/coordinador'} className={CLASE_ENLACE}>
+      {esAdmin ? '← Tablero general' : '← Órdenes de producción'}
     </Link>
   );
 
@@ -281,7 +287,7 @@ export function DetalleOrdenProduccionPage() {
           )}
           {orden.parent_id !== null && (
             <Dato etiqueta="Origen">
-              <Link to={`/coordinador/produccion/${orden.parent_id}`} className={CLASE_ENLACE}>
+              <Link to={`${base}/${orden.parent_id}`} className={CLASE_ENLACE}>
                 Orden de la que nace
               </Link>
             </Dato>
@@ -366,7 +372,7 @@ export function DetalleOrdenProduccionPage() {
             Esta orden no tiene subórdenes. Nacen solas cuando el administrador aprueba un rechazo.
           </p>
         ) : (
-          <Subordenes padre={orden.id} todas={subordenes} nivel={0} />
+          <Subordenes padre={orden.id} todas={subordenes} nivel={0} base={base} />
         )}
       </Tarjeta>
 

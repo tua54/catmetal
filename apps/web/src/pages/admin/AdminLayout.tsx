@@ -4,7 +4,15 @@ import { cx } from '../../components/ui/clases';
 import { useEnLinea } from '../../features/admin/formularios';
 
 const SECCIONES = [
-  { ruta: '/admin', texto: 'Usuarios', exacta: true },
+  { ruta: '/admin', texto: 'Tablero general', exacta: true },
+  { ruta: '/admin/novedades', texto: 'Aprobaciones', exacta: false },
+  { ruta: '/admin/correcciones', texto: 'Correcciones', exacta: false },
+  { ruta: '/admin/historial', texto: 'Historial', exacta: false },
+  { ruta: '/admin/usuarios', texto: 'Usuarios', exacta: false },
+  // Pantallas del coordinador que el admin ve en solo lectura: se enlazan, no se duplican.
+  { ruta: '/coordinador/ordenes-compra', texto: 'Órdenes de compra', exacta: false },
+  { ruta: '/coordinador/indicadores', texto: 'Indicadores', exacta: false },
+  // Módulo de consumo de materia prima (v1): acceso secundario, fuera del flujo principal.
   { ruta: '/admin/materiales', texto: 'Materiales', exacta: false },
   { ruta: '/admin/asignaciones', texto: 'Asignaciones', exacta: false },
   { ruta: '/admin/tolerancia', texto: 'Tolerancia', exacta: false },

@@ -76,7 +76,8 @@ describe('Administración · navegación y conexión', () => {
       await screen.findByRole('heading', { level: 1, name: 'Administración' }),
     ).toBeInTheDocument();
     const nav = screen.getByRole('navigation', { name: 'Secciones de administración' });
-    expect(within(nav).getByRole('link', { name: 'Usuarios' })).toHaveAttribute(
+    // Desde la F4.3 el inicio del admin es el tablero general; los usuarios están en /admin/usuarios.
+    expect(within(nav).getByRole('link', { name: 'Tablero general' })).toHaveAttribute(
       'aria-current',
       'page',
     );
@@ -133,7 +134,7 @@ describe('Administración · usuarios', () => {
       });
     }
     const usuario = userEvent.setup();
-    renderizarApp('/admin');
+    renderizarApp('/admin/usuarios');
 
     const lista = await listaDe('Usuarios');
     expect(within(lista).getAllByRole('listitem')).toHaveLength(50);
@@ -162,7 +163,7 @@ describe('Administración · usuarios', () => {
     await entrarComoAdmin();
     servidor.agregarUsuario({ nombre: 'Ana Gómez', email: 'ana@catmetal.co', rol: 'supervisor' });
     const usuario = userEvent.setup();
-    renderizarApp('/admin');
+    renderizarApp('/admin/usuarios');
     await listaDe('Usuarios');
 
     await usuario.click(screen.getByRole('button', { name: 'Crear usuario' }));
@@ -212,7 +213,7 @@ describe('Administración · usuarios', () => {
     await entrarComoAdmin();
     const ana = servidor.agregarUsuario({ nombre: 'Ana Gómez', rol: 'supervisor' });
     const usuario = userEvent.setup();
-    renderizarApp('/admin');
+    renderizarApp('/admin/usuarios');
     await listaDe('Usuarios');
 
     await usuario.click(screen.getByRole('button', { name: 'Desactivar a Ana Gómez' }));
@@ -235,7 +236,7 @@ describe('Administración · usuarios', () => {
   it('último admin: el servidor lo impide y la pantalla lo explica', async () => {
     await entrarComoAdmin();
     const usuario = userEvent.setup();
-    renderizarApp('/admin');
+    renderizarApp('/admin/usuarios');
     await listaDe('Usuarios');
 
     await usuario.click(screen.getByRole('button', { name: 'Desactivar a Carla Díaz' }));
@@ -264,7 +265,7 @@ describe('Administración · usuarios', () => {
       bloqueado_hasta: new Date(Date.now() + 10 * 60_000).toISOString(),
     });
     const usuario = userEvent.setup();
-    renderizarApp('/admin');
+    renderizarApp('/admin/usuarios');
     const lista = await listaDe('Usuarios');
     const fila = within(lista).getByText('Beto Ruiz').closest('li') as HTMLElement;
     expect(within(fila).getByText(/^Bloqueado hasta /)).toBeInTheDocument();
@@ -288,7 +289,7 @@ describe('Administración · usuarios', () => {
     await entrarComoAdmin();
     const ana = servidor.agregarUsuario({ nombre: 'Ana Gómez', rol: 'supervisor' });
     const usuario = userEvent.setup();
-    renderizarApp('/admin');
+    renderizarApp('/admin/usuarios');
     await listaDe('Usuarios');
 
     await usuario.click(screen.getByRole('button', { name: 'Editar a Ana Gómez' }));
@@ -320,7 +321,7 @@ describe('Administración · usuarios', () => {
     await entrarComoAdmin();
     servidor.agregarUsuario({ nombre: 'Ana Gómez', rol: 'supervisor' });
     const usuario = userEvent.setup();
-    renderizarApp('/admin');
+    renderizarApp('/admin/usuarios');
     await listaDe('Usuarios');
     const lecturas = servidor.peticionesA('GET', '/users').length;
 
