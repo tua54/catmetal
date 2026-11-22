@@ -250,6 +250,81 @@ export function crearRutas({ diseno }: OpcionesRutas): RouteObject[] {
                               ],
                             },
                             {
+                              element: <RequierePermiso permiso="productos.gestionar" />,
+                              children: [
+                                {
+                                  path: 'productos/importar',
+                                  handle: {
+                                    titulo: 'Importar productos',
+                                    subtitulo: 'Coordinación de logística · Requiere conexión',
+                                  } satisfies HandleRuta,
+                                  lazy: async () => ({
+                                    Component: (await import('../pages/coordinador'))
+                                      .ImportarProductosPage,
+                                  }),
+                                },
+                              ],
+                            },
+                            {
+                              element: <RequierePermiso permiso="ordenes_compra.gestionar" />,
+                              children: [
+                                {
+                                  path: 'ordenes-compra/nueva',
+                                  handle: {
+                                    titulo: 'Nueva orden de compra',
+                                    subtitulo: 'Coordinación de logística · Requiere conexión',
+                                  } satisfies HandleRuta,
+                                  lazy: async () => ({
+                                    Component: (await import('../pages/coordinador'))
+                                      .NuevaOrdenCompraPage,
+                                  }),
+                                },
+                              ],
+                            },
+                            {
+                              element: <RequierePermiso permiso="ordenes_compra.ver" />,
+                              children: [
+                                {
+                                  path: 'ordenes-compra',
+                                  handle: {
+                                    titulo: 'Órdenes de compra',
+                                    subtitulo: 'Coordinación de logística · Requiere conexión',
+                                  } satisfies HandleRuta,
+                                  lazy: async () => ({
+                                    Component: (await import('../pages/coordinador'))
+                                      .OrdenesCompraPage,
+                                  }),
+                                },
+                                {
+                                  path: 'ordenes-compra/:id',
+                                  handle: {
+                                    titulo: 'Detalle de orden de compra',
+                                    subtitulo: 'Coordinación de logística · Requiere conexión',
+                                  } satisfies HandleRuta,
+                                  lazy: async () => ({
+                                    Component: (await import('../pages/coordinador'))
+                                      .DetalleOrdenCompraPage,
+                                  }),
+                                },
+                              ],
+                            },
+                            {
+                              element: <RequierePermiso permiso="indicadores.ver" />,
+                              children: [
+                                {
+                                  path: 'indicadores',
+                                  handle: {
+                                    titulo: 'Indicadores de producción',
+                                    subtitulo: 'Coordinación de logística · Solo lectura',
+                                  } satisfies HandleRuta,
+                                  lazy: async () => ({
+                                    Component: (await import('../pages/coordinador'))
+                                      .IndicadoresPage,
+                                  }),
+                                },
+                              ],
+                            },
+                            {
                               path: 'ordenes',
                               children: [
                                 {

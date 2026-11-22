@@ -6,6 +6,7 @@ import {
   Boton,
   Campo,
   DialogoConfirmacion,
+  EnlaceBoton,
   EstadoVacio,
   SelectCorto,
   Tarjeta,
@@ -223,9 +224,12 @@ export function ProductosPage() {
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold text-ink-950">Productos</h1>
-        <Boton onClick={() => setAccion({ tipo: 'crear' })} disabled={!enLinea}>
-          Crear producto
-        </Boton>
+        <div className="flex flex-wrap gap-3">
+          <EnlaceBoton to="/coordinador/productos/importar">Importar desde Excel o CSV</EnlaceBoton>
+          <Boton onClick={() => setAccion({ tipo: 'crear' })} disabled={!enLinea}>
+            Crear producto
+          </Boton>
+        </div>
       </div>
       <p className="text-base text-ink-700">
         Esta pantalla necesita conexión: los cambios se guardan directamente en el servidor. Los

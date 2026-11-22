@@ -32,6 +32,18 @@ const SECCIONES: readonly Seccion[] = [
     prefijos: ['/coordinador/productos'],
     permiso: 'productos.gestionar',
   },
+  {
+    ruta: '/coordinador/ordenes-compra',
+    texto: 'Órdenes de compra',
+    prefijos: ['/coordinador/ordenes-compra'],
+    permiso: 'ordenes_compra.ver',
+  },
+  {
+    ruta: '/coordinador/indicadores',
+    texto: 'Indicadores',
+    prefijos: ['/coordinador/indicadores'],
+    permiso: 'indicadores.ver',
+  },
   // El módulo de consumo de materia prima se conserva, fuera del flujo principal (ADR 0031).
   {
     ruta: '/coordinador/ordenes',

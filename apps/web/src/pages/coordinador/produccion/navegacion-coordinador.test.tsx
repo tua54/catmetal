@@ -28,6 +28,15 @@ const PANTALLAS_NUEVAS = [
   '/coordinador/produccion/nueva',
   '/coordinador/tablero',
   '/coordinador/productos',
+  '/coordinador/productos/importar',
+  '/coordinador/ordenes-compra/nueva',
+];
+
+// Solo lectura para el admin (ordenes_compra.ver, indicadores.ver); el supervisor no las ve.
+const PANTALLAS_DE_LECTURA = [
+  '/coordinador/ordenes-compra',
+  '/coordinador/ordenes-compra/019a0000-0000-7000-8000-000000000001',
+  '/coordinador/indicadores',
 ];
 
 describe('navegación del coordinador', () => {
@@ -47,6 +56,8 @@ describe('navegación del coordinador', () => {
       'Órdenes de producción',
       'Tablero de etapas y rechazos',
       'Productos',
+      'Órdenes de compra',
+      'Indicadores',
       'Consumo de materia prima',
     ]);
     expect(within(nav).getByRole('link', { name: 'Órdenes de producción' })).toHaveAttribute(
@@ -81,6 +92,14 @@ describe('navegación del coordinador', () => {
 
 describe('permisos de las pantallas nuevas', () => {
   it.each(PANTALLAS_NUEVAS)('el supervisor no entra a %s', async (ruta) => {
+    await entrarSinConexion('supervisor');
+    renderizarApp(ruta);
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'No tiene acceso a esta pantalla' }),
+    ).toBeInTheDocument();
+  });
+
+  it.each(PANTALLAS_DE_LECTURA)('el supervisor no entra a %s (lectura)', async (ruta) => {
     await entrarSinConexion('supervisor');
     renderizarApp(ruta);
     expect(
