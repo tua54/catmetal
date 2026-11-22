@@ -394,3 +394,7 @@ Todo lo de esta sección se hace **a mano por el equipo humano**: la sesión de 
 ### 13.4 Restaurar un backup anterior a la v2
 
 Un backup de la v1 (rol `jefe`) se restaura sobre una base en la migración 0009 y después se aplican 0010–0012 (la 0010 remapea los roles con su auditoría). La restauración exige que la base de destino esté en la misma migración que el backup (§9.2); no existe migración inversa: el único retroceso es Time Travel al bookmark anterior a la 0010 (§9.1).
+
+### 13.5 Contenido de los backups (riesgo aceptado, S-v2-06)
+
+El backup diario del cron incluye `users.password_hash` (PBKDF2), `refresh_tokens.token_hash` (HMAC) y las claves de R2 de fotos y PDF. Va a un bucket R2 **privado y separado**, con expiración a 90 días. Quien pueda leerlo tiene esos hashes: restrinja el acceso al bucket de backups al equipo de operación y trate su descarga como un dato sensible. Los refresh tokens se revocan al restaurar (§13.1, paso 3).

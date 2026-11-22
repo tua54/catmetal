@@ -710,3 +710,58 @@ export function sentenciaDependiente(
     .prepare(`${texto.slice(0, -MARCADOR_CONDICION.length)}${condicion.sql}`)
     .bind(...parametros, ...condicion.parametros);
 }
+
+const JSON_PRODUCTO_AUDITADO = `json_object('id', p.id, 'codigo', p.codigo, 'cliente', p.cliente,
+  'descripcion', p.descripcion, 'material', p.material, 'peso_kg', p.peso_kg,
+  'ruta_habitual', p.ruta_habitual, 'activo', json(CASE WHEN p.activo = 1 THEN 'true' ELSE 'false' END),
+  'version', p.version, 'creado_por', p.creado_por, 'created_at', p.created_at,
+  'updated_at', p.updated_at)`;
+
+/** UUID con forma de v4 generado en SQL (las filas de auditoría por conjuntos no pasan por JS). */
+const UUID_SQL = `lower(substr(hex(randomblob(4)),1,8) || '-' || substr(hex(randomblob(2)),1,4) || '-4' ||
+  substr(hex(randomblob(2)),2,3) || '-a' || substr(hex(randomblob(2)),2,3) || '-' || hex(randomblob(6)))`;
+
+/**
+ * Auditoría POR CONJUNTOS de los productos que escribió la importación (ADR 0035, AR-04): una fila
+ * `audit_log` por cada producto con la `escritura_id` dada, en una sola sentencia, condicionada a la
+ * marca del lote. Con `loteId` (ediciones) el "antes" sale de los cambios guardados en la vista previa
+ * (`import_rows.cambios_json`) y de la versión anterior; sin él (altas), no hay "antes".
+ */
+export function auditoriaDeProductosImportados(
+  ctx: {
+    db: D1Database;
+    actor: { id: string };
+    deviceId: string | null;
+    ahora: string;
+    alertaReloj: boolean;
+  },
+  condicion: CondicionDeEscritura,
+  opciones: { accion: string; marcaProductos: string; loteId: string | null },
+): D1PreparedStatement {
+  const conLote = opciones.loteId !== null;
+  const antes = conLote
+    ? `json_patch(json_object('version', p.version - 1),
+         COALESCE((SELECT json_group_object(c.key, json_extract(c.value, '$.antes'))
+                   FROM json_each(r.cambios_json) AS c), '{}'))`
+    : 'NULL';
+  return sentenciaDependiente(
+    ctx.db,
+    `INSERT INTO audit_log (${COLUMNAS_INSERT})
+     SELECT ${UUID_SQL}, 'products', p.id, ?, NULL, ?, ?, ${antes}, ${JSON_PRODUCTO_AUDITADO}, NULL,
+       ?, ?, ?, ?
+     FROM products AS p ${conLote ? 'JOIN import_rows AS r ON r.product_id = p.id AND r.batch_id = ?' : ''}
+     WHERE p.escritura_id = ? AND ${MARCADOR_CONDICION}`,
+    [
+      opciones.accion,
+      ctx.actor.id,
+      ctx.deviceId,
+      ctx.ahora,
+      ctx.alertaReloj ? 1 : 0,
+      ctx.ahora,
+      ctx.ahora,
+      ...(conLote ? [opciones.loteId as string] : []),
+      opciones.marcaProductos,
+    ],
+    condicion,
+  );
+}

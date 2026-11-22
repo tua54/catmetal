@@ -81,7 +81,11 @@ export function crearRutasFotosNovedadEtapa(): Hono<AppEnv> {
       const foto = await buscarFotoNovedadEtapa(c.env.DB, c.req.valid('param').id);
       const objeto =
         foto !== null && foto.subido === 1 ? await c.env.EVIDENCE.get(foto.storage_key) : null;
-      if (foto === null || objeto === null) {
+      // Un supervisor solo ve las fotos de sus propias novedades (S-v2-02): las ajenas, como si no
+      // existieran.
+      const { userId, rol } = c.get('sesion');
+      const ajena = foto !== null && rol === 'supervisor' && foto.novedad_reportada_por !== userId;
+      if (foto === null || objeto === null || ajena) {
         throw new ErrorApi('NO_ENCONTRADO');
       }
       return new Response(objeto.body, {

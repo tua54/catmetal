@@ -38,8 +38,20 @@ export function crearRutasOrdenesProduccion(): Hono<AppEnv> {
     async (c) => c.json(await listarOrdenesProduccion(c.env.DB, c.req.valid('query'))),
   );
 
-  rutas.get('/:id', requierePermiso('produccion.ver'), validar('param', idParamSchema), async (c) =>
-    c.json(await detalleOrdenProduccion(c.env.DB, c.req.valid('param').id)),
+  rutas.get(
+    '/:id',
+    requierePermiso('produccion.ver'),
+    validar('param', idParamSchema),
+    async (c) => {
+      const { actor } = contextoDesdeHono(c);
+      return c.json(
+        await detalleOrdenProduccion(
+          c.env.DB,
+          c.req.valid('param').id,
+          actor.rol === 'supervisor' ? actor.id : null,
+        ),
+      );
+    },
   );
 
   rutas.post(

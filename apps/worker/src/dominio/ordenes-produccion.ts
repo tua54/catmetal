@@ -123,11 +123,6 @@ interface FilaNovedadLectura extends EventoNovedad {
   order_id: string;
 }
 
-/** Marcadores de posición `?,?,…` para un `IN (…)`. */
-function marcadores(n: number): string {
-  return Array.from({ length: n }, () => '?').join(',');
-}
-
 /** Saldos (con su estado derivado) de cada orden, a partir de sus reportes y novedades. */
 async function saldosDe(
   db: D1Database,
@@ -137,19 +132,23 @@ async function saldosDe(
   if (ordenes.length === 0) {
     return resultado;
   }
-  const ids = ordenes.map((o) => o.id);
+  // Los ids van como UN parámetro JSON (`json_each`): D1 admite 100 parámetros por sentencia y el
+  // tablero pide hasta `MAX_ORDENES_TABLERO` órdenes (S-v2-01).
+  const lista = JSON.stringify(ordenes.map((o) => o.id));
   const [reportes, novedades] = await Promise.all([
     db
       .prepare(
-        `SELECT order_id, etapa, tipo, buenas, fin FROM stage_reports WHERE order_id IN (${marcadores(ids.length)})`,
+        `SELECT order_id, etapa, tipo, buenas, fin FROM stage_reports
+         WHERE order_id IN (SELECT value FROM json_each(?))`,
       )
-      .bind(...ids)
+      .bind(lista)
       .all<Omit<FilaReporteLectura, 'id' | 'fin'> & { fin: number }>(),
     db
       .prepare(
-        `SELECT id, order_id, etapa, cantidad, estado, corrige_a FROM stage_incidents WHERE order_id IN (${marcadores(ids.length)})`,
+        `SELECT id, order_id, etapa, cantidad, estado, corrige_a FROM stage_incidents
+         WHERE order_id IN (SELECT value FROM json_each(?))`,
       )
-      .bind(...ids)
+      .bind(lista)
       .all<FilaNovedadLectura>(),
   ]);
   for (const orden of ordenes) {
@@ -207,9 +206,14 @@ export async function buscarOrdenProduccion(
 }
 
 /** `GET /mfg-orders/:id`: saldos, eventos, novedades con fotos, subórdenes y correcciones. */
+/**
+ * `soloAutor`: un supervisor ve las novedades y fotos que reportó él, no las de otros (S-v2-02);
+ * `null` = sin filtro (coordinador y administrador). Los saldos y reportes sí son de todos.
+ */
 export async function detalleOrdenProduccion(
   db: D1Database,
   id: string,
+  soloAutor: string | null = null,
 ): Promise<DetalleOrdenProduccion> {
   const orden = await buscarOrdenProduccion(db, id);
   if (orden === null) {
@@ -231,18 +235,20 @@ export async function detalleOrdenProduccion(
                 i.reportado_por, i.client_created_at, i.server_received_at, i.version, i.created_at,
                 i.updated_at, t.exige_foto AS tipo_exige_foto
          FROM stage_incidents AS i JOIN incident_types AS t ON t.id = i.tipo_id
-         WHERE i.order_id = ? ORDER BY i.server_received_at, i.id`,
+         WHERE i.order_id = ?1 AND (?2 IS NULL OR i.reportado_por = ?2)
+         ORDER BY i.server_received_at, i.id`,
       )
-      .bind(id)
+      .bind(id, soloAutor)
       .all<Record<string, unknown> & { reponer_desde_inicio: number; tipo_exige_foto: number }>(),
     db
       .prepare(
         `SELECT p.id, p.incident_id, p.mime, p.tamano_bytes, p.sha256, p.subido, p.subido_at,
                 p.created_at, p.updated_at
          FROM incident_photos AS p JOIN stage_incidents AS i ON i.id = p.incident_id
-         WHERE i.order_id = ? ORDER BY p.created_at, p.id`,
+         WHERE i.order_id = ?1 AND (?2 IS NULL OR i.reportado_por = ?2)
+         ORDER BY p.created_at, p.id`,
       )
-      .bind(id)
+      .bind(id, soloAutor)
       .all<Record<string, unknown> & { subido: number; incident_id: string }>(),
     db
       .prepare(

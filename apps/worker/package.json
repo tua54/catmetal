@@ -16,7 +16,7 @@
     "@catmetal/shared": "workspace:*",
     "@hono/zod-validator": "0.9.1",
     "drizzle-orm": "0.45.4",
-    "hono": "4.13.14",
+    "hono": "4.13.16",
     "jose": "6.2.13",
     "zod": "4.6.7"
   },

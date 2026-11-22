@@ -21,6 +21,7 @@ import {
   uuidv7,
 } from '@catmetal/shared';
 import {
+  auditoriaDeProductosImportados,
   MARCADOR_CONDICION,
   nuevaMarca,
   porMarca,
@@ -345,16 +346,6 @@ export async function crearImportacion(
   };
 }
 
-const JSON_PRODUCTO = `json_object('id', p.id, 'codigo', p.codigo, 'cliente', p.cliente,
-  'descripcion', p.descripcion, 'material', p.material, 'peso_kg', p.peso_kg,
-  'ruta_habitual', p.ruta_habitual, 'activo', json(CASE WHEN p.activo = 1 THEN 'true' ELSE 'false' END),
-  'version', p.version, 'creado_por', p.creado_por, 'created_at', p.created_at,
-  'updated_at', p.updated_at)`;
-
-/** UUID con forma de v4 generado en SQL (las filas de auditoría por conjuntos no pasan por JS). */
-const UUID_SQL = `lower(substr(hex(randomblob(4)),1,8) || '-' || substr(hex(randomblob(2)),1,4) || '-4' ||
-  substr(hex(randomblob(2)),2,3) || '-a' || substr(hex(randomblob(2)),2,3) || '-' || hex(randomblob(6)))`;
-
 /** `POST /product-imports/:id/aplicar`. Ya aplicado → sin cambios (idempotente). */
 export async function aplicarImportacion(
   ctx: Contexto,
@@ -381,29 +372,6 @@ export async function aplicarImportacion(
   const aplicadaLote = porMarca('import_batches', { id }, marcaLote);
   const marcaNuevos = nuevaMarca();
   const marcaCambios = nuevaMarca();
-  const auditar = (accion: string, marcaProductos: string, sqlProductos: string) =>
-    sentenciaDependiente(
-      ctx.db,
-      `INSERT INTO audit_log (id, entidad, entidad_id, accion, order_id, actor_id, device_id,
-         datos_antes, datos_despues, client_at, server_at, alerta_reloj, created_at, updated_at)
-       SELECT ${UUID_SQL}, 'products', p.id, ?, NULL, ?, ?, ${sqlProductos}, ${JSON_PRODUCTO}, NULL,
-         ?, ?, ?, ?
-       FROM products AS p ${accion === 'producto.importar_editar' ? 'JOIN import_rows AS r ON r.product_id = p.id AND r.batch_id = ?' : ''}
-       WHERE p.escritura_id = ? AND ${MARCADOR_CONDICION}`,
-      [
-        accion,
-        ctx.actor.id,
-        ctx.deviceId,
-        ctx.ahora,
-        ctx.alertaReloj ? 1 : 0,
-        ctx.ahora,
-        ctx.ahora,
-        ...(accion === 'producto.importar_editar' ? [id] : []),
-        marcaProductos,
-      ],
-      aplicadaLote,
-    );
-
   const sentencias: D1PreparedStatement[] = [
     // 0. Principal: el lote pasa a aplicado una sola vez.
     ctx.db
@@ -462,7 +430,11 @@ export async function aplicarImportacion(
     );
   }
   sentencias.push(
-    auditar('producto.importar_crear', marcaNuevos, 'NULL'),
+    auditoriaDeProductosImportados(ctx, aplicadaLote, {
+      accion: 'producto.importar_crear',
+      marcaProductos: marcaNuevos,
+      loteId: null,
+    }),
     // 3. Productos que cambian, solo si siguen en la versión de la vista previa.
     sentenciaDependiente(
       ctx.db,
@@ -476,13 +448,11 @@ export async function aplicarImportacion(
       aplicadaLote,
     ),
     // Antes = los valores que cambiaron (de la vista previa) y la versión anterior.
-    auditar(
-      'producto.importar_editar',
-      marcaCambios,
-      `json_patch(json_object('version', p.version - 1),
-         COALESCE((SELECT json_group_object(c.key, json_extract(c.value, '$.antes'))
-                   FROM json_each(r.cambios_json) AS c), '{}'))`,
-    ),
+    auditoriaDeProductosImportados(ctx, aplicadaLote, {
+      accion: 'producto.importar_editar',
+      marcaProductos: marcaCambios,
+      loteId: id,
+    }),
   );
   return {
     sentencias,
