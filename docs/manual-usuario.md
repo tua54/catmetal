@@ -1,6 +1,6 @@
 # Manual de usuario — Seguimiento de producción por etapas · Catmetal S.A.S.
 
-Este manual explica el trabajo diario de cada rol. Los nombres de las pantallas pueden variar un poco según la versión instalada; el flujo es el mismo.
+Este manual explica el trabajo diario de cada rol. Los nombres de botones y campos son los que muestra la aplicación en esta versión.
 
 ## 1. Conceptos básicos
 
@@ -14,36 +14,44 @@ Este manual explica el trabajo diario de cada rol. Los nombres de las pantallas 
 
 ## 2. Supervisor
 
-**Tablero de planta.** Muestra las órdenes abiertas y el saldo de cada etapa (entradas, buenas, detenidas, en proceso). Si aparece un aviso de "datos viejos" o de registros pendientes de enviar, conecte la tablet y pulse **Actualizar**.
+Menú: **Tablero de planta**, **Tipos de novedad** y **Consumo de materia prima** (el módulo anterior, que sigue disponible aparte). **Sincronización** se abre al tocar la píldora de estado de la tablet.
 
-**Iniciar una etapa.** Solo se puede iniciar si la etapa ya tiene piezas entregadas por la anterior (o es la primera de la ruta). Si dos personas la inician a la vez, queda un solo inicio.
+**Tablero de planta.** Lista las "Órdenes abiertas en planta" con el saldo de cada etapa (entradas, buenas, detenidas, en proceso). Use **Buscar orden** para encontrar una. Si aparece un aviso de datos viejos o de registros pendientes de enviar, conecte la tablet y pulse **Actualizar tablero**.
 
-**Registrar un avance.** Escriba las piezas buenas de esta entrega (números enteros). Marque **última entrega** cuando termine la etapa. El sistema no deja registrar más piezas de las que entraron a la etapa; si ocurre, muestra el error y no guarda nada.
+**Iniciar una etapa.** En la orden, abra **Registrar etapa** de la etapa que le toca y pulse **Iniciar etapa**. Solo se puede iniciar si la etapa anterior ya entregó piezas (o es la primera de la ruta). Si dos personas la inician a la vez, queda un solo inicio.
 
-**Registrar una novedad.** En el mismo avance o por separado: elija el tipo, las piezas detenidas (0 si solo es un aviso), describa el problema y agregue fotos (máx. 5 MB cada una; JPG, PNG o WEBP). Algunos tipos piden foto: si no la agrega, el registro se envía igual y el administrador verá "falta foto".
+**Registrar un avance.** Escriba las **Piezas buenas entregadas** (números enteros). Active **Última entrega de esta etapa** cuando termine la etapa y pulse **Guardar reporte**. El sistema no deja registrar más piezas de las que entraron a la etapa; si ocurre, muestra el error y no guarda nada.
 
-**Novedad rechazada.** Aparece en "Por corregir" con el motivo del administrador. Envíe una corrección con los datos arreglados; las piezas siguen detenidas hasta que se decida.
+**Registrar una novedad.** En el mismo avance (active **¿Hay una novedad en esta entrega?**) o por separado con **Registrar solo una novedad**: elija el **Tipo de novedad**, las **Piezas detenidas** (0 si solo es un aviso), la **Descripción** y las fotos (máx. 5 MB cada una; JPG, PNG o WEBP; la foto se recomprime y pierde sus metadatos). Pulse **Guardar novedad**. Algunos tipos piden foto: si no la agrega, el registro se envía igual y el administrador verá "falta foto".
 
-**Tipos de novedad.** El supervisor crea, edita y desactiva tipos (por ejemplo "Rebaba" o "Poros"). El tipo "Diferencia en recepción" es del sistema y no se modifica.
+**Novedad rechazada.** Aparece como "Por corregir" con el motivo del administrador. Abra **Corregir novedad**, arregle los datos y pulse **Enviar corrección**; las piezas siguen detenidas hasta que se decida.
 
-**Registros sin enviar.** En **Sincronización** vea cada registro: pendiente, enviado o rechazado con su motivo. Un registro rechazado no se pierde: vuelva a registrarlo con el saldo vigente.
+**Tipos de novedad.** Esta sección requiere conexión. El supervisor crea, edita y desactiva tipos (por ejemplo "Rebaba" o "Poros"). El tipo "Diferencia en recepción" es del sistema y no se modifica.
+
+**Sincronización.** Muestra los registros guardados en la tablet: pendiente, enviado o rechazado con su motivo. Un registro rechazado no se pierde: vuelva a registrarlo con el saldo vigente.
 
 ## 3. Coordinador de logística
 
-- **Productos.** Cree productos (referencias nuevas), modifique sus características y cargue el peso. Cada cambio queda auditado y **no altera órdenes ya creadas** (la orden guarda una copia). El producto solo sugiere una ruta habitual.
-- **Importar productos.** Suba el Excel (`.xlsx`) o CSV con las columnas CODIGO, CLIENTE, DESCRIPCION, MATERIAL y PESO. Verá una **vista previa** (nuevas, cambian, sin cambios, errores); revise y confirme. Los códigos repetidos en el archivo y los pesos inválidos salen como error. La importación nunca desactiva productos ni toca órdenes.
-- **Crear órdenes.** Elija el producto, la cantidad, la fecha de entrega, el código/lote y la **ruta**. Una vez creada, la ruta no cambia.
+Menú: **Órdenes de producción**, **Tablero de etapas y rechazos**, **Productos**, **Órdenes de compra**, **Indicadores**. Todo requiere conexión, salvo ver lo ya cargado.
+
+- **Productos.** **Crear producto** (código, cliente, descripción, material, peso en kg) y modifique sus características. Cada cambio queda auditado y **no altera órdenes ya creadas** (la orden guarda una copia). El producto solo sugiere una ruta habitual.
+- **Importar productos.** En Productos, **Importar desde Excel o CSV**: elija el archivo (.xlsx o .csv) con las columnas CODIGO, CLIENTE, DESCRIPCION, MATERIAL y PESO. Verá una vista previa (nuevos, cambian, sin cambios, errores) en la tabla "Filas de la importación"; revise y pulse **Aplicar importación** (o **Elegir otro archivo**). Los códigos repetidos y los pesos inválidos salen como error. La importación nunca desactiva productos ni toca órdenes; repetirla no duplica nada.
+- **Crear órdenes.** **Nueva orden**: elija el producto, la **Cantidad (piezas)**, la **Fecha de entrega**, el **Código / lote de la orden** y la **Ruta**. Pulse **Crear orden**. Una vez creada, la ruta no cambia.
+- **Detalle de la orden.** Abra **Ver detalle** para ver las etapas, las novedades y las subórdenes de la orden.
 - **Tablero de etapas y rechazos.** Siga cada orden por etapa y analice las novedades y subórdenes.
-- **Recepción.** Registre las piezas recibidas (puede ser por partes). Si llegan menos de las entregadas, **declare la diferencia como novedad** (tipo "Diferencia en recepción"): el administrador decide.
-- **Órdenes de compra.** Cree la orden (número, cliente, fechas, observaciones, líneas con producto y cantidad) y adjunte el PDF. El sistema no lee el PDF: se guarda como respaldo.
-- **Asignar.** Reparta las piezas recibidas entre las líneas de las órdenes de compra. No se puede asignar más de lo recibido ni más de lo que pide la línea.
-- **Indicadores.** Eficiencia (% de piezas buenas), rechazos por tipo, tiempos por etapa, cumplimiento de la fecha de entrega y avance por orden y por orden de compra; se pueden exportar a CSV.
+- **Recepción.** En el detalle de la orden, **Registrar recepción**: escriba las **Piezas recibidas** (puede ser por partes) y pulse **Guardar recepción**. Si llegan menos de las entregadas, active **Declarar una diferencia como novedad** (tipo "Diferencia en recepción", con **Piezas faltantes**, descripción y foto): el administrador decide.
+- **Órdenes de compra.** **Nueva orden de compra**: **Número**, **Cliente**, **Fecha de la orden**, líneas (producto, descripción, cantidad) y, opcionalmente, el PDF; luego **Crear orden de compra**. El sistema no lee el PDF: se guarda como respaldo y se baja con **Descargar PDF**. Si la subida del PDF falla, la orden ya quedó creada: use **Reintentar subida del PDF**.
+- **Asignar.** En el detalle de la orden de compra, **Asignar piezas de la línea** y escriba la **Cantidad a asignar** (piezas recibidas de una orden de producción). No se puede asignar más de lo recibido ni más de lo que pide la línea.
+- **Indicadores.** Eficiencia (% de piezas buenas), rechazos por tipo, tiempos por etapa, cumplimiento de la fecha de entrega y avance por orden y por orden de compra; cada sección se exporta con **Exportar CSV**.
 
 ## 4. Administrador
 
-- **Cola de novedades.** Revise cada novedad (con fotos, cantidad y tipo). **Aprobar**: nace la suborden (puede marcar "reponer desde fundición" para que empiece por la primera etapa en vez de la etapa donde se detectó). **Rechazar**: escriba el motivo; vuelve al autor. Nadie aprueba lo propio.
-- **Tablero general** de toda la producción y su historial de auditoría.
-- **Correcciones.** Para arreglar un dato (cantidad o fecha de una orden, piezas de un reporte, cantidad de una novedad, línea de compra o asignación) cree una **corrección**: indique el valor actual, el nuevo y el motivo. Queda registrada con quién y por qué; si el dato cambió mientras tanto, el sistema avisa y debe repetirla. También puede liberar una novedad rechazada cuyo autor ya no puede corregirla.
+Menú: **Tablero general**, **Aprobaciones**, **Correcciones**, **Historial**, **Usuarios**, **Órdenes de compra** e **Indicadores** (ambas en solo lectura) y, como acceso secundario del módulo de consumo anterior, **Materiales**, **Asignaciones**, **Tolerancia** y **Validación de consumos**. Requiere conexión.
+
+- **Aprobaciones (cola de novedades).** Revise cada novedad (fotos, cantidad y tipo; filtre por Pendientes, Aprobadas, Rechazadas, Corregidas o Todas). **Aprobar** abre un diálogo: si la novedad tiene piezas nace la suborden; active **Reponer desde el inicio** (con su motivo) para que la suborden empiece por la primera etapa de la ruta en vez de la etapa donde se detectó; confirme con **Confirmar aprobación**. **Rechazar**: escriba el **Motivo del rechazo** y pulse **Confirmar rechazo**; vuelve al autor. Nadie aprueba lo propio.
+- **Tablero general** de toda la producción: órdenes abiertas por etapa, vencidas, subórdenes y novedades por aprobar.
+- **Correcciones.** Para arreglar un dato elija **Dato a corregir** (cantidad o fecha de entrega de una orden, piezas de un reporte, cantidad de una novedad, línea de compra o asignación), la orden, el **Valor actual**, el **Valor nuevo** y el **Motivo de la corrección**; pulse **Registrar corrección**. Queda registrada con quién y por qué; si el dato cambió mientras tanto, el sistema avisa y debe repetirla. También puede liberar una novedad rechazada cuyo autor ya no puede corregirla.
+- **Historial.** Lista de acciones auditadas (quién, cuándo, qué había antes).
 - **Usuarios.** Cree y desactive usuarios y asigne su rol (supervisor, coordinador de logística o administrador). Cada persona usa su propia cuenta.
 
 ## 5. Preguntas frecuentes
