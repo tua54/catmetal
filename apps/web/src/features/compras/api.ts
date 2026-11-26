@@ -7,6 +7,7 @@ import {
   type CrearAsignacion,
   type CrearOrdenCompra,
   type DetalleOrdenCompra,
+  type EstadoOrdenCompra,
   type ListaOrdenesCompra,
   type OrdenCompra,
 } from '@catmetal/shared';
@@ -15,10 +16,17 @@ import { descargarAutenticado, type ArchivoDescargado } from '../validacion/desc
 
 export function crearApiCompras(api: ClienteApi = clienteApi) {
   return {
-    listar(q: string, cursor?: string | null): Promise<ListaOrdenesCompra> {
+    listar(
+      q: string,
+      cursor?: string | null,
+      estado: EstadoOrdenCompra | '' = '',
+    ): Promise<ListaOrdenesCompra> {
       const busqueda = new URLSearchParams({ limite: String(LIMITE_PAGINA_MAXIMO) });
       if (q.trim() !== '') {
         busqueda.set('q', q.trim());
+      }
+      if (estado !== '') {
+        busqueda.set('estado', estado);
       }
       if (cursor) {
         busqueda.set('cursor', cursor);
@@ -37,6 +45,14 @@ export function crearApiCompras(api: ClienteApi = clienteApi) {
         cuerpo: datos,
       });
       return respuesta.orden_compra;
+    },
+
+    /** Declara el PDF de una orden de compra que no lo tiene (v2.1, A6); los bytes se suben después. */
+    adjuntarPdf(id: string, pdf: { tamano_bytes: number; sha256: string }): Promise<OrdenCompra> {
+      return api.peticion<OrdenCompra>(`/purchase-orders/${encodeURIComponent(id)}/pdf`, {
+        metodo: 'POST',
+        cuerpo: pdf,
+      });
     },
 
     /** Sube los bytes del PDF declarado al crear la orden. */
@@ -65,6 +81,6 @@ export const apiCompras: ApiCompras = crearApiCompras();
 
 export const CLAVES_COMPRAS = {
   todas: ['compras'] as const,
-  lista: (q: string) => ['compras', 'lista', q] as const,
+  lista: (q: string, estado = '') => ['compras', 'lista', q, estado] as const,
   detalle: (id: string) => ['compras', 'detalle', id] as const,
 };

@@ -56,6 +56,7 @@ export function NuevaOrdenProduccionPage() {
   const [fecha, setFecha] = useState('');
   const [ruta, setRuta] = useState('');
   const [rutaElegida, setRutaElegida] = useState(false);
+  const [responsable, setResponsable] = useState('');
   const [errores, setErrores] = useState<Errores>({});
   const [errorGeneral, setErrorGeneral] = useState<string | null>(null);
 
@@ -66,6 +67,13 @@ export function NuevaOrdenProduccionPage() {
     enabled: enLinea,
   });
   const producto = productos.data?.find((p) => p.id === productoId) ?? null;
+  // v2.1 (A3): supervisor responsable opcional (solo informativo). Si falla la carga, se omite.
+  const supervisores = useQuery({
+    retry: false,
+    queryKey: CLAVES_LOGISTICA.supervisores,
+    queryFn: () => apiLogistica.supervisores(),
+    enabled: enLinea,
+  });
 
   const crear = useMutation({
     mutationFn: (datos: CrearOrdenProduccion) => apiLogistica.crearOrden(datos),
@@ -90,6 +98,7 @@ export function NuevaOrdenProduccionPage() {
       cantidad: piezas.ok ? piezas.valor : 0,
       fecha_entrega: fecha,
       ruta,
+      responsable_id: responsable === '' ? null : responsable,
     });
     const nuevos: Errores = {};
     if (!resultado.success) {
@@ -228,6 +237,17 @@ export function NuevaOrdenProduccionPage() {
               onChange={(evento) => setFecha(evento.target.value)}
             />
           </div>
+          <SelectCorto
+            etiqueta="Supervisor responsable (opcional)"
+            opciones={(supervisores.data ?? []).map((sup) => ({
+              valor: sup.id,
+              etiqueta: sup.nombre,
+            }))}
+            textoVacio="Sin responsable"
+            value={responsable}
+            ayuda="Solo informativo: cualquier supervisor puede reportar cualquier etapa."
+            onChange={(evento) => setResponsable(evento.target.value)}
+          />
           <div className="flex flex-col gap-3">
             <SelectCorto
               etiqueta="Ruta"

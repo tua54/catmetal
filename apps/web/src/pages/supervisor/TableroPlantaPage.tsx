@@ -44,6 +44,8 @@ export function TableroPlantaPage() {
   const { datos: registros } = useConsultaLocal(consultaRegistros);
   const [texto, setTexto] = useState('');
   const [etapa, setEtapa] = useState<Etapa | ''>('');
+  // v2.1 (A3): "Mis órdenes" = donde soy el supervisor responsable; "Todas" por defecto.
+  const [alcance, setAlcance] = useState<'todas' | 'mias'>('todas');
   const [actualizando, setActualizando] = useState(false);
   const [falloActualizar, setFalloActualizar] = useState(false);
 
@@ -75,8 +77,16 @@ export function TableroPlantaPage() {
   const tablero = vista.tablero;
   const cargandoTablero = vista.cargando || (descargaInicial && tablero === null);
   const ordenes = useMemo(
-    () => (tablero === null ? [] : filtrarOrdenes(tablero.ordenes, { texto, etapa })),
-    [tablero, texto, etapa],
+    () =>
+      tablero === null
+        ? []
+        : filtrarOrdenes(tablero.ordenes, {
+            texto,
+            etapa,
+            responsable: alcance,
+            usuarioId: userId,
+          }),
+    [tablero, texto, etapa, alcance, userId],
   );
   const hoy = diaBogota();
   const porEnviar = registros === undefined ? 0 : contarPorEnviar(registros);
@@ -165,13 +175,20 @@ export function TableroPlantaPage() {
 
       {tablero !== null && (
         <>
-          <div className="grid gap-4 sm:grid-cols-[1fr_16rem]">
+          <div className="grid gap-4 sm:grid-cols-[1fr_16rem_14rem]">
             <Campo
               etiqueta="Buscar orden"
               type="search"
               ayuda="Por código de orden, producto, material o cliente."
               value={texto}
               onChange={(evento) => setTexto(evento.target.value)}
+            />
+            <SelectCorto
+              etiqueta="Órdenes"
+              opciones={[{ valor: 'mias', etiqueta: 'Mis órdenes (soy responsable)' }]}
+              textoVacio="Todas"
+              value={alcance === 'mias' ? 'mias' : ''}
+              onChange={(evento) => setAlcance(evento.target.value === 'mias' ? 'mias' : 'todas')}
             />
             <SelectCorto
               etiqueta="Etapa"
@@ -195,7 +212,7 @@ export function TableroPlantaPage() {
               texto={
                 tablero.ordenes.length === 0
                   ? 'Cuando el coordinador cree una orden, aparecerá aquí.'
-                  : 'Cambie el texto o la etapa del filtro.'
+                  : 'Cambie el texto, la etapa o «Órdenes» en el filtro.'
               }
             />
           ) : (
@@ -212,6 +229,10 @@ export function TableroPlantaPage() {
                       orden.parent_id === null
                         ? null
                         : (tablero.ordenes.find((o) => o.id === orden.parent_id)?.codigo ?? null)
+                    }
+                    responsable={
+                      tablero.responsables?.find((r) => r.id === orden.responsable_id)?.nombre ??
+                      null
                     }
                     pendientes={tablero.pendientes_por_orden[orden.id] ?? 0}
                   />

@@ -2,6 +2,7 @@ import type { Permiso } from '@catmetal/shared';
 import { Link, Outlet, useLocation } from 'react-router';
 import { useSesion } from '../../auth';
 import { cx } from '../../components/ui/clases';
+import { moduloConsumoActivo } from '../../lib/modulos';
 import { tienePermisoCacheado } from '../../rutas/acceso';
 
 interface Seccion {
@@ -44,14 +45,15 @@ const SECCIONES: readonly Seccion[] = [
     prefijos: ['/coordinador/indicadores'],
     permiso: 'indicadores.ver',
   },
-  // El módulo de consumo de materia prima se conserva, fuera del flujo principal (ADR 0031).
-  {
-    ruta: '/coordinador/ordenes',
-    texto: 'Consumo de materia prima',
-    prefijos: ['/coordinador/ordenes'],
-    permiso: 'ordenes.gestionar',
-  },
 ];
+
+// El módulo de consumo de materia prima está oculto salvo que se reactive (ADR 0044, A4).
+const SECCION_CONSUMO: Seccion = {
+  ruta: '/coordinador/ordenes',
+  texto: 'Consumo de materia prima',
+  prefijos: ['/coordinador/ordenes'],
+  permiso: 'ordenes.gestionar',
+};
 
 /**
  * Estructura de `/coordinador`: navegación entre las órdenes de producción (inicio), el tablero de
@@ -63,7 +65,9 @@ export function CoordinadorLayout() {
   const { pathname } = useLocation();
   const usuario = useSesion((estado) => estado.usuario);
   const permisos = useSesion((estado) => estado.permisos);
-  const secciones = SECCIONES.filter((s) => tienePermisoCacheado({ usuario, permisos }, s.permiso));
+  const secciones = (moduloConsumoActivo() ? [...SECCIONES, SECCION_CONSUMO] : SECCIONES).filter(
+    (s) => tienePermisoCacheado({ usuario, permisos }, s.permiso),
+  );
 
   return (
     <div className="flex flex-col gap-6">

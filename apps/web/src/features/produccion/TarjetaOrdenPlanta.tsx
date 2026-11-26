@@ -45,6 +45,8 @@ export interface PropsTarjetaOrdenPlanta {
   codigoPadre: string | null;
   /** Subórdenes de esta orden que el tablero conoce (v2.1, A1): se enlazan en la tarjeta. */
   subordenes?: readonly { id: string; codigo: string }[];
+  /** Nombre del supervisor responsable (A3, solo informativo), si la orden tiene uno. */
+  responsable?: string | null;
   /** Día de hoy en Bogotá (para marcar vencidas). */
   hoy: string;
   /** Registros de esta orden que la vista ya suma y el servidor aún no confirmó. */
@@ -56,6 +58,7 @@ export function TarjetaOrdenPlanta({
   orden,
   codigoPadre,
   subordenes = [],
+  responsable = null,
   hoy,
   pendientes,
 }: PropsTarjetaOrdenPlanta) {
@@ -87,6 +90,11 @@ export function TarjetaOrdenPlanta({
         {formatearCantidad(orden.cantidad)} {orden.cantidad === 1 ? 'pieza' : 'piezas'} · Entrega{' '}
         {formatearDia(orden.fecha_entrega)}
       </p>
+      {responsable !== null && (
+        <p className="mt-1 text-[0.9375rem] text-ink-700">
+          Responsable: <span className="font-semibold">{responsable}</span>
+        </p>
+      )}
       {enSuborden > 0 && (
         <p className="mt-1 text-[0.9375rem] font-semibold text-ink-700">
           Espera a su suborden:{' '}

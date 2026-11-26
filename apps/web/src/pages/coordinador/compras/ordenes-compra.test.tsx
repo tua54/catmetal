@@ -68,7 +68,16 @@ async function sha256De(archivo: File): Promise<string> {
 
 describe('lista', () => {
   const A = ordenCompra({ numero: 'OC-1001', cliente: 'Acerías del Norte', pdf_subido: true });
-  const B = ordenCompra({ numero: 'OC-2002', cliente: 'Metales del Sur' });
+  // Orden anterior a la v2.1 (A6): sin PDF declarado.
+  const B = ordenCompra({
+    numero: 'OC-2002',
+    cliente: 'Metales del Sur',
+    pdf_tamano_bytes: null,
+    pdf_sha256: null,
+    pdf_subido: false,
+    pdf_subido_at: null,
+    falta_pdf: true,
+  });
 
   function servirLista() {
     servidor.en('GET', '/purchase-orders', ({ query }) => {
@@ -93,7 +102,8 @@ describe('lista', () => {
     const uno = within(lista).getByRole('listitem', { name: /OC-1001/ });
     expect(uno).toHaveTextContent('Acerías del Norte');
     expect(uno).toHaveTextContent('PDF adjunto');
-    expect(within(lista).getByRole('listitem', { name: /OC-2002/ })).toHaveTextContent('Sin PDF');
+    expect(within(lista).getByRole('listitem', { name: /OC-2002/ })).toHaveTextContent('Falta PDF');
+    expect(uno).toHaveTextContent('Abierta');
     expect(screen.getByRole('link', { name: 'Nueva orden de compra' })).toBeVisible();
 
     await usuario.type(screen.getByRole('searchbox', { name: 'Buscar' }), 'sur');
@@ -103,6 +113,22 @@ describe('lista', () => {
     expect(
       servidor.peticionesA('GET', '/purchase-orders').some((p) => p.query.get('q') === 'sur'),
     ).toBe(true);
+  });
+
+  it('filtra por estado (A5) y lo manda al servidor', async () => {
+    servirLista();
+    await entrarEnLinea(servidor, 'coordinador_logistica');
+    const usuario = userEvent.setup();
+    renderizarApp('/coordinador/ordenes-compra');
+    await screen.findByRole('list', { name: 'Órdenes de compra' });
+    await usuario.selectOptions(screen.getByRole('combobox', { name: 'Estado' }), 'cerrada');
+    await waitFor(() =>
+      expect(
+        servidor
+          .peticionesA('GET', '/purchase-orders')
+          .some((p) => p.query.get('estado') === 'cerrada'),
+      ).toBe(true),
+    );
   });
 
   it('el admin la ve en solo lectura: sin botón de crear', async () => {
@@ -200,18 +226,14 @@ describe('crear', () => {
     expect(servidor.peticionesA('PUT', `/purchase-orders/${NUEVA.id}/pdf`)).toHaveLength(1);
   });
 
-  it('crea sin PDF: no declara metadatos ni sube nada', async () => {
+  it('el PDF es obligatorio (A6): sin archivo muestra el mensaje y no llama al servidor', async () => {
     servidor.en('POST', '/purchase-orders', () => json({ orden_compra: NUEVA }, 201));
-    servidor.en('GET', `/purchase-orders/${NUEVA.id}`, () =>
-      json(detalleCompra(NUEVA, [lineaCompra()])),
-    );
     const usuario = await abrir();
     await llenar(usuario);
     await usuario.click(screen.getByRole('button', { name: 'Crear orden de compra' }));
-    await screen.findByRole('heading', { level: 1, name: /Orden de compra OC-77/ });
-    expect(servidor.peticionesA('POST', '/purchase-orders')[0]?.cuerpo).toMatchObject({
-      pdf: null,
-    });
+    expect(await screen.findByText('Adjunte el PDF de la orden de compra.')).toBeVisible();
+    expect(screen.getByLabelText(/PDF de la orden de compra \(obligatorio\)/)).toBeInTheDocument();
+    expect(servidor.peticionesA('POST', '/purchase-orders')).toHaveLength(0);
   });
 
   it('rechaza un archivo que no es PDF y uno demasiado grande', async () => {
@@ -271,6 +293,8 @@ describe('crear', () => {
     servidor.en('POST', '/purchase-orders', () => errorApi('CODIGO_DUPLICADO'));
     const usuario = await abrir();
     await llenar(usuario);
+    // v2.1 (A6): el PDF es obligatorio, así que la petición solo sale con el archivo.
+    await usuario.upload(screen.getByLabelText(/PDF de la orden/), archivoPdf());
     await usuario.click(screen.getByRole('button', { name: 'Crear orden de compra' }));
     expect(await screen.findByText(/Ya existe una orden de compra con ese número/)).toBeVisible();
   });
@@ -339,6 +363,74 @@ describe('detalle', () => {
     await screen.findByRole('list', { name: 'Líneas de la orden de compra' });
     expect(screen.queryByRole('button', { name: /Asignar piezas/ })).not.toBeInTheDocument();
     expect(screen.queryByLabelText(/Subir el PDF/)).not.toBeInTheDocument();
+  });
+
+  it('una orden cerrada (A5) lo explica y no deja asignar más', async () => {
+    const cerrada = ordenCompra({
+      ...OC,
+      estado: 'cerrada',
+      cerrada_at: '2026-11-10T15:00:00.000Z',
+    });
+    servirDetalle(cerrada, [{ ...LINEA, asignado: 100 }], []);
+    await entrarEnLinea(servidor, 'coordinador_logistica');
+    renderizarApp(`/coordinador/ordenes-compra/${cerrada.id}`);
+    await screen.findByRole('heading', { level: 1, name: /Orden de compra OC-1001/ });
+    expect(await screen.findByText('Orden de compra cerrada')).toBeVisible();
+    expect(screen.getAllByText('Cerrada').length).toBeGreaterThan(0);
+    expect(screen.getByRole('button', { name: /Asignar piezas/ })).toBeDisabled();
+  });
+
+  it('una orden sin PDF (A6) se marca "Falta PDF", no deja asignar y el coordinador lo adjunta', async () => {
+    const pdf = archivoPdf();
+    const sinPdf = ordenCompra({
+      ...OC,
+      pdf_tamano_bytes: null,
+      pdf_sha256: null,
+      pdf_subido: false,
+      pdf_subido_at: null,
+      falta_pdf: true,
+    });
+    servirDetalle(sinPdf, [{ ...LINEA, asignado: 0 }], []);
+    servidor.en('POST', `/purchase-orders/${sinPdf.id}/pdf`, () =>
+      json({ ...sinPdf, falta_pdf: false, pdf_tamano_bytes: pdf.size }, 201),
+    );
+    servidor.en('PUT', `/purchase-orders/${sinPdf.id}/pdf`, () =>
+      json({ ...sinPdf, pdf_subido: true }),
+    );
+    await entrarEnLinea(servidor, 'coordinador_logistica');
+    const usuario = userEvent.setup();
+    renderizarApp(`/coordinador/ordenes-compra/${sinPdf.id}`);
+    await screen.findByRole('heading', { level: 1, name: /Orden de compra OC-1001/ });
+    expect(await screen.findByText('Falta el PDF de esta orden de compra')).toBeVisible();
+    expect(screen.getByRole('button', { name: /Asignar piezas/ })).toBeDisabled();
+    await usuario.upload(await screen.findByLabelText('Adjuntar PDF'), pdf);
+    await waitFor(() =>
+      expect(servidor.peticionesA('POST', `/purchase-orders/${sinPdf.id}/pdf`)).toHaveLength(1),
+    );
+    expect(servidor.peticionesA('POST', `/purchase-orders/${sinPdf.id}/pdf`)[0]?.cuerpo).toEqual({
+      tamano_bytes: pdf.size,
+      sha256: await sha256De(pdf),
+    });
+    await waitFor(() =>
+      expect(servidor.peticionesA('PUT', `/purchase-orders/${sinPdf.id}/pdf`)).toHaveLength(1),
+    );
+  });
+
+  it('el administrador ve "Falta PDF" pero no puede adjuntarlo', async () => {
+    const sinPdf = ordenCompra({
+      ...OC,
+      pdf_tamano_bytes: null,
+      pdf_sha256: null,
+      pdf_subido: false,
+      pdf_subido_at: null,
+      falta_pdf: true,
+    });
+    servirDetalle(sinPdf, [LINEA], []);
+    await entrarEnLinea(servidor, 'admin');
+    renderizarApp(`/coordinador/ordenes-compra/${sinPdf.id}`);
+    await screen.findByRole('heading', { level: 1, name: /Orden de compra OC-1001/ });
+    expect(await screen.findByText('Falta el PDF de esta orden de compra')).toBeVisible();
+    expect(screen.queryByLabelText('Adjuntar PDF')).not.toBeInTheDocument();
   });
 
   it('el coordinador sube el PDF pendiente de una orden ya creada', async () => {

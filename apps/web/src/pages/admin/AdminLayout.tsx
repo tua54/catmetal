@@ -2,6 +2,7 @@ import { NavLink, Outlet } from 'react-router';
 import { Aviso } from '../../components/ui';
 import { cx } from '../../components/ui/clases';
 import { useEnLinea } from '../../features/admin/formularios';
+import { moduloConsumoActivo } from '../../lib/modulos';
 
 const SECCIONES = [
   { ruta: '/admin', texto: 'Tablero general', exacta: true },
@@ -12,7 +13,10 @@ const SECCIONES = [
   // Pantallas del coordinador que el admin ve en solo lectura: se enlazan, no se duplican.
   { ruta: '/coordinador/ordenes-compra', texto: 'Órdenes de compra', exacta: false },
   { ruta: '/coordinador/indicadores', texto: 'Indicadores', exacta: false },
-  // Módulo de consumo de materia prima (v1): acceso secundario, fuera del flujo principal.
+] as const;
+
+// Módulo de consumo de materia prima (v1): oculto salvo que se reactive (ADR 0044, A4).
+const SECCIONES_CONSUMO = [
   { ruta: '/admin/materiales', texto: 'Materiales', exacta: false },
   { ruta: '/admin/asignaciones', texto: 'Asignaciones', exacta: false },
   { ruta: '/admin/tolerancia', texto: 'Tolerancia', exacta: false },
@@ -27,12 +31,13 @@ const SECCIONES = [
  */
 export function AdminLayout() {
   const enLinea = useEnLinea();
+  const secciones = moduloConsumoActivo() ? [...SECCIONES, ...SECCIONES_CONSUMO] : SECCIONES;
   return (
     <div className="flex flex-col gap-6">
       <h1 className="text-2xl font-bold text-ink-950">Administración</h1>
       <nav aria-label="Secciones de administración">
         <ul className="flex flex-nowrap gap-2 overflow-x-auto overflow-y-hidden border-b border-line-200">
-          {SECCIONES.map((seccion) => (
+          {secciones.map((seccion) => (
             <li key={seccion.ruta}>
               <NavLink
                 to={seccion.ruta}

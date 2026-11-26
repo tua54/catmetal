@@ -50,6 +50,8 @@ export function indicadores(base: Partial<Indicadores> = {}): Indicadores {
         pct_recibido: 60,
         fecha_entrega: '2026-11-20',
         vencida: true,
+        responsable_id: null,
+        responsable: null,
       },
     ],
     avance_ordenes_compra: [
@@ -60,6 +62,8 @@ export function indicadores(base: Partial<Indicadores> = {}): Indicadores {
         pedido: 200,
         asignado: 50,
         pct_asignado: 25,
+        estado: 'parcial',
+        falta_pdf: false,
       },
     ],
     ...base,

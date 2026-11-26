@@ -20,6 +20,7 @@ import { Insignia } from '../../../features/logistica/Insignia';
 import { guardarArchivo } from '../../../features/validacion/descarga';
 import { reintentarConsulta } from '../../../features/validacion/mensajes';
 import { tienePermisoCacheado } from '../../../rutas/acceso';
+import { NOMBRE_ESTADO_ORDEN_COMPRA, TONO_ESTADO_ORDEN_COMPRA } from './estado';
 
 /**
  * `/coordinador/ordenes-compra/:id`: detalle con el avance por línea (asignado ÷ pedido), la
@@ -97,6 +98,41 @@ export function DetalleOrdenCompraPage() {
     }
   }
 
+  /** v2.1 (A6): adjunta el PDF a una orden que no lo tiene (declara tamaño y huella, y lo sube). */
+  async function adjuntar(evento: ChangeEvent<HTMLInputElement>) {
+    const archivo = evento.target.files?.[0];
+    if (archivo === undefined) {
+      return;
+    }
+    setErrorPdf(null);
+    const problema = await validarPdfCliente(archivo);
+    if (problema !== null) {
+      setErrorPdf(problema);
+      return;
+    }
+    const bytes = await archivo.arrayBuffer();
+    setSubiendo(true);
+    try {
+      await apiCompras.adjuntarPdf(id, {
+        tamano_bytes: bytes.byteLength,
+        sha256: await sha256Hex(bytes),
+      });
+      await apiCompras.subirPdf(id, bytes);
+      avisos.mostrar({ tono: 'exito', titulo: 'PDF adjuntado', mensaje: archivo.name });
+      recargar();
+    } catch (error) {
+      if (esPdfYaSubido(error)) {
+        recargar();
+      } else {
+        setErrorPdf(mensajeSubidaPdf(error));
+        // El PDF quedó declarado pero no subido: se vuelve a mostrar la subida pendiente.
+        recargar();
+      }
+    } finally {
+      setSubiendo(false);
+    }
+  }
+
   let cuerpo;
   if (consulta.data === undefined) {
     cuerpo = !enLinea ? (
@@ -113,8 +149,21 @@ export function DetalleOrdenCompraPage() {
   } else {
     const { orden_compra: oc, lineas, asignaciones } = consulta.data;
     const linea = lineas.find((l) => l.id === lineaAsignar) ?? null;
+    const cerrada = oc.estado === 'cerrada';
     cuerpo = (
       <>
+        {oc.falta_pdf && (
+          <Aviso tono="advertencia" titulo="Falta el PDF de esta orden de compra">
+            No admite asignaciones hasta que se adjunte su PDF.
+            {puedeGestionar ? '' : ' Pida al coordinador que lo adjunte.'}
+          </Aviso>
+        )}
+        {cerrada && (
+          <Aviso tono="info" titulo="Orden de compra cerrada">
+            Ya tiene asignado todo lo que pidió el cliente: no admite más asignaciones. Si el
+            administrador corrige una asignación y vuelve a faltar cantidad, se reabre sola.
+          </Aviso>
+        )}
         <Tarjeta titulo="Datos" acento>
           <dl className="grid gap-3 text-base md:grid-cols-2">
             <div>
@@ -135,9 +184,16 @@ export function DetalleOrdenCompraPage() {
             </div>
           </dl>
           <div className="mt-4 flex flex-wrap items-center gap-3">
-            <Insignia tono={oc.pdf_subido ? 'exito' : 'neutro'}>
-              {oc.pdf_subido ? 'PDF adjunto' : 'Sin PDF'}
+            <Insignia tono={TONO_ESTADO_ORDEN_COMPRA[oc.estado]}>
+              {NOMBRE_ESTADO_ORDEN_COMPRA[oc.estado]}
             </Insignia>
+            {oc.falta_pdf ? (
+              <Insignia tono="peligro">Falta PDF</Insignia>
+            ) : (
+              <Insignia tono={oc.pdf_subido ? 'exito' : 'neutro'}>
+                {oc.pdf_subido ? 'PDF adjunto' : 'PDF por subir'}
+              </Insignia>
+            )}
             {oc.pdf_subido && (
               <Boton
                 variante="secundario"
@@ -150,7 +206,19 @@ export function DetalleOrdenCompraPage() {
               </Boton>
             )}
           </div>
-          {!oc.pdf_subido && puedeGestionar && (
+          {oc.falta_pdf && puedeGestionar && (
+            <div className="mt-4 max-w-xl">
+              <Campo
+                etiqueta="Adjuntar PDF"
+                type="file"
+                accept=".pdf,application/pdf"
+                disabled={!enLinea || subiendo}
+                ayuda="Máximo 10 MB. Queda registrado quién lo adjuntó."
+                onChange={(e) => void adjuntar(e)}
+              />
+            </div>
+          )}
+          {!oc.falta_pdf && !oc.pdf_subido && puedeGestionar && (
             <div className="mt-4 max-w-xl">
               <Campo
                 etiqueta="Subir el PDF pendiente"
@@ -209,7 +277,7 @@ export function DetalleOrdenCompraPage() {
                     <Boton
                       variante="secundario"
                       aria-label={`Asignar piezas de la línea: ${l.descripcion}`}
-                      disabled={!enLinea || l.asignado >= l.cantidad}
+                      disabled={!enLinea || l.asignado >= l.cantidad || cerrada || oc.falta_pdf}
                       onClick={() => setLineaAsignar(l.id)}
                     >
                       Asignar piezas

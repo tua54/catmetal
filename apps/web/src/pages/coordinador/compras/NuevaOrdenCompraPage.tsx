@@ -165,8 +165,11 @@ export function NuevaOrdenCompraPage() {
         unidad: l.unidad,
         precio_unitario: precio,
       })),
+      // v2.1 (A6): el PDF es obligatorio; sin archivo, el esquema responde con su mensaje.
       pdf:
-        bytes === null ? null : { tamano_bytes: bytes.byteLength, sha256: await sha256Hex(bytes) },
+        bytes === null
+          ? undefined
+          : { tamano_bytes: bytes.byteLength, sha256: await sha256Hex(bytes) },
     });
     const nuevos: Errores = resultado.success ? {} : erroresPorCampo(resultado.error.issues);
     lineasLeidas.forEach(({ l, piezas, precio }, i) => {
@@ -395,11 +398,11 @@ export function NuevaOrdenCompraPage() {
           </div>
 
           <Campo
-            etiqueta="PDF de la orden de compra (opcional)"
+            etiqueta="PDF de la orden de compra (obligatorio)"
             type="file"
             accept=".pdf,application/pdf"
-            ayuda="Máximo 10 MB. Puede subirlo después desde el detalle."
-            error={errorPdf ?? error('pdf.tamano_bytes')}
+            ayuda="Obligatorio. Máximo 10 MB."
+            error={errorPdf ?? error('pdf') ?? error('pdf.tamano_bytes')}
             onChange={(e) => void alElegirPdf(e)}
           />
           {errorGeneral !== null && (

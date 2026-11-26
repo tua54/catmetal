@@ -1,23 +1,30 @@
 import { NavLink, Outlet } from 'react-router';
 import { cx } from '../../components/ui/clases';
+import { moduloConsumoActivo } from '../../lib/modulos';
 
 const SECCIONES = [
   { ruta: '/supervisor', texto: 'Tablero de planta', exacta: true },
   { ruta: '/supervisor/tipos-novedad', texto: 'Tipos de novedad', exacta: false },
-  // El módulo de consumo de materia prima se conserva, fuera del flujo principal (ADR 0031).
-  { ruta: '/supervisor/consumo', texto: 'Consumo de materia prima', exacta: false },
 ] as const;
+
+// El módulo de consumo de materia prima está oculto salvo que se reactive (ADR 0044, A4).
+const SECCION_CONSUMO = {
+  ruta: '/supervisor/consumo',
+  texto: 'Consumo de materia prima',
+  exacta: false,
+} as const;
 
 /**
  * Estructura de `/supervisor`: navegación entre el tablero de planta (inicio), los tipos de novedad y
  * el módulo de consumo de materia prima. Cada pantalla trae su propio `<h1>`.
  */
 export function SupervisorLayout() {
+  const secciones = moduloConsumoActivo() ? [...SECCIONES, SECCION_CONSUMO] : SECCIONES;
   return (
     <div className="flex flex-col gap-6">
       <nav aria-label="Secciones del supervisor">
         <ul className="flex flex-nowrap gap-2 overflow-x-auto overflow-y-hidden border-b border-line-200">
-          {SECCIONES.map((seccion) => (
+          {secciones.map((seccion) => (
             <li key={seccion.ruta}>
               <NavLink
                 to={seccion.ruta}

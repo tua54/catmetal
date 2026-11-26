@@ -7,6 +7,10 @@ export default defineConfig({
   plugins: [react()],
   test: {
     environment: 'jsdom',
+    // v2.1 (A4, ADR 0044): el módulo de consumo de la v1 está apagado por defecto en la app, pero sus
+    // pantallas y pruebas se conservan. Las pruebas lo activan (como lo haría quien lo reactive) y las
+    // que verifican que está oculto lo apagan con `vi.stubEnv('VITE_MODULO_CONSUMO', 'false')`.
+    env: { VITE_MODULO_CONSUMO: 'true' },
     setupFiles: ['./src/test/setup.ts'],
     include: ['src/**/*.test.{ts,tsx}'],
     css: false,

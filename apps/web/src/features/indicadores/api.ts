@@ -12,18 +12,29 @@ export interface PeriodoConsulta {
 }
 
 function consulta(periodo: PeriodoConsulta, extra: Record<string, string> = {}): string {
-  const q = new URLSearchParams({ desde: periodo.desde, hasta: periodo.hasta, ...extra });
+  const q = new URLSearchParams({ desde: periodo.desde, hasta: periodo.hasta });
+  for (const [clave, valor] of Object.entries(extra)) {
+    if (valor !== '') {
+      q.set(clave, valor);
+    }
+  }
   return `?${q.toString()}`;
 }
 
 export function crearApiIndicadores(api: ClienteApi = clienteApi) {
   return {
-    obtener(periodo: PeriodoConsulta): Promise<Indicadores> {
-      return api.peticion<Indicadores>(`/indicators${consulta(periodo)}`);
+    obtener(periodo: PeriodoConsulta, responsable = ''): Promise<Indicadores> {
+      return api.peticion<Indicadores>(`/indicators${consulta(periodo, { responsable })}`);
     },
     /** CSV de una sección (descarga autenticada), con el mismo período de la pantalla. */
-    exportar(seccion: SeccionCsv, periodo: PeriodoConsulta): Promise<ArchivoDescargado> {
-      return descargarAutenticado(`/indicators/export.csv${consulta(periodo, { seccion })}`);
+    exportar(
+      seccion: SeccionCsv,
+      periodo: PeriodoConsulta,
+      responsable = '',
+    ): Promise<ArchivoDescargado> {
+      return descargarAutenticado(
+        `/indicators/export.csv${consulta(periodo, { seccion, responsable })}`,
+      );
     },
   };
 }

@@ -6,6 +6,7 @@ import { PantallaCarga } from '../pages/comunes/PantallaCarga';
 import { RouteErrorPage } from '../pages/RouteErrorPage';
 import { LoginPage } from '../pages/comunes/LoginPage';
 import { InicioPorRol, RequiereArea, RequierePermiso, RequiereSesion } from './guardas';
+import { moduloConsumoActivo } from '../lib/modulos';
 import { RaizApp } from './RaizApp';
 
 /** Carga diferida de la página `/diseno`. */
@@ -30,6 +31,9 @@ export interface OpcionesRutas {
  * - `/diseno`: solo en desarrollo, sin sesión (usa datos de ejemplo, nunca la API).
  */
 export function crearRutas({ diseno }: OpcionesRutas): RouteObject[] {
+  // Módulo de consumo de materia prima de la v1: sus rutas solo existen si se reactiva (ADR 0044, A4).
+  const consumo = moduloConsumoActivo();
+  const si = (activo: boolean, ruta: RouteObject): RouteObject[] => (activo ? [ruta] : []);
   const rutasDev: RouteObject[] = diseno
     ? [
         {
@@ -135,7 +139,7 @@ export function crearRutas({ diseno }: OpcionesRutas): RouteObject[] {
                                 Component: (await import('../pages/supervisor')).TiposNovedadPage,
                               }),
                             },
-                            {
+                            ...si(consumo, {
                               path: 'consumo',
                               handle: {
                                 titulo: 'Mis órdenes en proceso',
@@ -165,7 +169,7 @@ export function crearRutas({ diseno }: OpcionesRutas): RouteObject[] {
                                   }),
                                 },
                               ],
-                            },
+                            }),
                           ],
                         },
                       ],
@@ -324,7 +328,7 @@ export function crearRutas({ diseno }: OpcionesRutas): RouteObject[] {
                                 },
                               ],
                             },
-                            {
+                            ...si(consumo, {
                               path: 'ordenes',
                               children: [
                                 {
@@ -348,7 +352,7 @@ export function crearRutas({ diseno }: OpcionesRutas): RouteObject[] {
                                   }),
                                 },
                               ],
-                            },
+                            }),
                           ],
                         },
                       ],
@@ -451,7 +455,7 @@ export function crearRutas({ diseno }: OpcionesRutas): RouteObject[] {
                                 },
                               ],
                             },
-                            {
+                            ...si(consumo, {
                               path: 'materiales',
                               handle: {
                                 titulo: 'Administración',
@@ -460,8 +464,8 @@ export function crearRutas({ diseno }: OpcionesRutas): RouteObject[] {
                               lazy: async () => ({
                                 Component: (await import('../pages/admin')).MaterialesPage,
                               }),
-                            },
-                            {
+                            }),
+                            ...si(consumo, {
                               path: 'asignaciones',
                               handle: {
                                 titulo: 'Administración',
@@ -470,8 +474,8 @@ export function crearRutas({ diseno }: OpcionesRutas): RouteObject[] {
                               lazy: async () => ({
                                 Component: (await import('../pages/admin')).AsignacionesPage,
                               }),
-                            },
-                            {
+                            }),
+                            ...si(consumo, {
                               path: 'tolerancia',
                               handle: {
                                 titulo: 'Administración',
@@ -480,10 +484,10 @@ export function crearRutas({ diseno }: OpcionesRutas): RouteObject[] {
                               lazy: async () => ({
                                 Component: (await import('../pages/admin')).ToleranciaPage,
                               }),
-                            },
+                            }),
                           ],
                         },
-                        {
+                        ...si(consumo, {
                           // Cola de validación de consumos (antes, del jefe; ADR 0031). Fuera del
                           // AdminLayout: tolera cortes con la copia local (S5), a diferencia de las
                           // secciones de administración, que trabajan contra el servidor.
@@ -497,7 +501,7 @@ export function crearRutas({ diseno }: OpcionesRutas): RouteObject[] {
                             Component: (await import('../pages/admin/ValidacionPage'))
                               .ValidacionPage,
                           }),
-                        },
+                        }),
                       ],
                     },
                     {

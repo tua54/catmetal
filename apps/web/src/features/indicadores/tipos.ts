@@ -51,6 +51,9 @@ export interface FilaAvanceOrden {
   pct_recibido: number;
   fecha_entrega: string;
   vencida: boolean;
+  /** v2.1 (A3): supervisor responsable (solo informativo). */
+  responsable_id: string | null;
+  responsable: string | null;
 }
 
 export interface FilaAvanceOrdenCompra {
@@ -60,6 +63,10 @@ export interface FilaAvanceOrdenCompra {
   pedido: number;
   asignado: number;
   pct_asignado: number;
+  /** v2.1 (A5). */
+  estado: 'abierta' | 'parcial' | 'cerrada';
+  /** v2.1 (A6). */
+  falta_pdf: boolean;
 }
 
 export interface Indicadores {

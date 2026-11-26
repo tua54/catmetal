@@ -158,6 +158,7 @@ export function ordenTablero(
     estado: 'abierta',
     cerrada_at: null,
     creada_por: uuidv7(),
+    responsable_id: null,
     version: 1,
     created_at: '2026-11-01T10:00:00.000Z',
     updated_at: '2026-11-01T10:00:00.000Z',
@@ -173,6 +174,7 @@ export function tableroServidor(base: Partial<TableroPlanta> = {}): TableroPlant
     ordenes: [],
     tipos_novedad: [],
     novedades_por_corregir: [],
+    responsables: [],
     ...base,
   };
 }

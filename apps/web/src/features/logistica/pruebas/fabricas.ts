@@ -71,6 +71,7 @@ export function ordenProduccion(base: Partial<OrdenProduccion> = {}): OrdenProdu
     estado: 'abierta',
     cerrada_at: null,
     creada_por: uuidv7(),
+    responsable_id: null,
     version: 1,
     created_at: AHORA,
     updated_at: AHORA,

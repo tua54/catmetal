@@ -1,7 +1,15 @@
+import { ESTADOS_ORDEN_COMPRA, type EstadoOrdenCompra } from '@catmetal/shared';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useSesion } from '../../../auth';
-import { Boton, Campo, EnlaceBoton, EstadoVacio, Tarjeta } from '../../../components/ui';
+import {
+  Boton,
+  Campo,
+  EnlaceBoton,
+  EstadoVacio,
+  SelectCorto,
+  Tarjeta,
+} from '../../../components/ui';
 import { Cargando, ErrorConsulta, SinConexionAdmin } from '../../../features/admin/EstadosConsulta';
 import { useEnLinea } from '../../../features/admin/formularios';
 import { apiCompras, CLAVES_COMPRAS } from '../../../features/compras/api';
@@ -9,6 +17,12 @@ import { Insignia } from '../../../features/logistica/Insignia';
 import { useDiferido } from '../../../features/logistica/useDiferido';
 import { reintentarConsulta } from '../../../features/validacion/mensajes';
 import { tienePermisoCacheado } from '../../../rutas/acceso';
+import { NOMBRE_ESTADO_ORDEN_COMPRA, TONO_ESTADO_ORDEN_COMPRA } from './estado';
+
+const OPCIONES_ESTADO = ESTADOS_ORDEN_COMPRA.map((e) => ({
+  valor: e,
+  etiqueta: NOMBRE_ESTADO_ORDEN_COMPRA[e],
+}));
 
 /**
  * `/coordinador/ordenes-compra`: lista con búsqueda por número o cliente (`ordenes_compra.ver`:
@@ -21,11 +35,12 @@ export function OrdenesCompraPage() {
   const puedeCrear = tienePermisoCacheado({ usuario, permisos }, 'ordenes_compra.gestionar');
   const [texto, setTexto] = useState('');
   const q = useDiferido(texto);
+  const [estado, setEstado] = useState<EstadoOrdenCompra | ''>('');
 
   const consulta = useInfiniteQuery({
     retry: reintentarConsulta,
-    queryKey: CLAVES_COMPRAS.lista(q),
-    queryFn: ({ pageParam }) => apiCompras.listar(q, pageParam),
+    queryKey: CLAVES_COMPRAS.lista(q, estado),
+    queryFn: ({ pageParam }) => apiCompras.listar(q, pageParam, estado),
     initialPageParam: null as string | null,
     getNextPageParam: (ultima) => ultima.siguiente_cursor,
     enabled: enLinea,
@@ -48,8 +63,14 @@ export function OrdenesCompraPage() {
   } else if (ordenes.length === 0) {
     contenido = (
       <EstadoVacio
-        titulo={q === '' ? 'No hay órdenes de compra' : 'No hay órdenes con esta búsqueda'}
-        texto={q === '' ? 'Aún no se ha registrado ninguna.' : 'Cambie el número o el cliente.'}
+        titulo={
+          q === '' && estado === '' ? 'No hay órdenes de compra' : 'No hay órdenes con este filtro'
+        }
+        texto={
+          q === '' && estado === ''
+            ? 'Aún no se ha registrado ninguna.'
+            : 'Cambie el número, el cliente o el estado.'
+        }
       />
     );
   } else {
@@ -70,10 +91,17 @@ export function OrdenesCompraPage() {
                   Fecha {o.fecha}
                   {o.fecha_envio !== null && ` · Envío ${o.fecha_envio}`}
                 </p>
-                <p className="mt-2">
-                  <Insignia tono={o.pdf_subido ? 'exito' : 'neutro'}>
-                    {o.pdf_subido ? 'PDF adjunto' : 'Sin PDF'}
+                <p className="mt-2 flex flex-wrap gap-2">
+                  <Insignia tono={TONO_ESTADO_ORDEN_COMPRA[o.estado]}>
+                    {NOMBRE_ESTADO_ORDEN_COMPRA[o.estado]}
                   </Insignia>
+                  {o.falta_pdf ? (
+                    <Insignia tono="peligro">Falta PDF</Insignia>
+                  ) : (
+                    <Insignia tono={o.pdf_subido ? 'exito' : 'neutro'}>
+                      {o.pdf_subido ? 'PDF adjunto' : 'PDF por subir'}
+                    </Insignia>
+                  )}
                 </p>
               </div>
               <EnlaceBoton
@@ -118,7 +146,7 @@ export function OrdenesCompraPage() {
           : 'Usted puede consultarlas, pero no crearlas.'}
       </p>
       <Tarjeta>
-        <div className="mb-4 max-w-xl">
+        <div className="mb-4 grid gap-4 sm:grid-cols-[1fr_16rem]">
           <Campo
             etiqueta="Buscar"
             type="search"
@@ -126,6 +154,19 @@ export function OrdenesCompraPage() {
             ayuda="Por número o cliente."
             value={texto}
             onChange={(evento) => setTexto(evento.target.value)}
+          />
+          <SelectCorto
+            etiqueta="Estado"
+            opciones={OPCIONES_ESTADO}
+            textoVacio="Todos los estados"
+            value={estado}
+            onChange={(evento) =>
+              setEstado(
+                (ESTADOS_ORDEN_COMPRA as readonly string[]).includes(evento.target.value)
+                  ? (evento.target.value as EstadoOrdenCompra)
+                  : '',
+              )
+            }
           />
         </div>
         {contenido}

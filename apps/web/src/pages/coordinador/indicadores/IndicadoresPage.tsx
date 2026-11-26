@@ -1,12 +1,13 @@
 import { diaBogota, formatearCantidad, type Etapa } from '@catmetal/shared';
 import { useQuery } from '@tanstack/react-query';
 import { useMemo, useState, type ReactNode } from 'react';
-import { Aviso, Boton, Campo, Tarjeta } from '../../../components/ui';
+import { Aviso, Boton, Campo, SelectCorto, Tarjeta } from '../../../components/ui';
 import { BarraAvance } from '../../../components/ui/BarraAvance';
 import { mensajeDeError } from '../../../features/admin/errores';
 import { Cargando, ErrorConsulta, SinConexionAdmin } from '../../../features/admin/EstadosConsulta';
 import { useEnLinea } from '../../../features/admin/formularios';
 import { apiIndicadores, type PeriodoConsulta } from '../../../features/indicadores/api';
+import { apiLogistica, CLAVES_LOGISTICA } from '../../../features/logistica/api';
 import type { FilaEficiencia, Indicadores, SeccionCsv } from '../../../features/indicadores/tipos';
 import { Insignia } from '../../../features/logistica/Insignia';
 import { NOMBRE_ETAPA } from '../../../features/produccion/etiquetas';
@@ -255,7 +256,7 @@ function Contenido({
         ) : (
           <Tabla
             nombre="Avance por orden de producción"
-            columnas={['Orden', 'Producto', 'Cliente', 'Entrega', 'Avance']}
+            columnas={['Orden', 'Producto', 'Cliente', 'Responsable', 'Entrega', 'Avance']}
           >
             {datos.avance_ordenes.map((f) => (
               <tr key={f.orden_id}>
@@ -264,6 +265,7 @@ function Contenido({
                 </th>
                 <td className="px-3 py-2">{f.producto_codigo}</td>
                 <td className="px-3 py-2">{f.cliente}</td>
+                <td className="px-3 py-2">{f.responsable ?? '—'}</td>
                 <td className="px-3 py-2">
                   <span className="cifras">{f.fecha_entrega}</span>{' '}
                   {f.vencida && <Insignia tono="peligro">Vencida</Insignia>}
@@ -290,7 +292,7 @@ function Contenido({
         ) : (
           <Tabla
             nombre="Avance por orden de compra"
-            columnas={['Orden de compra', 'Cliente', 'Avance']}
+            columnas={['Orden de compra', 'Cliente', 'Estado', 'Avance']}
           >
             {datos.avance_ordenes_compra.map((f) => (
               <tr key={f.orden_compra_id}>
@@ -298,6 +300,20 @@ function Contenido({
                   {f.numero}
                 </th>
                 <td className="px-3 py-2">{f.cliente}</td>
+                <td className="px-3 py-2">
+                  <Insignia
+                    tono={
+                      f.estado === 'cerrada' ? 'exito' : f.estado === 'parcial' ? 'marca' : 'neutro'
+                    }
+                  >
+                    {f.estado === 'cerrada'
+                      ? 'Cerrada'
+                      : f.estado === 'parcial'
+                        ? 'Parcial'
+                        : 'Abierta'}
+                  </Insignia>{' '}
+                  {f.falta_pdf && <Insignia tono="peligro">Falta PDF</Insignia>}
+                </td>
                 <td className="px-3 py-2">
                   <BarraAvance
                     etiqueta={`Avance de la orden de compra ${f.numero}`}
@@ -328,6 +344,14 @@ export function IndicadoresPage() {
   const inicial = useMemo(() => ({ desde: diaRelativo(29), hasta: diaRelativo(0) }), []);
   const [desde, setDesde] = useState(inicial.desde);
   const [hasta, setHasta] = useState(inicial.hasta);
+  // v2.1 (A3): filtro por supervisor responsable (solo informativo).
+  const [responsable, setResponsable] = useState('');
+  const supervisores = useQuery({
+    retry: false,
+    queryKey: CLAVES_LOGISTICA.supervisores,
+    queryFn: () => apiLogistica.supervisores(),
+    enabled: enLinea,
+  });
   const [exportando, setExportando] = useState<SeccionCsv | null>(null);
   const [errorExportar, setErrorExportar] = useState<string | null>(null);
 
@@ -337,8 +361,8 @@ export function IndicadoresPage() {
 
   const consulta = useQuery({
     retry: reintentarConsulta,
-    queryKey: ['indicadores', desde, hasta],
-    queryFn: () => apiIndicadores.obtener(periodo),
+    queryKey: ['indicadores', desde, hasta, responsable],
+    queryFn: () => apiIndicadores.obtener(periodo, responsable),
     enabled: enLinea && rangoValido && !invertido,
   });
 
@@ -352,7 +376,7 @@ export function IndicadoresPage() {
     setErrorExportar(null);
     setExportando(seccion);
     try {
-      const { blob, nombre } = await apiIndicadores.exportar(seccion, periodo);
+      const { blob, nombre } = await apiIndicadores.exportar(seccion, periodo, responsable);
       guardarArchivo(blob, nombre ?? `indicadores-${seccion}.csv`);
     } catch (error) {
       setErrorExportar(`No se pudo exportar «${titulo}». ${mensajeDeError(error)}`);
@@ -403,7 +427,7 @@ export function IndicadoresPage() {
         Solo lectura. Los días se cuentan en hora de Colombia. Esta pantalla necesita conexión.
       </p>
       <Tarjeta titulo="Período">
-        <div className="grid gap-4 md:grid-cols-[1fr_1fr_auto] md:items-end">
+        <div className="grid gap-4 md:grid-cols-[1fr_1fr_1fr_auto] md:items-end">
           <Campo
             etiqueta="Desde"
             type="date"
@@ -415,6 +439,16 @@ export function IndicadoresPage() {
             type="date"
             value={hasta}
             onChange={(e) => setHasta(e.target.value)}
+          />
+          <SelectCorto
+            etiqueta="Supervisor responsable"
+            opciones={(supervisores.data ?? []).map((sup) => ({
+              valor: sup.id,
+              etiqueta: sup.nombre,
+            }))}
+            textoVacio="Todos"
+            value={responsable}
+            onChange={(e) => setResponsable(e.target.value)}
           />
           <div className="flex flex-wrap gap-2">
             <Boton variante="secundario" onClick={() => preajuste(7)}>

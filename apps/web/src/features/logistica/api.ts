@@ -7,6 +7,7 @@
 
 import {
   LIMITE_PAGINA_MAXIMO,
+  type AsignarResponsable,
   type CrearOrdenProduccion,
   type CrearProducto,
   type DetalleOrdenProduccion,
@@ -18,6 +19,7 @@ import {
   type OrdenProduccion,
   type Producto,
   type RegistrarRecepcion,
+  type SupervisorResponsable,
 } from '@catmetal/shared';
 import { clienteApi, type ClienteApi } from '../../auth';
 
@@ -144,6 +146,21 @@ export function crearApiLogistica(api: ClienteApi = clienteApi) {
       return api.peticion<OrdenProduccion>('/mfg-orders', { metodo: 'POST', cuerpo: datos });
     },
 
+    /** Supervisores activos que pueden ser responsables de una orden (v2.1, A3). */
+    async supervisores(): Promise<SupervisorResponsable[]> {
+      return (
+        await api.peticion<{ supervisores: SupervisorResponsable[] }>('/mfg-orders/supervisors')
+      ).supervisores;
+    },
+
+    /** Asigna, cambia o quita el supervisor responsable (solo informativo, A3). */
+    asignarResponsable(ordenId: string, datos: AsignarResponsable): Promise<OrdenProduccion> {
+      return api.peticion<OrdenProduccion>(
+        `/mfg-orders/${encodeURIComponent(ordenId)}/responsible`,
+        { metodo: 'POST', cuerpo: datos },
+      );
+    },
+
     registrarRecepcion(ordenId: string, datos: RegistrarRecepcion): Promise<ResultadoRecepcion> {
       return api.peticion<ResultadoRecepcion>(
         `/mfg-orders/${encodeURIComponent(ordenId)}/receptions`,
@@ -189,6 +206,7 @@ export const CLAVES_LOGISTICA = {
   ordenesLista: (filtros: FiltrosOrdenes) => ['logistica', 'ordenes', filtros] as const,
   ordenesAbiertas: ['logistica', 'ordenes-abiertas'] as const,
   orden: (id: string) => ['logistica', 'orden', id] as const,
+  supervisores: ['logistica', 'supervisores'] as const,
   novedades: ['logistica', 'novedades'] as const,
   novedadesLista: (filtros: FiltrosNovedades) => ['logistica', 'novedades', filtros] as const,
 };

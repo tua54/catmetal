@@ -5,12 +5,21 @@ import {
   type ReporteEtapa,
   type SaldoEtapaApi,
 } from '@catmetal/shared';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { Link, useLocation, useParams } from 'react-router';
 import { useSesion } from '../../../auth';
 import { useSubtituloBarra } from '../../../app/encabezado';
-import { Boton, EstadoVacio, IconoAdvertencia, Tarjeta, useAvisos } from '../../../components/ui';
+import {
+  Aviso,
+  Boton,
+  EstadoVacio,
+  IconoAdvertencia,
+  SelectCorto,
+  Tarjeta,
+  useAvisos,
+} from '../../../components/ui';
+import { mensajeDeError } from '../../../features/admin/errores';
 import { Cargando, ErrorConsulta, SinConexionAdmin } from '../../../features/admin/EstadosConsulta';
 import { useEnLinea } from '../../../features/admin/formularios';
 import { apiLogistica, CLAVES_LOGISTICA } from '../../../features/logistica/api';
@@ -131,6 +140,93 @@ function TablaSaldos({
   );
 }
 
+/**
+ * Supervisor responsable de la orden (v2.1, A3): solo informativo. Quien tiene el permiso
+ * (coordinador y administrador) lo cambia o lo quita mientras la orden esté abierta.
+ */
+function ResponsableOrden({
+  orden,
+  responsable,
+  puedeCambiar,
+  enLinea,
+}: {
+  orden: OrdenProduccion;
+  responsable: { id: string; nombre: string } | null;
+  puedeCambiar: boolean;
+  enLinea: boolean;
+}) {
+  const queryClient = useQueryClient();
+  const avisos = useAvisos();
+  const [editando, setEditando] = useState(false);
+  const [elegido, setElegido] = useState(orden.responsable_id ?? '');
+  const [error, setError] = useState<string | null>(null);
+  const supervisores = useQuery({
+    retry: false,
+    queryKey: CLAVES_LOGISTICA.supervisores,
+    queryFn: () => apiLogistica.supervisores(),
+    enabled: enLinea && puedeCambiar && editando,
+  });
+  const guardar = useMutation({
+    mutationFn: () =>
+      apiLogistica.asignarResponsable(orden.id, {
+        responsable_id: elegido === '' ? null : elegido,
+        version: orden.version,
+      }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: CLAVES_LOGISTICA.orden(orden.id) });
+      void queryClient.invalidateQueries({ queryKey: CLAVES_LOGISTICA.ordenes });
+      setEditando(false);
+      setError(null);
+      avisos.mostrar({ tono: 'exito', titulo: 'Responsable actualizado', mensaje: orden.codigo });
+    },
+    onError: (e) => setError(mensajeDeError(e, true)),
+  });
+  return (
+    <div>
+      <dt className="text-sm text-ink-500">Supervisor responsable</dt>
+      <dd className="text-base font-medium text-ink-950">
+        {responsable?.nombre ?? 'Sin responsable'}
+        <span className="block text-sm font-normal text-ink-500">
+          Solo informativo: cualquier supervisor puede reportar cualquier etapa.
+        </span>
+        {puedeCambiar && orden.estado === 'abierta' && !editando && (
+          <Boton variante="secundario" disabled={!enLinea} onClick={() => setEditando(true)}>
+            Cambiar responsable
+          </Boton>
+        )}
+        {editando && (
+          <span className="mt-2 flex max-w-sm flex-col gap-3">
+            <SelectCorto
+              etiqueta="Nuevo responsable"
+              opciones={(supervisores.data ?? []).map((s) => ({ valor: s.id, etiqueta: s.nombre }))}
+              textoVacio="Sin responsable"
+              value={elegido}
+              onChange={(evento) => setElegido(evento.target.value)}
+            />
+            {error !== null && (
+              <Aviso tono="error" anunciar titulo="No se pudo guardar">
+                {error}
+              </Aviso>
+            )}
+            <span className="flex gap-3">
+              <Boton variante="secundario" onClick={() => setEditando(false)}>
+                Cancelar
+              </Boton>
+              <Boton
+                cargando={guardar.isPending}
+                textoCargando="Guardando…"
+                onClick={() => guardar.mutate()}
+              >
+                Guardar responsable
+              </Boton>
+            </span>
+          </span>
+        )}
+      </dd>
+    </div>
+  );
+}
+
 function subordenesPorEtapa(detalle: {
   novedades: readonly { id: string; etapa: string }[];
   subordenes: readonly OrdenProduccion[];
@@ -211,6 +307,9 @@ export function DetalleOrdenProduccionPage() {
   const queryClient = useQueryClient();
   const avisos = useAvisos();
   const puedeRecibir = useSesion((s) => tienePermisoCacheado(s, 'recepcion.registrar'));
+  const puedeAsignarResponsable = useSesion((s) =>
+    tienePermisoCacheado(s, 'ordenes_produccion.asignar_responsable'),
+  );
   const [recibiendo, setRecibiendo] = useState(false);
 
   const consulta = useQuery({
@@ -326,6 +425,12 @@ export function DetalleOrdenProduccionPage() {
           </Dato>
           <Dato etiqueta="Fecha de entrega">{formatearDia(orden.fecha_entrega)}</Dato>
           <Dato etiqueta="Ruta">{etiquetaRuta(orden.ruta)}</Dato>
+          <ResponsableOrden
+            orden={orden}
+            responsable={detalle.responsable ?? null}
+            puedeCambiar={puedeAsignarResponsable}
+            enLinea={enLinea}
+          />
           <Dato etiqueta="Creada">{formatearFechaHora(orden.created_at)}</Dato>
           {orden.cerrada_at !== null && (
             <Dato etiqueta="Cerrada">{formatearFechaHora(orden.cerrada_at)}</Dato>
