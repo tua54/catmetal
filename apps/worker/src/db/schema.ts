@@ -716,6 +716,11 @@ export const mfg_orders = sqliteTable(
     creada_por: text('creada_por')
       .notNull()
       .references(() => users.id),
+    /**
+     * v2.1 (A3, ADR 0041): supervisor responsable, opcional y solo informativo. Cualquier supervisor
+     * puede reportar cualquier etapa (R3). Cada cambio queda auditado.
+     */
+    responsable_id: text('responsable_id').references(() => users.id),
     version: integer('version').notNull().default(1),
     correccion_id: text('correccion_id'),
     ...marcasDeTiempo(),
@@ -723,6 +728,7 @@ export const mfg_orders = sqliteTable(
   },
   (t) => [
     uniqueIndex('mfg_orders_codigo_unico').on(t.codigo),
+    index('mfg_orders_responsable_id').on(t.responsable_id),
     uniqueIndex('mfg_orders_origen_novedad_id_unico')
       .on(t.origen_novedad_id)
       .where(sql`origen_novedad_id IS NOT NULL`),
@@ -930,6 +936,16 @@ export const purchase_orders = sqliteTable(
     pdf_sha256: text('pdf_sha256'),
     pdf_subido: integer('pdf_subido', { mode: 'boolean' }).notNull().default(false),
     pdf_subido_at: text('pdf_subido_at'),
+    /**
+     * v2.1 (A5, ADR 0042): `abierta` o `cerrada`. Se cierra sola cuando todas sus líneas tienen
+     * asignada exactamente la cantidad pedida y se reabre si una corrección vuelve a dejar faltante.
+     * "Parcial" se deriva (hay asignaciones y no está cerrada). La migración 0013 agrega el CHECK
+     * de la columna y la 0014 los triggers (no se declaran aquí para no reconstruir la tabla).
+     */
+    estado: text('estado', { enum: ['abierta', 'cerrada'] })
+      .notNull()
+      .default('abierta'),
+    cerrada_at: text('cerrada_at'),
     ...marcasDeTiempo(),
     ...marcaDeEscritura(),
   },

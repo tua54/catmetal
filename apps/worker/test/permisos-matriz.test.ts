@@ -56,6 +56,11 @@ const TABLA_S3: readonly FilaTabla[] = [
     permitidos: [C],
   },
   {
+    fila: 'Indicar o cambiar el supervisor responsable de una orden (informativo, v2.1)',
+    permiso: 'ordenes_produccion.asignar_responsable',
+    permitidos: [C, A],
+  },
+  {
     fila: 'Crear, modificar e importar productos',
     permiso: 'productos.gestionar',
     permitidos: [C],

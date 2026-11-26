@@ -54,6 +54,9 @@ export interface FilaAvanceOrden {
   pct_recibido: number;
   fecha_entrega: string;
   vencida: boolean;
+  /** v2.1 (A3): supervisor responsable (solo informativo). */
+  responsable_id: string | null;
+  responsable: string | null;
 }
 
 export interface FilaAvanceOrdenCompra {
@@ -63,6 +66,10 @@ export interface FilaAvanceOrdenCompra {
   pedido: number;
   asignado: number;
   pct_asignado: number;
+  /** v2.1 (A5): `abierta`, `parcial` o `cerrada`. */
+  estado: 'abierta' | 'parcial' | 'cerrada';
+  /** v2.1 (A6). */
+  falta_pdf: boolean;
 }
 
 export interface Indicadores {
@@ -238,6 +245,7 @@ async function avanceOrdenes(
   db: D1Database,
   ahora: string,
   orden: string | null,
+  responsable: string | null,
 ): Promise<FilaAvanceOrden[]> {
   const { results } = await db
     .prepare(
@@ -246,12 +254,14 @@ async function avanceOrdenes(
               COALESCE((SELECT sum(r.buenas) FROM stage_reports AS r
                         JOIN mfg_orders AS h ON h.id = r.order_id
                         WHERE h.raiz_id = o.id AND r.etapa = 'recepcion'), 0) AS recibidas,
-              o.fecha_entrega < ${diaBogota('?1')} AS vencida
-       FROM mfg_orders AS o
+              o.fecha_entrega < ${diaBogota('?1')} AS vencida,
+              o.responsable_id, u.nombre AS responsable
+       FROM mfg_orders AS o LEFT JOIN users AS u ON u.id = o.responsable_id
        WHERE o.parent_id IS NULL AND o.estado = 'abierta' AND (?2 IS NULL OR o.id = ?2)
+         AND (?3 IS NULL OR o.responsable_id = ?3)
        ORDER BY o.fecha_entrega, o.id LIMIT ${String(TOPE_FILAS)}`,
     )
-    .bind(ahora, orden)
+    .bind(ahora, orden, responsable)
     .all<Omit<FilaAvanceOrden, 'pct_recibido' | 'vencida'> & { vencida: number }>();
   return results.map((o) => ({
     ...o,
@@ -268,11 +278,22 @@ async function avanceOrdenesCompra(db: D1Database): Promise<FilaAvanceOrdenCompr
                         WHERE l.purchase_order_id = po.id), 0) AS pedido,
               COALESCE((SELECT sum(a.cantidad) FROM po_allocations AS a
                         JOIN purchase_order_lines AS l ON l.id = a.line_id
-                        WHERE l.purchase_order_id = po.id), 0) AS asignado
+                        WHERE l.purchase_order_id = po.id), 0) AS asignado,
+              po.estado AS estado_guardado, po.pdf_storage_key IS NULL AS falta_pdf
        FROM purchase_orders AS po ORDER BY po.fecha DESC, po.id LIMIT ${String(TOPE_FILAS)}`,
     )
-    .all<Omit<FilaAvanceOrdenCompra, 'pct_asignado'>>();
-  return results.map((o) => ({ ...o, pct_asignado: pct(o.asignado, o.pedido) ?? 0 }));
+    .all<
+      Omit<FilaAvanceOrdenCompra, 'pct_asignado' | 'estado' | 'falta_pdf'> & {
+        estado_guardado: 'abierta' | 'cerrada';
+        falta_pdf: number;
+      }
+    >();
+  return results.map(({ estado_guardado: guardado, ...o }) => ({
+    ...o,
+    falta_pdf: o.falta_pdf === 1,
+    pct_asignado: pct(o.asignado, o.pedido) ?? 0,
+    estado: guardado === 'cerrada' ? 'cerrada' : o.asignado > 0 ? 'parcial' : 'abierta',
+  }));
 }
 
 /** `GET /indicators`: todos los indicadores del período. */
@@ -281,13 +302,14 @@ export async function calcularIndicadores(
   periodo: Periodo,
   ahora: string,
   orden: string | null = null,
+  responsable: string | null = null,
 ): Promise<Indicadores> {
   const [ef, rechazos, tiempo, cumple, ordenes, compras] = await Promise.all([
     eficiencia(db, periodo),
     rechazosPorTipo(db, periodo),
     tiempos(db, periodo),
     cumplimiento(db, periodo, ahora),
-    avanceOrdenes(db, ahora, orden),
+    avanceOrdenes(db, ahora, orden, responsable),
     avanceOrdenesCompra(db),
   ]);
   return {
@@ -363,6 +385,7 @@ export function csvDeSeccion(
         'Recibidas',
         '% recibido',
         'Entrega',
+        'Responsable',
       ];
       filas = indicadores.avance_ordenes.map((f) => [
         f.codigo,
@@ -372,16 +395,18 @@ export function csvDeSeccion(
         f.recibidas,
         f.pct_recibido,
         f.fecha_entrega,
+        f.responsable ?? '',
       ]);
       break;
     case 'avance_ordenes_compra':
-      encabezados = ['Orden de compra', 'Cliente', 'Pedido', 'Asignado', '% asignado'];
+      encabezados = ['Orden de compra', 'Cliente', 'Pedido', 'Asignado', '% asignado', 'Estado'];
       filas = indicadores.avance_ordenes_compra.map((f) => [
         f.numero,
         f.cliente,
         f.pedido,
         f.asignado,
         f.pct_asignado,
+        f.falta_pdf ? `${f.estado} (falta PDF)` : f.estado,
       ]);
       break;
   }

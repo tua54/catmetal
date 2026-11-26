@@ -3,6 +3,7 @@
 // (coordinador y admin, AR-12). El bucket es privado: el PDF solo sale por aquí.
 
 import {
+  adjuntarPdfOrdenCompraSchema,
   crearAsignacionSchema,
   crearOrdenCompraSchema,
   idParamSchema,
@@ -13,7 +14,9 @@ import { Hono } from 'hono';
 import { contextoDesdeHono } from '../dominio/contexto';
 import { leerCuerpoLimitado, sha256Hex, tipoDeContenido } from '../dominio/evidencias';
 import {
+  adjuntarPdfOrdenCompra,
   buscarOrdenCompra,
+  ordenCompraDe,
   crearAsignacion,
   crearOrdenCompra,
   detalleOrdenCompra,
@@ -55,6 +58,22 @@ export function crearRutasOrdenesCompra(): Hono<AppEnv> {
     async (c) => c.json(await detalleOrdenCompra(c.env.DB, c.req.valid('param').id)),
   );
 
+  // Adjuntar el PDF a una orden de compra que no lo tiene (A6); los bytes se suben con el PUT.
+  rutas.post(
+    '/:id/pdf',
+    requierePermiso('ordenes_compra.gestionar'),
+    validar('param', idParamSchema),
+    validar('json', adjuntarPdfOrdenCompraSchema),
+    async (c) => {
+      const plan = await adjuntarPdfOrdenCompra(
+        contextoDesdeHono(c),
+        c.req.valid('param').id,
+        c.req.valid('json'),
+      );
+      return c.json(await ejecutarPlan(c.env.DB, plan), 201);
+    },
+  );
+
   // Subida del PDF declarado al crear la orden: tipo por magic bytes, tamaño y sha256 declarados.
   rutas.put(
     '/:id/pdf',
@@ -78,7 +97,7 @@ export function crearRutasOrdenesCompra(): Hono<AppEnv> {
         if ((await sha256Hex(bytes)) === orden.pdf_sha256) {
           const { pdf_storage_key: _clave, ...publica } = orden;
           void _clave;
-          return c.json({ ...publica, pdf_subido: true });
+          return c.json(ordenCompraDe({ ...publica, pdf_subido: 1 }));
         }
         throw new ErrorApi('EVIDENCIA_YA_SUBIDA');
       }

@@ -369,6 +369,7 @@ export async function crearCompra(
   producto: string,
   creadaPor: string,
   cantidad = 500,
+  conPdf = true,
 ): Promise<Compra> {
   const ordenCompra = uuidv7();
   const linea = uuidv7();
@@ -379,6 +380,14 @@ export async function crearCompra(
       cliente: 'CLI1',
       fecha: '2026-11-15',
       creada_por: creadaPor,
+      // v2.1 (A6): una orden de compra con PDF declarado admite asignaciones.
+      ...(conPdf
+        ? {
+            pdf_storage_key: `ordenes-compra/${ordenCompra}.pdf`,
+            pdf_tamano_bytes: 1000,
+            pdf_sha256: 'a'.repeat(64),
+          }
+        : {}),
       ...marcas(),
     }),
     insertSql('purchase_order_lines', {

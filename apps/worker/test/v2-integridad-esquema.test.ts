@@ -396,7 +396,8 @@ describe('incident_photos (mismo contrato que evidences)', () => {
 describe('purchase_orders y purchase_order_lines (ADR 0037)', () => {
   it('el PDF se declara una vez y se marca subido una vez; el resto es fijo', async () => {
     const e = await crearEscena();
-    const { ordenCompra } = await crearCompra(e.producto.id, e.a.coordinador);
+    // Sin PDF declarado: el caso de una orden anterior a la v2.1.
+    const { ordenCompra } = await crearCompra(e.producto.id, e.a.coordinador, 500, false);
     await ejecutar(
       'UPDATE purchase_orders SET pdf_storage_key = ?, pdf_tamano_bytes = 1000, pdf_sha256 = ? WHERE id = ?',
       `ordenes-compra/${ordenCompra}`,
@@ -428,7 +429,7 @@ describe('purchase_orders y purchase_order_lines (ADR 0037)', () => {
 
   it('PDF de más de 10 MiB, cliente y número repetidos y cantidad no entera se rechazan', async () => {
     const e = await crearEscena();
-    const { ordenCompra, linea } = await crearCompra(e.producto.id, e.a.coordinador);
+    const { ordenCompra, linea } = await crearCompra(e.producto.id, e.a.coordinador, 500, false);
     await expect(
       ejecutar(
         'UPDATE purchase_orders SET pdf_storage_key = ?, pdf_tamano_bytes = ?, pdf_sha256 = ? WHERE id = ?',

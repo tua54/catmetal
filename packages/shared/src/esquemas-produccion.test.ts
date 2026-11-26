@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { z } from 'zod';
-import { ID_TIPO_NOVEDAD_DIFERENCIA_RECEPCION, MAX_FILAS_IMPORTACION } from './dominio';
+import {
+  ESTADOS_ORDEN_COMPRA,
+  ID_TIPO_NOVEDAD_DIFERENCIA_RECEPCION,
+  MAX_FILAS_IMPORTACION,
+} from './dominio';
 import {
   corregirNovedadEtapaMutacionSchema,
   crearNovedadEtapaSchema,
@@ -13,7 +17,9 @@ import {
   syncPushResponseToleranteSchema,
 } from './esquemas';
 import {
+  adjuntarPdfOrdenCompraSchema,
   aprobarNovedadEtapaSchema,
+  asignarResponsableSchema,
   crearAsignacionSchema,
   crearCorreccionSchema,
   crearImportacionSchema,
@@ -28,6 +34,7 @@ import {
   editarTipoNovedadSchema,
   indicadoresQuerySchema,
   listarNovedadesEtapaQuerySchema,
+  listarOrdenesCompraQuerySchema,
   listarOrdenesProduccionQuerySchema,
   listarProductosQuerySchema,
   rechazarNovedadEtapaSchema,
@@ -334,6 +341,30 @@ describe('contratos REST de la v2 (docs/plan-v2.md)', () => {
     invalido(registrarRecepcionSchema, { ...base, novedad: { ...novedad(), id: base.id } });
   });
 
+  it('supervisor responsable de la orden (v2.1, A3)', () => {
+    const id = uuidv7();
+    expect(valido(asignarResponsableSchema, { responsable_id: id, version: 2 })).toEqual({
+      responsable_id: id,
+      version: 2,
+    });
+    valido(asignarResponsableSchema, { responsable_id: null, version: 1 });
+    invalido(asignarResponsableSchema, { responsable_id: 'no-es-uuid', version: 1 });
+    invalido(asignarResponsableSchema, { responsable_id: id });
+    const orden = {
+      codigo: 'OP-1',
+      product_id: uuidv7(),
+      cantidad: 5,
+      fecha_entrega: '2027-01-01',
+      ruta: 'fundicion',
+    };
+    expect(valido(crearOrdenProduccionSchema, orden)).toMatchObject({ responsable_id: null });
+    expect(valido(crearOrdenProduccionSchema, { ...orden, responsable_id: id })).toMatchObject({
+      responsable_id: id,
+    });
+    valido(indicadoresQuerySchema, { responsable: id });
+    invalido(indicadoresQuerySchema, { responsable: 'x' });
+  });
+
   it('decisiones del administrador sobre novedades', () => {
     expect(valido(aprobarNovedadEtapaSchema, { version: 1 })).toEqual({
       version: 1,
@@ -367,6 +398,22 @@ describe('contratos REST de la v2 (docs/plan-v2.md)', () => {
       lineas: [{ unidad: 'und', precio_unitario: null }],
     });
     invalido(crearOrdenCompraSchema, { ...oc, lineas: [] });
+    // v2.1 (A6): el PDF es obligatorio, con mensaje claro; se mantienen tipo y tamaño.
+    const { pdf: _pdf, ...sinPdf } = oc;
+    void _pdf;
+    expect(invalido(crearOrdenCompraSchema, sinPdf)).toEqual(['pdf']);
+    expect(crearOrdenCompraSchema.safeParse(sinPdf).error?.issues[0]?.message).toBe(
+      'Adjunte el PDF de la orden de compra.',
+    );
+    invalido(crearOrdenCompraSchema, { ...oc, pdf: null });
+    invalido(crearOrdenCompraSchema, { ...oc, pdf: { tamano_bytes: 0, sha256: 'b'.repeat(64) } });
+    invalido(crearOrdenCompraSchema, { ...oc, pdf: { tamano_bytes: 10, sha256: 'xyz' } });
+    valido(adjuntarPdfOrdenCompraSchema, oc.pdf);
+    invalido(adjuntarPdfOrdenCompraSchema, {});
+    // v2.1 (A5): estados visibles de la orden de compra y filtros de la lista.
+    expect(ESTADOS_ORDEN_COMPRA).toEqual(['abierta', 'parcial', 'cerrada']);
+    valido(listarOrdenesCompraQuerySchema, { estado: 'parcial', falta_pdf: 'true' });
+    invalido(listarOrdenesCompraQuerySchema, { estado: 'cancelada' });
     invalido(crearOrdenCompraSchema, { ...oc, fecha_envio: '2026-11-01' });
     invalido(crearOrdenCompraSchema, {
       ...oc,
@@ -601,6 +648,9 @@ describe('salidas de la API v2', () => {
         pdf_sha256: null,
         pdf_subido: false,
         pdf_subido_at: null,
+        estado: 'abierta',
+        cerrada_at: null,
+        falta_pdf: true,
         ...ts,
       },
       lineas: [

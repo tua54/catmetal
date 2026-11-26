@@ -25,16 +25,89 @@ import {
 } from '../auditoria/auditar';
 import { ErrorApi } from '../errores';
 import type { Contexto } from './contexto';
-import type { PlanDeEscritura } from './plan';
+import { planSinCambios, type PlanDeEscritura } from './plan';
 import { escaparLike } from './productos';
 
-export const COLUMNAS_ORDEN_COMPRA =
-  'id, numero, cliente, fecha, fecha_envio, observaciones, creada_por, pdf_tamano_bytes, pdf_sha256, pdf_subido, pdf_subido_at, created_at, updated_at';
+/**
+ * Estado visible (v2.1, A5): `cerrada` si está guardada así; `parcial` si tiene asignaciones y aún no
+ * se cierra; `abierta` si no tiene ninguna. Solo `abierta` y `cerrada` se guardan.
+ */
+const ESTADO_VISIBLE = `CASE WHEN po.estado = 'cerrada' THEN 'cerrada'
+  WHEN EXISTS (SELECT 1 FROM po_allocations AS a JOIN purchase_order_lines AS l ON l.id = a.line_id
+               WHERE l.purchase_order_id = po.id AND a.cantidad > 0) THEN 'parcial'
+  ELSE 'abierta' END`;
 
-type FilaOrdenCompra = Omit<OrdenCompra, 'pdf_subido'> & { pdf_subido: number };
+export const COLUMNAS_ORDEN_COMPRA = `po.id, po.numero, po.cliente, po.fecha, po.fecha_envio, po.observaciones, po.creada_por, po.pdf_tamano_bytes, po.pdf_sha256, po.pdf_subido, po.pdf_subido_at, po.cerrada_at, po.created_at, po.updated_at, ${ESTADO_VISIBLE} AS estado`;
+
+type FilaOrdenCompra = Omit<OrdenCompra, 'pdf_subido' | 'falta_pdf'> & { pdf_subido: number };
 
 export function ordenCompraDe(fila: FilaOrdenCompra): OrdenCompra {
-  return { ...fila, pdf_subido: fila.pdf_subido === 1 };
+  return { ...fila, pdf_subido: fila.pdf_subido === 1, falta_pdf: fila.pdf_tamano_bytes === null };
+}
+
+/** Condición SQL: todas las líneas de la orden de compra `?1` tienen asignada la cantidad pedida. */
+const COMPLETA = `EXISTS (SELECT 1 FROM purchase_order_lines AS l WHERE l.purchase_order_id = ?1)
+  AND NOT EXISTS (
+    SELECT 1 FROM purchase_order_lines AS l
+    WHERE l.purchase_order_id = ?1
+      AND COALESCE((SELECT sum(a.cantidad) FROM po_allocations AS a WHERE a.line_id = l.id), 0)
+          <> l.cantidad)`;
+
+/**
+ * Sentencias que cierran la orden de compra si quedó completa y la reabren si volvió a faltar
+ * cantidad (v2.1, A5; ADR 0042), cada una con su auditoría condicionada a su propia marca. Se
+ * agregan AL FINAL del batch del cambio que las provoca (asignación o corrección): así el estado
+ * y el dato que lo causa se confirman o se revierten juntos. Los triggers de la 0014 repiten la
+ * regla como red de seguridad.
+ */
+export function sentenciasEstadoOrdenCompra(
+  ctx: Contexto,
+  purchaseOrderId: string,
+): D1PreparedStatement[] {
+  const cerrar = nuevaMarca();
+  const reabrir = nuevaMarca();
+  const auditoria = (
+    accion: string,
+    marca: string,
+    antes: string,
+    despues: Record<string, unknown>,
+  ) =>
+    sentenciaAuditoriaCondicional(
+      ctx.db,
+      {
+        entidad: 'purchase_orders',
+        entidad_id: purchaseOrderId,
+        accion,
+        actor_id: ctx.actor.id,
+        device_id: ctx.deviceId,
+        antes: { estado: antes },
+        despues,
+        server_at: ctx.ahora,
+        alerta_reloj: ctx.alertaReloj,
+      },
+      porMarca('purchase_orders', { id: purchaseOrderId }, marca),
+    );
+  return [
+    ctx.db
+      .prepare(
+        `UPDATE purchase_orders
+         SET estado = 'cerrada', cerrada_at = ?2, updated_at = ?2, escritura_id = ?3
+         WHERE id = ?1 AND estado = 'abierta' AND ${COMPLETA}`,
+      )
+      .bind(purchaseOrderId, ctx.ahora, cerrar),
+    auditoria('orden_compra.cerrar', cerrar, 'abierta', {
+      estado: 'cerrada',
+      cerrada_at: ctx.ahora,
+    }),
+    ctx.db
+      .prepare(
+        `UPDATE purchase_orders
+         SET estado = 'abierta', cerrada_at = NULL, updated_at = ?2, escritura_id = ?3
+         WHERE id = ?1 AND estado = 'cerrada' AND NOT (${COMPLETA})`,
+      )
+      .bind(purchaseOrderId, ctx.ahora, reabrir),
+    auditoria('orden_compra.reabrir', reabrir, 'cerrada', { estado: 'abierta' }),
+  ];
 }
 
 /** Clave del PDF en R2. Nunca se expone por la API. */
@@ -67,10 +140,13 @@ export async function crearOrdenCompra(
     fecha_envio: entrada.fecha_envio,
     observaciones: entrada.observaciones,
     creada_por: ctx.actor.id,
-    pdf_tamano_bytes: entrada.pdf?.tamano_bytes ?? null,
-    pdf_sha256: entrada.pdf?.sha256 ?? null,
+    pdf_tamano_bytes: entrada.pdf.tamano_bytes,
+    pdf_sha256: entrada.pdf.sha256,
     pdf_subido: false,
     pdf_subido_at: null,
+    estado: 'abierta',
+    cerrada_at: null,
+    falta_pdf: false,
     created_at: ctx.ahora,
     updated_at: ctx.ahora,
   };
@@ -102,7 +178,7 @@ export async function crearOrdenCompra(
         orden.fecha_envio,
         orden.observaciones,
         orden.creada_por,
-        entrada.pdf === null ? null : clavePdfOrdenCompra(id),
+        clavePdfOrdenCompra(id),
         orden.pdf_tamano_bytes,
         orden.pdf_sha256,
         ctx.ahora,
@@ -179,12 +255,22 @@ export async function listarOrdenesCompra(
   const patron = query.q === undefined ? null : `%${escaparLike(query.q.toUpperCase())}%`;
   const { results } = await db
     .prepare(
-      `SELECT ${COLUMNAS_ORDEN_COMPRA} FROM purchase_orders
-       WHERE id > ?1 AND (?2 IS NULL OR cliente = ?2)
-         AND (?3 IS NULL OR upper(numero) LIKE ?3 ESCAPE '\\' OR upper(cliente) LIKE ?3 ESCAPE '\\')
-       ORDER BY id LIMIT ?4`,
+      `SELECT ${COLUMNAS_ORDEN_COMPRA} FROM purchase_orders AS po
+       WHERE po.id > ?1 AND (?2 IS NULL OR po.cliente = ?2)
+         AND (?3 IS NULL OR upper(po.numero) LIKE ?3 ESCAPE '\\' OR upper(po.cliente) LIKE ?3 ESCAPE '\\')
+         AND (?5 IS NULL OR (${ESTADO_VISIBLE}) = ?5)
+         AND (?6 IS NULL OR (?6 = 1 AND po.pdf_storage_key IS NULL)
+              OR (?6 = 0 AND po.pdf_storage_key IS NOT NULL))
+       ORDER BY po.id LIMIT ?4`,
     )
-    .bind(query.cursor ?? '', query.cliente ?? null, patron, limite + 1)
+    .bind(
+      query.cursor ?? '',
+      query.cliente ?? null,
+      patron,
+      limite + 1,
+      query.estado ?? null,
+      query.falta_pdf === undefined ? null : query.falta_pdf ? 1 : 0,
+    )
     .all<FilaOrdenCompra>();
   const pagina = results.slice(0, limite);
   const ultimo = pagina.at(-1);
@@ -199,7 +285,9 @@ export async function buscarOrdenCompra(
   id: string,
 ): Promise<(FilaOrdenCompra & { pdf_storage_key: string | null }) | null> {
   return db
-    .prepare(`SELECT ${COLUMNAS_ORDEN_COMPRA}, pdf_storage_key FROM purchase_orders WHERE id = ?`)
+    .prepare(
+      `SELECT ${COLUMNAS_ORDEN_COMPRA}, po.pdf_storage_key FROM purchase_orders AS po WHERE po.id = ?`,
+    )
     .bind(id)
     .first();
 }
@@ -251,9 +339,18 @@ export async function crearAsignacion(
 ): Promise<PlanDeEscritura<AsignacionOrdenCompra>> {
   const [linea, orden] = await Promise.all([
     ctx.db
-      .prepare('SELECT id FROM purchase_order_lines WHERE id = ?')
+      .prepare(
+        `SELECT l.id, l.purchase_order_id, po.estado, po.pdf_storage_key
+         FROM purchase_order_lines AS l JOIN purchase_orders AS po ON po.id = l.purchase_order_id
+         WHERE l.id = ?`,
+      )
       .bind(entrada.line_id)
-      .first(),
+      .first<{
+        id: string;
+        purchase_order_id: string;
+        estado: 'abierta' | 'cerrada';
+        pdf_storage_key: string | null;
+      }>(),
     ctx.db.prepare('SELECT id FROM mfg_orders WHERE id = ?').bind(entrada.order_id).first(),
   ]);
   if (linea === null) {
@@ -261,6 +358,13 @@ export async function crearAsignacion(
   }
   if (orden === null) {
     throw new ErrorApi('NO_ENCONTRADO', { campo: 'order_id' });
+  }
+  // v2.1 (A6, A5): sin PDF o cerrada no admite asignaciones (también lo exige el trigger de la 0014).
+  if (linea.pdf_storage_key === null) {
+    throw new ErrorApi('ORDEN_COMPRA_SIN_PDF');
+  }
+  if (linea.estado === 'cerrada') {
+    throw new ErrorApi('ORDEN_COMPRA_CERRADA');
   }
   const asignacion: AsignacionOrdenCompra = {
     id: uuidv7(),
@@ -298,8 +402,69 @@ export async function crearAsignacion(
         server_at: ctx.ahora,
         alerta_reloj: ctx.alertaReloj,
       }),
+      // Si esta asignación completa la orden de compra, se cierra en el mismo batch (A5).
+      ...sentenciasEstadoOrdenCompra(ctx, linea.purchase_order_id),
     ],
     principal: { indice: 0, cambiosEsperados: 1 },
     respuesta: asignacion,
+  };
+}
+
+/**
+ * `POST /purchase-orders/:id/pdf` (v2.1, A6): declara el PDF de una orden de compra que aún no lo
+ * tiene (las creadas antes de que fuera obligatorio). Los bytes se suben después con `PUT …/pdf`,
+ * igual que al crearla. Con los mismos datos que ya tiene, responde sin escribir.
+ */
+export async function adjuntarPdfOrdenCompra(
+  ctx: Contexto,
+  id: string,
+  pdf: { tamano_bytes: number; sha256: string },
+): Promise<PlanDeEscritura<OrdenCompra>> {
+  const fila = await buscarOrdenCompra(ctx.db, id);
+  if (fila === null) {
+    throw new ErrorApi('NO_ENCONTRADO');
+  }
+  const { pdf_storage_key: clave, ...publica } = fila;
+  if (clave !== null) {
+    if (fila.pdf_tamano_bytes === pdf.tamano_bytes && fila.pdf_sha256 === pdf.sha256) {
+      return planSinCambios(ordenCompraDe(publica));
+    }
+    throw new ErrorApi('CONFLICTO', { motivo: 'La orden de compra ya tiene un PDF.' });
+  }
+  const marca = nuevaMarca();
+  const aplicada = porMarca('purchase_orders', { id }, marca);
+  return {
+    sentencias: [
+      ctx.db
+        .prepare(
+          `UPDATE purchase_orders SET pdf_storage_key = ?, pdf_tamano_bytes = ?, pdf_sha256 = ?,
+             updated_at = ?, escritura_id = ?
+           WHERE id = ? AND pdf_storage_key IS NULL`,
+        )
+        .bind(clavePdfOrdenCompra(id), pdf.tamano_bytes, pdf.sha256, ctx.ahora, marca, id),
+      sentenciaAuditoriaCondicional(
+        ctx.db,
+        {
+          entidad: 'purchase_orders',
+          entidad_id: id,
+          accion: 'orden_compra.adjuntar_pdf',
+          actor_id: ctx.actor.id,
+          device_id: ctx.deviceId,
+          antes: { pdf_tamano_bytes: null, pdf_sha256: null },
+          despues: { pdf_tamano_bytes: pdf.tamano_bytes, pdf_sha256: pdf.sha256 },
+          server_at: ctx.ahora,
+          alerta_reloj: ctx.alertaReloj,
+        },
+        aplicada,
+      ),
+    ],
+    principal: { indice: 0, cambiosEsperados: 1 },
+    aplicada,
+    respuesta: ordenCompraDe({
+      ...publica,
+      pdf_tamano_bytes: pdf.tamano_bytes,
+      pdf_sha256: pdf.sha256,
+      updated_at: ctx.ahora,
+    }),
   };
 }

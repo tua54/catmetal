@@ -12,6 +12,7 @@ import {
   CLASES_FILA_IMPORTACION,
   ESTADOS_IMPORTACION,
   ESTADOS_NOVEDAD_ETAPA,
+  ESTADOS_ORDEN_COMPRA,
   ESTADOS_ORDEN_PRODUCCION,
   MAX_CLIENTE,
   MAX_CODIGO_ORDEN_PRODUCCION,
@@ -199,6 +200,23 @@ export const crearOrdenProduccionSchema = z.object({
   cantidad: piezasSchema('La cantidad', 1),
   fecha_entrega: diaSchema,
   ruta: rutaSchema,
+  /** v2.1 (A3): supervisor responsable, opcional y solo informativo. */
+  responsable_id: uuidV7Schema.nullable().default(null),
+});
+
+/**
+ * `POST /mfg-orders/:id/responsible` (v2.1, A3): asigna, cambia o quita el supervisor responsable.
+ * Solo informativo: cualquier supervisor sigue pudiendo reportar cualquier etapa (R3).
+ */
+export const asignarResponsableSchema = z.object({
+  responsable_id: uuidV7Schema.nullable(),
+  version: versionSchema,
+});
+
+/** Supervisor activo que puede ser responsable de una orden (`GET /mfg-orders/supervisors`). */
+export const supervisorResponsableSchema = z.object({ id: z.string(), nombre: z.string() });
+export const listaSupervisoresSchema = z.object({
+  supervisores: z.array(supervisorResponsableSchema),
 });
 
 /** `GET /mfg-orders?estado=&q=&raiz=&cursor=&limite=`. */
@@ -209,6 +227,8 @@ export const listarOrdenesProduccionQuerySchema = paginacionQuerySchema.extend({
   q: busquedaQuerySchema.optional(),
   /** Solo órdenes raíz (`true`) o solo subórdenes (`false`). */
   raiz: booleanoQuerySchema.optional(),
+  /** v2.1 (A3): órdenes de un supervisor responsable. */
+  responsable: uuidV7Schema.optional(),
 });
 
 export const ordenProduccionSchema = z.object({
@@ -223,6 +243,8 @@ export const ordenProduccionSchema = z.object({
   cantidad: z.number().int(),
   fecha_entrega: z.string(),
   ruta: rutaSchema,
+  /** v2.1 (A3): supervisor responsable (solo informativo). */
+  responsable_id: z.string().nullable().default(null),
   parent_id: z.string().nullable(),
   raiz_id: z.string(),
   origen_novedad_id: z.string().nullable(),
@@ -315,6 +337,8 @@ export const correccionSchema = z.object({
 export const listaOrdenesProduccionSchema = z.object({
   ordenes: z.array(ordenProduccionSchema.extend({ saldos: z.array(saldoEtapaSchema) })),
   siguiente_cursor: z.string().nullable(),
+  /** v2.1 (A3): nombre de los responsables de las órdenes de la página. */
+  responsables: z.array(supervisorResponsableSchema).optional(),
 });
 
 /** `GET /mfg-orders/:id`: saldos, eventos, novedades, subórdenes y correcciones. */
@@ -325,6 +349,8 @@ export const detalleOrdenProduccionSchema = z.object({
   novedades: z.array(novedadEtapaSchema),
   subordenes: z.array(ordenProduccionSchema),
   correcciones: z.array(correccionSchema),
+  /** v2.1 (A3): el supervisor responsable de la orden (solo informativo) o `null`. */
+  responsable: supervisorResponsableSchema.nullable().optional(),
 });
 
 // ---------------------------------------------------------------------------------------------
@@ -404,16 +430,24 @@ export const lineaOrdenCompraEntradaSchema = z.object({
 });
 
 /** Metadatos del PDF declarados al crear la orden de compra (se sube después con `PUT …/pdf`). */
-export const pdfOrdenCompraMetaSchema = z.object({
-  tamano_bytes: z
-    .number({ error: 'El tamaño del PDF es obligatorio.' })
-    .int({ error: 'El tamaño del PDF debe ser un entero.' })
-    .min(1, { error: 'El PDF está vacío.' })
-    .max(MAX_PDF_ORDEN_COMPRA_BYTES, { error: 'El PDF es demasiado grande. El máximo es 10 MB.' }),
-  sha256: z.string({ error: 'El sha256 del PDF es obligatorio.' }).regex(/^[0-9a-f]{64}$/, {
-    error: 'El sha256 debe tener 64 caracteres hexadecimales en minúscula.',
-  }),
-});
+export const pdfOrdenCompraMetaSchema = z.object(
+  {
+    tamano_bytes: z
+      .number({ error: 'El tamaño del PDF es obligatorio.' })
+      .int({ error: 'El tamaño del PDF debe ser un entero.' })
+      .min(1, { error: 'El PDF está vacío.' })
+      .max(MAX_PDF_ORDEN_COMPRA_BYTES, {
+        error: 'El PDF es demasiado grande. El máximo es 10 MB.',
+      }),
+    sha256: z.string({ error: 'El sha256 del PDF es obligatorio.' }).regex(/^[0-9a-f]{64}$/, {
+      error: 'El sha256 debe tener 64 caracteres hexadecimales en minúscula.',
+    }),
+  },
+  { error: 'Adjunte el PDF de la orden de compra.' },
+);
+
+/** `POST /purchase-orders/:id/pdf`: adjunta el PDF a una orden de compra que aún no lo tiene (A6). */
+export const adjuntarPdfOrdenCompraSchema = pdfOrdenCompraMetaSchema;
 
 /** `POST /purchase-orders`: la orden y sus líneas en un solo batch (ADR 0037). */
 export const crearOrdenCompraSchema = z
@@ -429,7 +463,8 @@ export const crearOrdenCompraSchema = z
       .array(lineaOrdenCompraEntradaSchema, { error: 'Las líneas son obligatorias.' })
       .min(1, { error: 'Agregue al menos una línea.' })
       .max(100, { error: 'Máximo 100 líneas por orden de compra.' }),
-    pdf: pdfOrdenCompraMetaSchema.nullable().default(null),
+    /** v2.1 (A6): el PDF es obligatorio; los bytes se suben después con `PUT …/pdf`. */
+    pdf: pdfOrdenCompraMetaSchema,
   })
   .refine((datos) => datos.fecha_envio === null || datos.fecha_envio >= datos.fecha, {
     error: 'La fecha de envío no puede ser anterior a la fecha de la orden.',
@@ -440,6 +475,10 @@ export const crearOrdenCompraSchema = z
 export const listarOrdenesCompraQuerySchema = paginacionQuerySchema.extend({
   cliente: textoSchema('El cliente', 1, MAX_CLIENTE).optional(),
   q: busquedaQuerySchema.optional(),
+  /** v2.1 (A5): filtro por estado visible. */
+  estado: z.enum(ESTADOS_ORDEN_COMPRA, { error: 'El estado no es válido.' }).optional(),
+  /** v2.1 (A6): solo las que no tienen PDF (`true`) o solo las que sí (`false`). */
+  falta_pdf: booleanoQuerySchema.optional(),
 });
 
 /** `POST /allocations`: asigna piezas recibidas de una orden a una línea (ADR 0037). */
@@ -461,6 +500,11 @@ export const ordenCompraSchema = z.object({
   pdf_sha256: z.string().nullable(),
   pdf_subido: z.boolean(),
   pdf_subido_at: z.string().nullable(),
+  /** v2.1 (A5): estado visible (`parcial` se deriva de las asignaciones). */
+  estado: z.enum(ESTADOS_ORDEN_COMPRA),
+  cerrada_at: z.string().nullable(),
+  /** v2.1 (A6): derivado; la orden no tiene PDF adjunto y no admite asignaciones. */
+  falta_pdf: z.boolean(),
   created_at: z.string(),
   updated_at: z.string(),
 });
@@ -662,6 +706,8 @@ export const tableroPlantaSchema = z.object({
   tipos_novedad: z.array(tipoNovedadSchema),
   /** Novedades rechazadas del propio usuario que debe corregir. */
   novedades_por_corregir: z.array(novedadEtapaSchema),
+  /** v2.1 (A3): nombre de los responsables de las órdenes del tablero. */
+  responsables: z.array(supervisorResponsableSchema).default([]),
 });
 
 /** `GET /indicators/*?desde=&hasta=` (días en America/Bogota, ambos incluidos). */
@@ -670,6 +716,8 @@ export const indicadoresQuerySchema = z
     desde: diaSchema.optional(),
     hasta: diaSchema.optional(),
     orden: uuidV7Schema.optional(),
+    /** v2.1 (A3): solo las órdenes de este supervisor responsable. */
+    responsable: uuidV7Schema.optional(),
   })
   .refine(
     (datos) => datos.desde === undefined || datos.hasta === undefined || datos.desde <= datos.hasta,
@@ -689,6 +737,9 @@ export type CrearTipoNovedad = z.infer<typeof crearTipoNovedadSchema>;
 export type EditarTipoNovedad = z.infer<typeof editarTipoNovedadSchema>;
 export type TipoNovedadEtapa = z.infer<typeof tipoNovedadSchema>;
 export type ListaTiposNovedad = z.infer<typeof listaTiposNovedadSchema>;
+export type AsignarResponsable = z.infer<typeof asignarResponsableSchema>;
+export type SupervisorResponsable = z.infer<typeof supervisorResponsableSchema>;
+export type ListaSupervisores = z.infer<typeof listaSupervisoresSchema>;
 export type CrearOrdenProduccion = z.infer<typeof crearOrdenProduccionSchema>;
 export type ListarOrdenesProduccionQuery = z.infer<typeof listarOrdenesProduccionQuerySchema>;
 export type OrdenProduccion = z.infer<typeof ordenProduccionSchema>;

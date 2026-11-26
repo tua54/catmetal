@@ -49,6 +49,8 @@ interface OrdenCompraConPdf {
   pdf_sha256: string | null;
   pdf_subido: number;
   pdf_subido_at: string | null;
+  estado: 'abierta' | 'parcial' | 'cerrada';
+  cerrada_at: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -57,12 +59,20 @@ interface OrdenCompraConPdf {
 export function planMarcarPdfSubido(
   ctx: Contexto,
   orden: OrdenCompraConPdf,
-): PlanDeEscritura<Omit<OrdenCompraConPdf, 'pdf_subido'> & { pdf_subido: boolean }> {
+): PlanDeEscritura<
+  Omit<OrdenCompraConPdf, 'pdf_subido'> & { pdf_subido: boolean; falta_pdf: boolean }
+> {
   const marca = nuevaMarca();
   const aplicada = porMarca('purchase_orders', { id: orden.id }, marca);
   const { pdf_subido: _antes, ...resto } = orden;
   void _antes;
-  const despues = { ...resto, pdf_subido: true, pdf_subido_at: ctx.ahora, updated_at: ctx.ahora };
+  const despues = {
+    ...resto,
+    pdf_subido: true,
+    pdf_subido_at: ctx.ahora,
+    updated_at: ctx.ahora,
+    falta_pdf: false,
+  };
   return {
     sentencias: [
       ctx.db

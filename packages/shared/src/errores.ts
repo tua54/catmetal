@@ -57,6 +57,13 @@ const LISTA_CODIGOS_ERROR = [
   'CODIGO_RESERVADO',
   'IMPORTACION_YA_APLICADA',
   'ARCHIVO_INVALIDO',
+  // v2.1 (ADR 0041 a 0043).
+  'RESPONSABLE_INVALIDO',
+  'ORDEN_COMPRA_SIN_PDF',
+  'ORDEN_COMPRA_CERRADA',
+  'ORDEN_COMPRA_INCOMPLETA',
+  'ORDEN_COMPRA_COMPLETA',
+  'MODULO_NO_DISPONIBLE',
   'ERROR_INTERNO',
 ] as const;
 
@@ -154,6 +161,16 @@ export const MENSAJES_ERROR: Readonly<Record<CodigoError, string>> = {
   IMPORTACION_YA_APLICADA: 'Esta importación ya fue aplicada.',
   ARCHIVO_INVALIDO:
     'El archivo no es válido o está dañado. Revise el formato y vuelva a intentarlo.',
+  RESPONSABLE_INVALIDO: 'El responsable debe ser un supervisor activo.',
+  ORDEN_COMPRA_SIN_PDF:
+    'La orden de compra no tiene su PDF adjunto. Adjunte el PDF antes de asignar piezas.',
+  ORDEN_COMPRA_CERRADA:
+    'La orden de compra está cerrada: ya tiene asignado todo lo que pidió el cliente.',
+  ORDEN_COMPRA_INCOMPLETA:
+    'La orden de compra no se puede cerrar: faltan piezas por asignar en alguna línea.',
+  ORDEN_COMPRA_COMPLETA:
+    'La orden de compra no se puede reabrir: todas sus líneas tienen asignada la cantidad pedida.',
+  MODULO_NO_DISPONIBLE: 'Este módulo no está disponible.',
   ERROR_INTERNO: 'Ocurrió un error inesperado en el servidor. Intente de nuevo más tarde.',
 };
 
@@ -214,6 +231,12 @@ export const ESTADO_HTTP_POR_CODIGO: Readonly<Record<CodigoError, number>> = {
   CODIGO_RESERVADO: 422,
   IMPORTACION_YA_APLICADA: 409,
   ARCHIVO_INVALIDO: 422,
+  RESPONSABLE_INVALIDO: 422,
+  ORDEN_COMPRA_SIN_PDF: 409,
+  ORDEN_COMPRA_CERRADA: 409,
+  ORDEN_COMPRA_INCOMPLETA: 409,
+  ORDEN_COMPRA_COMPLETA: 409,
+  MODULO_NO_DISPONIBLE: 404,
   ERROR_INTERNO: 500,
 };
 

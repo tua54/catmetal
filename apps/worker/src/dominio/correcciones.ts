@@ -21,6 +21,7 @@ import {
 import { ErrorApi } from '../errores';
 import { sentenciasDeCierre } from './cierre';
 import type { Contexto } from './contexto';
+import { sentenciasEstadoOrdenCompra } from './ordenes-compra';
 import type { PlanDeEscritura } from './plan';
 
 type FilaCorreccion = {
@@ -42,22 +43,28 @@ const COLUMNAS_CORRECCION =
 
 /** Tabla y SQL que dan la orden de la entidad corregida (o `NULL` en las líneas de compra). */
 const ORDEN_DE_ENTIDAD: Readonly<Record<string, { tabla: TablaConMarca; sql: string }>> = {
-  mfg_orders: { tabla: 'mfg_orders', sql: 'SELECT id AS order_id FROM mfg_orders WHERE id = ?' },
+  mfg_orders: {
+    tabla: 'mfg_orders',
+    sql: 'SELECT id AS order_id, NULL AS po_id FROM mfg_orders WHERE id = ?',
+  },
   stage_reports: {
     tabla: 'stage_reports',
-    sql: 'SELECT order_id FROM stage_reports WHERE id = ?',
+    sql: 'SELECT order_id, NULL AS po_id FROM stage_reports WHERE id = ?',
   },
   stage_incidents: {
     tabla: 'stage_incidents',
-    sql: 'SELECT order_id FROM stage_incidents WHERE id = ?',
+    sql: 'SELECT order_id, NULL AS po_id FROM stage_incidents WHERE id = ?',
   },
+  // `po_id` (v2.1, A5): la corrección puede cerrar o reabrir la orden de compra.
   purchase_order_lines: {
     tabla: 'purchase_order_lines',
-    sql: 'SELECT NULL AS order_id FROM purchase_order_lines WHERE id = ?',
+    sql: 'SELECT NULL AS order_id, purchase_order_id AS po_id FROM purchase_order_lines WHERE id = ?',
   },
   po_allocations: {
     tabla: 'po_allocations',
-    sql: 'SELECT order_id FROM po_allocations WHERE id = ?',
+    sql: `SELECT a.order_id AS order_id, l.purchase_order_id AS po_id
+          FROM po_allocations AS a JOIN purchase_order_lines AS l ON l.id = a.line_id
+          WHERE a.id = ?`,
   },
 };
 
@@ -73,7 +80,7 @@ export async function crearCorreccion(
   const fila = await ctx.db
     .prepare(origen.sql)
     .bind(entrada.entidad_id)
-    .first<{ order_id: string | null }>();
+    .first<{ order_id: string | null; po_id: string | null }>();
   if (fila === null) {
     throw new ErrorApi('NO_ENCONTRADO');
   }
@@ -150,6 +157,10 @@ export async function crearCorreccion(
   ];
   if (orderId !== null) {
     sentencias.push(...(await sentenciasDeCierre(ctx, orderId)));
+  }
+  if (fila.po_id !== null) {
+    // Una corrección que reduce una asignación (o cambia una línea) puede reabrir o cerrar la OC.
+    sentencias.push(...sentenciasEstadoOrdenCompra(ctx, fila.po_id));
   }
   return {
     sentencias,

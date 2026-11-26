@@ -46,6 +46,9 @@ const FILAS: readonly Fila[] = [
   { ruta: 'GET /mfg-orders', esperado: [401, 200, 200, 200] },
   { ruta: 'GET /mfg-orders/:id', esperado: [401, 404, 404, 404] },
   { ruta: 'POST /mfg-orders', esperado: [401, 403, 400, 403] },
+  // v2.1 (A3): responsable informativo; lo asignan el coordinador y el administrador.
+  { ruta: 'GET /mfg-orders/supervisors', esperado: [401, 403, 200, 200] },
+  { ruta: 'POST /mfg-orders/:id/responsible', esperado: [401, 403, 400, 400] },
   { ruta: 'POST /mfg-orders/:id/reports', esperado: [401, 400, 403, 403] },
   { ruta: 'POST /mfg-orders/:id/receptions', esperado: [401, 403, 400, 403] },
   // Permiso por etapa (AR-12): con la etapa de fundición, solo el supervisor pasa (y no encuentra
@@ -66,6 +69,8 @@ const FILAS: readonly Fila[] = [
   { ruta: 'POST /purchase-orders', esperado: [401, 403, 400, 403] },
   { ruta: 'GET /purchase-orders/:id', esperado: [401, 403, 404, 404] },
   { ruta: 'PUT /purchase-orders/:id/pdf', esperado: [401, 403, 404, 403] },
+  // v2.1 (A6): adjuntar el PDF a una orden de compra que no lo tiene.
+  { ruta: 'POST /purchase-orders/:id/pdf', esperado: [401, 403, 400, 403] },
   { ruta: 'GET /purchase-orders/:id/pdf', esperado: [401, 403, 404, 404] },
   { ruta: 'POST /allocations', esperado: [401, 403, 400, 403] },
   { ruta: 'GET /corrections', esperado: [401, 403, 200, 200] },

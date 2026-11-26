@@ -10,7 +10,7 @@ import {
   type TipoNovedadEtapa,
   uuidv7,
 } from '@catmetal/shared';
-import { exports } from 'cloudflare:workers';
+import { env, exports } from 'cloudflare:workers';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { sha256Hex } from '../src/dominio/evidencias';
 import { BASE, cabecerasCliente, ORIGEN } from './auth-helpers';
@@ -221,6 +221,8 @@ function cuerpoOrdenCompra(producto: Producto, extra: Record<string, unknown> = 
     fecha: '2027-05-01',
     fecha_envio: '2027-06-01',
     observaciones: 'Entrega en dos tandas',
+    // v2.1 (A6): el PDF es obligatorio al crear la orden de compra.
+    pdf: { tamano_bytes: 1000, sha256: 'a'.repeat(64) },
     lineas: [
       {
         product_id: producto.id,
@@ -378,14 +380,17 @@ describe('órdenes de compra', () => {
     expect((await subirPdf(coordinador.token, oc.id, bytes, 'application/pdf')).status).toBe(200);
   });
 
-  it('subir un PDF a una orden que no declaró ninguno → 404', async () => {
-    const p = await nuevoProducto();
-    const { orden_compra: oc } = await (
-      await api('/purchase-orders', { token: coordinador.token, body: cuerpoOrdenCompra(p) })
-    ).json<DetalleOrdenCompra>();
-    expect((await subirPdf(coordinador.token, oc.id, pdfBytes(), 'application/pdf')).status).toBe(
-      404,
-    );
+  it('subir un PDF a una orden que no declaró ninguno (anterior a la v2.1) → 404', async () => {
+    // Desde la v2.1 la API ya no crea órdenes sin PDF: se simula una anterior con un INSERT directo.
+    const id = uuidv7();
+    const ahora = new Date().toISOString();
+    await env.DB.prepare(
+      `INSERT INTO purchase_orders (id, numero, cliente, fecha, creada_por, created_at, updated_at)
+       VALUES (?, ?, 'CLI2', '2027-05-01', ?, ?, ?)`,
+    )
+      .bind(id, `OC-LEGADA-${id.slice(-8)}`, coordinador.usuario.id, ahora, ahora)
+      .run();
+    expect((await subirPdf(coordinador.token, id, pdfBytes(), 'application/pdf')).status).toBe(404);
   });
 });
 

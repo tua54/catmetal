@@ -92,6 +92,20 @@
       "when": 1794835486661,
       "tag": "0012_produccion_etapas_triggers",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "6",
+      "when": 1795697865537,
+      "tag": "0013_responsable_y_cierre_de_compra",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "6",
+      "when": 1795697889483,
+      "tag": "0014_triggers_v2_1",
+      "breakpoints": true
     }
   ]
 }

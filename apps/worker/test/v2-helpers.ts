@@ -113,6 +113,7 @@ export async function nuevaLinea(a: Actores, producto: Producto, cantidad: numbe
       cliente: 'CLI3',
       fecha: '2027-07-01',
       lineas: [{ product_id: producto.id, descripcion: 'Buje', cantidad }],
+      pdf: { tamano_bytes: 1000, sha256: 'a'.repeat(64) },
     },
   });
   expect(r.status).toBe(201);

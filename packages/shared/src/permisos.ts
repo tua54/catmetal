@@ -23,6 +23,7 @@ export const PERMISOS = [
   'produccion.reportar',
   'tipos_novedad.gestionar',
   'ordenes_produccion.gestionar',
+  'ordenes_produccion.asignar_responsable',
   'productos.gestionar',
   'recepcion.registrar',
   'ordenes_compra.gestionar',
@@ -54,6 +55,7 @@ export const PERMISOS_POR_ROL: Readonly<Record<Rol, readonly Permiso[]>> = {
   coordinador_logistica: [
     'produccion.ver',
     'ordenes_produccion.gestionar',
+    'ordenes_produccion.asignar_responsable',
     'productos.gestionar',
     'recepcion.registrar',
     'ordenes_compra.gestionar',
@@ -65,6 +67,7 @@ export const PERMISOS_POR_ROL: Readonly<Record<Rol, readonly Permiso[]>> = {
   ],
   admin: [
     'produccion.ver',
+    'ordenes_produccion.asignar_responsable',
     'ordenes_compra.ver',
     'novedades.decidir',
     'correcciones.registrar',

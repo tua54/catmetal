@@ -2,6 +2,7 @@
 // Los reportes, la recepción y las decisiones cuelgan de este prefijo (F2.3 en adelante).
 
 import {
+  asignarResponsableSchema,
   crearNovedadEtapaSchema,
   crearOrdenProduccionSchema,
   idParamSchema,
@@ -18,9 +19,12 @@ import {
   registrarReporteEtapa,
 } from '../dominio/etapas';
 import {
+  asignarResponsable,
   crearOrdenProduccion,
   detalleOrdenProduccion,
   listarOrdenesProduccion,
+  listarSupervisoresResponsables,
+  responsablesDe,
 } from '../dominio/ordenes-produccion';
 import { ejecutarPlan } from '../dominio/plan';
 import { autenticar, requierePermiso } from '../middleware/autenticar';
@@ -35,7 +39,15 @@ export function crearRutasOrdenesProduccion(): Hono<AppEnv> {
     '/',
     requierePermiso('produccion.ver'),
     validar('query', listarOrdenesProduccionQuerySchema),
-    async (c) => c.json(await listarOrdenesProduccion(c.env.DB, c.req.valid('query'))),
+    async (c) => {
+      const lista = await listarOrdenesProduccion(c.env.DB, c.req.valid('query'));
+      return c.json({ ...lista, responsables: await responsablesDe(c.env.DB, lista.ordenes) });
+    },
+  );
+
+  // Supervisores activos que se pueden elegir como responsables (A3). Antes de `/:id`.
+  rutas.get('/supervisors', requierePermiso('ordenes_produccion.asignar_responsable'), async (c) =>
+    c.json({ supervisores: await listarSupervisoresResponsables(c.env.DB) }),
   );
 
   rutas.get(
@@ -61,6 +73,22 @@ export function crearRutasOrdenesProduccion(): Hono<AppEnv> {
     async (c) => {
       const plan = await crearOrdenProduccion(contextoDesdeHono(c), c.req.valid('json'));
       return c.json(await ejecutarPlan(c.env.DB, plan), 201);
+    },
+  );
+
+  // Responsable informativo de la orden (A3): coordinador y administrador.
+  rutas.post(
+    '/:id/responsible',
+    requierePermiso('ordenes_produccion.asignar_responsable'),
+    validar('param', idParamSchema),
+    validar('json', asignarResponsableSchema),
+    async (c) => {
+      const plan = await asignarResponsable(
+        contextoDesdeHono(c),
+        c.req.valid('param').id,
+        c.req.valid('json'),
+      );
+      return c.json(await ejecutarPlan(c.env.DB, plan));
     },
   );
 

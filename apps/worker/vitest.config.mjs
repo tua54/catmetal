@@ -67,6 +67,8 @@ export default defineConfig({
         },
         bindings: {
           ...SECRETOS_DE_PRUEBA,
+          // v2.1 (A4): el módulo de consumo de la v1 está apagado por defecto; sus pruebas lo activan.
+          MODULO_CONSUMO: 'true',
           TEST_MIGRATIONS: migraciones,
           TEST_ARCHIVOS_FUENTE: archivosRevisados,
           TEST_WORKFLOWS: workflows,

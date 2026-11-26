@@ -3,6 +3,7 @@
 // también están las lecturas con saldos derivados (misma regla que la vista `stage_balance`).
 
 import {
+  type AsignarResponsable,
   type CrearOrdenProduccion,
   type DetalleOrdenProduccion,
   type EventoNovedad,
@@ -11,17 +12,23 @@ import {
   type ListarOrdenesProduccionQuery,
   type OrdenProduccion,
   type SaldoEtapaApi,
+  type SupervisorResponsable,
   saldosConEstado,
   uuidv7,
 } from '@catmetal/shared';
-import { sentenciaAuditoria } from '../auditoria/auditar';
+import {
+  nuevaMarca,
+  porMarca,
+  sentenciaAuditoria,
+  sentenciaAuditoriaCondicional,
+} from '../auditoria/auditar';
 import { ErrorApi } from '../errores';
 import type { Contexto } from './contexto';
 import { escaparLike, type FilaProducto } from './productos';
-import type { PlanDeEscritura } from './plan';
+import { planSinCambios, type PlanDeEscritura } from './plan';
 
 export const COLUMNAS_ORDEN_PRODUCCION =
-  'id, codigo, product_id, producto_codigo, producto_cliente, producto_descripcion, producto_material, producto_peso_kg, cantidad, fecha_entrega, ruta, parent_id, raiz_id, origen_novedad_id, estado, cerrada_at, creada_por, version, created_at, updated_at';
+  'id, codigo, product_id, producto_codigo, producto_cliente, producto_descripcion, producto_material, producto_peso_kg, cantidad, fecha_entrega, ruta, parent_id, raiz_id, origen_novedad_id, estado, cerrada_at, creada_por, responsable_id, version, created_at, updated_at';
 
 export type FilaOrdenProduccion = OrdenProduccion;
 
@@ -68,6 +75,7 @@ export async function crearOrdenProduccion(
     estado: 'abierta',
     cerrada_at: null,
     creada_por: ctx.actor.id,
+    responsable_id: entrada.responsable_id,
     version: 1,
     created_at: ctx.ahora,
     updated_at: ctx.ahora,
@@ -77,7 +85,7 @@ export async function crearOrdenProduccion(
       ctx.db
         .prepare(
           `INSERT INTO mfg_orders (${COLUMNAS_ORDEN_PRODUCCION})
-           VALUES (?,?,?,?,?,?,?,?,?,?,?,NULL,?,NULL,'abierta',NULL,?,1,?,?)`,
+           VALUES (?,?,?,?,?,?,?,?,?,?,?,NULL,?,NULL,'abierta',NULL,?,?,1,?,?)`,
         )
         .bind(
           fila.id,
@@ -93,6 +101,7 @@ export async function crearOrdenProduccion(
           fila.ruta,
           fila.raiz_id,
           fila.creada_por,
+          fila.responsable_id,
           ctx.ahora,
           ctx.ahora,
         ),
@@ -155,10 +164,7 @@ async function saldosDe(
       .filter((r) => r.order_id === orden.id)
       .map((r) => ({ etapa: r.etapa, tipo: r.tipo, buenas: r.buenas, fin: r.fin === 1 }));
     const nov = novedades.results.filter((n) => n.order_id === orden.id);
-    resultado.set(
-      orden.id,
-      saldosConEstado(orden.ruta, orden.cantidad, rep, nov),
-    );
+    resultado.set(orden.id, saldosConEstado(orden.ruta, orden.cantidad, rep, nov));
   }
   return resultado;
 }
@@ -178,9 +184,17 @@ export async function listarOrdenesProduccion(
          AND (?3 IS NULL OR upper(codigo) LIKE ?3 ESCAPE '\\' OR upper(producto_codigo) LIKE ?3 ESCAPE '\\'
               OR upper(producto_cliente) LIKE ?3 ESCAPE '\\')
          AND (?4 IS NULL OR (?4 = 1 AND parent_id IS NULL) OR (?4 = 0 AND parent_id IS NOT NULL))
+         AND (?6 IS NULL OR responsable_id = ?6)
        ORDER BY id LIMIT ?5`,
     )
-    .bind(query.cursor ?? '', query.estado ?? null, patron, raiz, limite + 1)
+    .bind(
+      query.cursor ?? '',
+      query.estado ?? null,
+      patron,
+      raiz,
+      limite + 1,
+      query.responsable ?? null,
+    )
     .all<OrdenProduccion>();
   const pagina = results.slice(0, limite);
   const saldos = await saldosDe(db, pagina);
@@ -282,5 +296,110 @@ export async function detalleOrdenProduccion(
     }) as DetalleOrdenProduccion['novedades'],
     subordenes: subordenes.results,
     correcciones: correcciones.results,
+    responsable: (await responsablesDe(db, [orden]))[0] ?? null,
+  };
+}
+
+/** Supervisores activos que se pueden elegir como responsables (v2.1, A3). */
+export async function listarSupervisoresResponsables(
+  db: D1Database,
+): Promise<SupervisorResponsable[]> {
+  const { results } = await db
+    .prepare(
+      "SELECT id, nombre FROM users WHERE rol = 'supervisor' AND activo = 1 ORDER BY nombre, id",
+    )
+    .all<SupervisorResponsable>();
+  return results;
+}
+
+/** Nombre de los responsables de las órdenes dadas (para el tablero y las listas). */
+export async function responsablesDe(
+  db: D1Database,
+  ordenes: readonly Pick<OrdenProduccion, 'responsable_id'>[],
+): Promise<SupervisorResponsable[]> {
+  const ids = [
+    ...new Set(ordenes.flatMap((o) => (o.responsable_id === null ? [] : [o.responsable_id]))),
+  ];
+  if (ids.length === 0) {
+    return [];
+  }
+  const { results } = await db
+    .prepare(
+      'SELECT id, nombre FROM users WHERE id IN (SELECT value FROM json_each(?)) ORDER BY nombre, id',
+    )
+    .bind(JSON.stringify(ids))
+    .all<SupervisorResponsable>();
+  return results;
+}
+
+/**
+ * `POST /mfg-orders/:id/responsible` (v2.1, A3, ADR 0041): asigna, cambia o quita el supervisor
+ * responsable. Es solo informativo. Cada cambio lleva su auditoría en el mismo batch; un cambio que
+ * no cambia nada no escribe.
+ */
+export async function asignarResponsable(
+  ctx: Contexto,
+  orderId: string,
+  entrada: AsignarResponsable,
+): Promise<PlanDeEscritura<OrdenProduccion>> {
+  const orden = await buscarOrdenProduccion(ctx.db, orderId);
+  if (orden === null) {
+    throw new ErrorApi('NO_ENCONTRADO');
+  }
+  if (orden.estado !== 'abierta') {
+    throw new ErrorApi('ORDEN_CERRADA');
+  }
+  if (orden.responsable_id === entrada.responsable_id) {
+    return planSinCambios(orden);
+  }
+  if (orden.version !== entrada.version) {
+    throw new ErrorApi('CONFLICTO');
+  }
+  if (entrada.responsable_id !== null) {
+    const supervisor = await ctx.db
+      .prepare("SELECT id FROM users WHERE id = ? AND rol = 'supervisor' AND activo = 1")
+      .bind(entrada.responsable_id)
+      .first();
+    if (supervisor === null) {
+      throw new ErrorApi('RESPONSABLE_INVALIDO');
+    }
+  }
+  const marca = nuevaMarca();
+  const aplicada = porMarca('mfg_orders', { id: orderId }, marca);
+  const despues: OrdenProduccion = {
+    ...orden,
+    responsable_id: entrada.responsable_id,
+    version: orden.version + 1,
+    updated_at: ctx.ahora,
+  };
+  return {
+    sentencias: [
+      ctx.db
+        .prepare(
+          `UPDATE mfg_orders SET responsable_id = ?, version = version + 1, updated_at = ?,
+             escritura_id = ?
+           WHERE id = ? AND estado = 'abierta' AND version = ?`,
+        )
+        .bind(entrada.responsable_id, ctx.ahora, marca, orderId, entrada.version),
+      sentenciaAuditoriaCondicional(
+        ctx.db,
+        {
+          entidad: 'mfg_orders',
+          entidad_id: orderId,
+          accion: 'orden_produccion.responsable',
+          order_id: orderId,
+          actor_id: ctx.actor.id,
+          device_id: ctx.deviceId,
+          antes: { responsable_id: orden.responsable_id },
+          despues: { responsable_id: entrada.responsable_id },
+          server_at: ctx.ahora,
+          alerta_reloj: ctx.alertaReloj,
+        },
+        aplicada,
+      ),
+    ],
+    principal: { indice: 0, cambiosEsperados: 1 },
+    aplicada,
+    respuesta: despues,
   };
 }

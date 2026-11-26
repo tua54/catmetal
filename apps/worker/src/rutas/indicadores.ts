@@ -19,25 +19,27 @@ export function crearRutasIndicadores(): Hono<AppEnv> {
   rutas.use('*', autenticar, requierePermiso('indicadores.ver'));
 
   rutas.get('/', validar('query', indicadoresQuerySchema), async (c) => {
-    const { desde, hasta, orden } = c.req.valid('query');
+    const { desde, hasta, orden, responsable } = c.req.valid('query');
     return c.json(
       await calcularIndicadores(
         c.env.DB,
         { desde: desde ?? null, hasta: hasta ?? null },
         ahoraIso(),
         orden ?? null,
+        responsable ?? null,
       ),
     );
   });
 
   rutas.get('/export.csv', validar('query', exportarQuerySchema), async (c) => {
-    const { desde, hasta, orden, seccion } = c.req.valid('query');
+    const { desde, hasta, orden, responsable, seccion } = c.req.valid('query');
     const clave = exigirSeccion(seccion);
     const indicadores = await calcularIndicadores(
       c.env.DB,
       { desde: desde ?? null, hasta: hasta ?? null },
       ahoraIso(),
       orden ?? null,
+      responsable ?? null,
     );
     const { nombreArchivo, cuerpo } = csvDeSeccion(indicadores, clave);
     // `nombreArchivo` sale de la lista cerrada de secciones: no rompe la cabecera.

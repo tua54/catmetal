@@ -13,6 +13,8 @@ const MATRIZ: Record<Permiso, readonly Rol[]> = {
   'produccion.reportar': [S],
   'tipos_novedad.gestionar': [S],
   'ordenes_produccion.gestionar': [C],
+  // v2.1 (A3): el responsable es informativo; lo indican el coordinador y el administrador.
+  'ordenes_produccion.asignar_responsable': [C, A],
   'productos.gestionar': [C],
   'recepcion.registrar': [C],
   'ordenes_compra.gestionar': [C],

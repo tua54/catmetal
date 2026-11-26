@@ -190,6 +190,7 @@ beforeAll(async () => {
         cliente: 'CLI9',
         fecha: dia(-1),
         lineas: [{ product_id: p1.id, descripcion: 'Buje', cantidad: 100 }],
+        pdf: { tamano_bytes: 1000, sha256: 'a'.repeat(64) },
       },
     })
   ).json<{ orden_compra: { id: string }; lineas: { id: string }[] }>();

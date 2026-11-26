@@ -7,6 +7,7 @@ import { Hono } from 'hono';
 import { cabecerasSeguridad } from './cabeceras';
 import { manejarError, manejarNoEncontrado } from './errores';
 import { limitarCuerpo } from './middleware/limite-cuerpo';
+import { exigirModuloConsumo, PREFIJOS_MODULO_CONSUMO } from './middleware/modulo-consumo';
 import { verificarOrigen } from './middleware/origen';
 import { verificarSecretos } from './middleware/secretos';
 import { verificarVersionCliente } from './middleware/version-cliente';
@@ -40,6 +41,11 @@ function crearApi(): Hono<AppEnv> {
   api.get('/health', (c) =>
     c.json({ ok: true, entorno: c.env.ENTORNO, hora_servidor: new Date().toISOString() }),
   );
+  // Módulo de consumo de la v1: apagado por defecto (A4, ADR 0044).
+  for (const prefijo of PREFIJOS_MODULO_CONSUMO) {
+    api.use(prefijo, exigirModuloConsumo);
+    api.use(`${prefijo}/*`, exigirModuloConsumo);
+  }
   api.route('/auth', crearRutasAuth());
   api.route('/users', crearRutasUsuarios());
   api.route('/materials', crearRutasMateriales());

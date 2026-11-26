@@ -8,7 +8,7 @@ import { ahoraIso, MAX_ORDENES_TABLERO, type TableroPlanta } from '@catmetal/sha
 import { Hono } from 'hono';
 import { contextoDesdeHono } from '../dominio/contexto';
 import { novedadesPorCorregir } from '../dominio/novedades-etapa';
-import { listarOrdenesProduccion } from '../dominio/ordenes-produccion';
+import { listarOrdenesProduccion, responsablesDe } from '../dominio/ordenes-produccion';
 import { listarTiposNovedad } from '../dominio/tipos-novedad';
 import { autenticar, requierePermiso } from '../middleware/autenticar';
 import type { AppEnv } from '../tipos';
@@ -30,6 +30,7 @@ export function crearRutasTablero(): Hono<AppEnv> {
       ordenes: ordenes.ordenes,
       tipos_novedad: tipos.tipos,
       novedades_por_corregir: porCorregir,
+      responsables: await responsablesDe(ctx.db, ordenes.ordenes),
     };
     return c.json(tablero);
   });

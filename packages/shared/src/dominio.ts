@@ -93,6 +93,13 @@ export const RUTAS = [
 ] as const;
 export type Ruta = (typeof RUTAS)[number];
 
+/**
+ * Estados visibles de una orden de compra (v2.1, A5): `abierta` (sin asignaciones), `parcial` (con
+ * asignaciones, pero falta cantidad en alguna línea) y `cerrada`. Solo `abierta` y `cerrada` se guardan.
+ */
+export const ESTADOS_ORDEN_COMPRA = ['abierta', 'parcial', 'cerrada'] as const;
+export type EstadoOrdenCompra = (typeof ESTADOS_ORDEN_COMPRA)[number];
+
 export const ESTADOS_ORDEN_PRODUCCION = ['abierta', 'cerrada'] as const;
 export type EstadoOrdenProduccion = (typeof ESTADOS_ORDEN_PRODUCCION)[number];
 
