@@ -258,13 +258,14 @@ test.describe('v2: rutas, novedades rechazadas y entregas parciales', () => {
     expect(cifras(detalle, 'mecanizado')).toEqual([40, 40, 0, 0]);
     expect(cifras(detalle, 'recepcion')).toEqual([40, 0, 0, 40]);
 
-    // Mecanizado ya entregó todo lo que recibió (nada en proceso): una pieza más es un error visible...
+    // Mecanizado ya entregó todo lo que recibió (nada en proceso): desde la v2.1 (A1) la pantalla no
+    // ofrece el formulario de entrega, explica dónde están las piezas y ofrece "Terminar etapa"...
     await actualizarTablero(sup.page);
     await abrirRegistroDeEtapa(sup.page, orden.codigo, 'Mecanizado');
-    await sup.page.getByLabel('Piezas buenas entregadas').fill('1');
-    await sup.page.getByRole('button', { name: 'Guardar reporte' }).click();
-    await expect(alertaNoCuadra).toContainText('Disponible: 0');
-    await sup.page.getByRole('link', { name: 'Cancelar' }).click();
+    await expect(sup.page.getByText(/Las 40 buenas ya pasaron a Recepción/)).toBeVisible();
+    await expect(sup.page.getByRole('button', { name: 'Terminar etapa' })).toBeVisible();
+    await expect(sup.page.getByLabel('Piezas buenas entregadas')).toHaveCount(0);
+    await sup.page.getByRole('link', { name: 'Tablero de planta' }).click();
     // ...y el servidor rechaza una pieza más si llega igual (tablero viejo, otra tablet).
     const exceso = await reportarApi(request, supervisor, orden.id, {
       etapa: 'mecanizado',
