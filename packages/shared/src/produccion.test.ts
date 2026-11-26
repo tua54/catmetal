@@ -15,6 +15,7 @@ import {
   pasosDeRuta,
   rutaDeSuborden,
   saldoDeEtapa,
+  saldosConEstado,
   saldosDeOrden,
   sufijoDeRuta,
   type EventoNovedad,
@@ -136,6 +137,7 @@ describe('saldos derivados (vista stage_balance)', () => {
         entradas: 1000,
         buenas: 900,
         detenidas: 100,
+        en_suborden: 60,
         en_proceso: 0,
       },
       {
@@ -144,6 +146,7 @@ describe('saldos derivados (vista stage_balance)', () => {
         entradas: 900,
         buenas: 700,
         detenidas: 70,
+        en_suborden: 0,
         en_proceso: 130,
       },
       {
@@ -152,9 +155,18 @@ describe('saldos derivados (vista stage_balance)', () => {
         entradas: 700,
         buenas: 0,
         detenidas: 0,
+        en_suborden: 0,
         en_proceso: 700,
       },
-      { etapa: 'recepcion', posicion: 4, entradas: 0, buenas: 0, detenidas: 0, en_proceso: 0 },
+      {
+        etapa: 'recepcion',
+        posicion: 4,
+        entradas: 0,
+        buenas: 0,
+        detenidas: 0,
+        en_suborden: 0,
+        en_proceso: 0,
+      },
     ]);
     expect(conservaPiezas(saldos)).toBe(true);
     expect(saldoDeEtapa(COMPLETA, 1000, 'mecanizado', reportes, novedades)?.en_proceso).toBe(130);
@@ -231,5 +243,66 @@ describe('estado derivado de una etapa (ADR 0032, AR-03)', () => {
         0,
       ),
     ).toBe('terminada');
+  });
+});
+
+describe('v2.1 · A1: en_suborden y estado derivado (saldosConEstado)', () => {
+  const ruta = 'fundicion,mecanizado,alistamiento' as const;
+  const fin = (etapa: 'fundicion' | 'mecanizado'): EventoReporte[] => [
+    { etapa, tipo: 'inicio', buenas: 0, fin: false },
+    { etapa, tipo: 'avance', buenas: 1000, fin: true },
+  ];
+  const base: EventoReporte[] = [
+    ...fin('fundicion'),
+    ...fin('mecanizado'),
+    { etapa: 'alistamiento', tipo: 'inicio', buenas: 0, fin: false },
+    { etapa: 'alistamiento', tipo: 'avance', buenas: 900, fin: false },
+  ];
+  const aprobada = (estado: 'aprobada' | 'pendiente'): EventoNovedad[] => [
+    { id: 'n1', etapa: 'alistamiento', cantidad: 100, estado, corrige_a: null },
+  ];
+
+  it('separa las detenidas aprobadas (en suborden) de las demás', () => {
+    const [, , a] = saldosConEstado(ruta, 1000, base, aprobada('aprobada'));
+    expect([a?.detenidas, a?.en_suborden, a?.en_proceso]).toEqual([100, 100, 0]);
+    const [, , p] = saldosConEstado(ruta, 1000, base, aprobada('pendiente'));
+    expect([p?.detenidas, p?.en_suborden]).toEqual([100, 0]);
+  });
+
+  it('sin fin, la etapa con en proceso 0 sigue en proceso; con fin queda terminada', () => {
+    const [, , a] = saldosConEstado(ruta, 1000, base, aprobada('aprobada'));
+    expect(a?.estado).toBe('en_proceso');
+    const conFin = [
+      ...base,
+      { etapa: 'alistamiento', tipo: 'avance', buenas: 0, fin: true },
+    ] as EventoReporte[];
+    const [, , b] = saldosConEstado(ruta, 1000, conFin, aprobada('aprobada'));
+    expect(b?.estado).toBe('terminada');
+  });
+
+  it('una etapa con en proceso 0 no queda "en proceso" detrás de una etapa siguiente terminada', () => {
+    const conRecepcion = [
+      ...base,
+      { etapa: 'recepcion', tipo: 'avance', buenas: 900, fin: true },
+    ] as EventoReporte[];
+    const saldos = saldosConEstado(ruta, 1000, conRecepcion, aprobada('aprobada'));
+    expect(saldos.map((s) => s.estado)).toEqual([
+      'terminada',
+      'terminada',
+      'terminada',
+      'terminada',
+    ]);
+  });
+
+  it('no propaga si la etapa todavía tiene piezas en proceso', () => {
+    const parcial: EventoReporte[] = [
+      ...fin('fundicion'),
+      { etapa: 'mecanizado', tipo: 'inicio', buenas: 0, fin: false },
+      { etapa: 'mecanizado', tipo: 'avance', buenas: 500, fin: false },
+      { etapa: 'alistamiento', tipo: 'inicio', buenas: 0, fin: false },
+      { etapa: 'alistamiento', tipo: 'avance', buenas: 500, fin: true },
+    ];
+    const saldos = saldosConEstado(ruta, 1000, parcial, []);
+    expect(saldos[1]?.estado).toBe('en_proceso');
   });
 });

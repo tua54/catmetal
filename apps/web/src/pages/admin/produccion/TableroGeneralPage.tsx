@@ -83,7 +83,7 @@ export function TableroGeneralPage() {
       etapa,
       ordenes: saldos.filter((s) => s.estado === 'en_proceso').length,
       enProceso: saldos.reduce((suma, s) => suma + s.en_proceso, 0),
-      detenidas: saldos.reduce((suma, s) => suma + s.detenidas, 0),
+      detenidas: saldos.reduce((suma, s) => suma + s.detenidas - s.en_suborden, 0),
     };
   });
 

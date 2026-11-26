@@ -391,7 +391,8 @@ describe('Registrar etapa', () => {
     // El aviso se anuncia como alerta (hay otras regiones de alerta vacías en la app: los toasts).
     const alerta = (await screen.findByText(/Disponible: 60/)).closest('[role="alert"]');
     expect(alerta).not.toBeNull();
-    expect(alerta).toHaveTextContent(MENSAJES_ERROR.CONSERVACION_ETAPA);
+    // v2.1 (A1): el mensaje dice en lenguaje claro dónde están las piezas.
+    expect(alerta).toHaveTextContent('Las 40 buenas ya pasaron a Mecanizado');
     expect(await mutaciones()).toHaveLength(0);
   });
 
@@ -448,6 +449,96 @@ describe('Registrar etapa', () => {
     expect(
       await screen.findByRole('heading', { name: 'No encontramos esa etapa' }),
     ).toBeInTheDocument();
+  });
+});
+
+describe('Terminar etapa sin piezas en proceso (v2.1, A1)', () => {
+  const FIN = (etapa: 'fundicion' | 'mecanizado'): EventoReporte[] => [
+    { etapa, tipo: 'inicio', buenas: 0, fin: false },
+    { etapa, tipo: 'avance', buenas: 1000, fin: true },
+  ];
+  const ORDEN_UNO = ordenTablero(
+    { id: uuidv7(), codigo: 'PRUEBA-1', cantidad: 1000 },
+    [
+      ...FIN('fundicion'),
+      ...FIN('mecanizado'),
+      { etapa: 'alistamiento', tipo: 'inicio', buenas: 0, fin: false },
+      { etapa: 'alistamiento', tipo: 'avance', buenas: 900, fin: false },
+    ],
+    [
+      {
+        id: uuidv7(),
+        etapa: 'alistamiento',
+        cantidad: 100,
+        estado: 'aprobada',
+        corrige_a: null,
+      },
+    ],
+  );
+  const SUB_UNO = ordenTablero({
+    id: uuidv7(),
+    codigo: 'PRUEBA-1-S1',
+    cantidad: 100,
+    parent_id: ORDEN_UNO.id,
+    raiz_id: ORDEN_UNO.id,
+  });
+
+  it('muestra las piezas "en suborden" con enlace y ofrece Terminar etapa', async () => {
+    await entrar();
+    await guardarTablero(
+      perfil.id,
+      tableroServidor({ ordenes: [ORDEN_UNO, SUB_UNO], tipos_novedad: tipos() }),
+      new Date(),
+    );
+    renderizarApp('/supervisor');
+    const lista = await screen.findByRole('list', { name: 'Órdenes abiertas' });
+    const tarjeta = within(lista).getByRole('region', { name: /PRUEBA-1$/ });
+    expect(tarjeta).toHaveTextContent('Espera a su suborden:');
+    expect(within(tarjeta).getByRole('link', { name: 'PRUEBA-1-S1' })).toBeInTheDocument();
+    const fila = within(tarjeta).getByRole('row', { name: /Alistamiento/ });
+    expect(fila).toHaveTextContent('+ 100 en suborden');
+    expect(
+      within(fila).getByRole('link', { name: /Registrar etapa Alistamiento/ }),
+    ).toHaveTextContent('Terminar etapa');
+  });
+
+  it('Terminar etapa encola una entrega de 0 piezas con fin y explica dónde están las piezas', async () => {
+    await entrar();
+    await guardarTablero(
+      perfil.id,
+      tableroServidor({ ordenes: [ORDEN_UNO, SUB_UNO], tipos_novedad: tipos() }),
+      new Date(),
+    );
+    const usuario = userEvent.setup();
+    const { router } = renderizarApp(`/supervisor/planta/${ORDEN_UNO.id}/alistamiento`);
+    await screen.findByRole('region', { name: 'Saldo de la etapa' });
+    expect(screen.getByText(/Las 900 buenas ya pasaron a Recepción/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Guardar reporte' })).not.toBeInTheDocument();
+    await usuario.click(screen.getByRole('button', { name: 'Terminar etapa' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/supervisor'));
+    const ms = await mutaciones();
+    expect(ms).toHaveLength(1);
+    expect(ms[0]).toMatchObject({
+      tipo: 'etapa.reportar',
+      payload: {
+        order_id: ORDEN_UNO.id,
+        etapa: 'alistamiento',
+        tipo: 'avance',
+        buenas: 0,
+        fin: true,
+      },
+    });
+  });
+
+  it('un reporte que deja 0 en proceso ofrece marcar la última entrega', async () => {
+    await entrar();
+    await sembrarTablero();
+    const usuario = userEvent.setup();
+    renderizarApp(`/supervisor/planta/${ORDEN_A.id}/fundicion`);
+    await screen.findByRole('region', { name: 'Saldo de la etapa' });
+    await usuario.type(screen.getByRole('textbox', { name: /Piezas buenas entregadas/ }), '60');
+    await usuario.click(screen.getByRole('button', { name: 'Marcar como última entrega' }));
+    expect(screen.getByRole('switch', { name: /Última entrega/ })).toBeChecked();
   });
 });
 

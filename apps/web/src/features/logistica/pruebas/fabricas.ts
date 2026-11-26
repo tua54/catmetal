@@ -44,6 +44,7 @@ export function saldosDe(
     entradas: 0,
     buenas: 0,
     detenidas: 0,
+    en_suborden: 0,
     en_proceso: 0,
     estado: 'pendiente' as const,
     ...valores[etapa],

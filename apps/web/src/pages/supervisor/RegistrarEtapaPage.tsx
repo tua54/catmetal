@@ -1,6 +1,7 @@
 import {
   ahoraIso,
   esEtapaProductiva,
+  etapaSiguiente,
   MENSAJES_ERROR,
   reportarEtapaSchema,
   uuidv7,
@@ -34,6 +35,30 @@ import {
 } from '../../features/produccion/formularios';
 import { registrarEtapaLocal } from '../../datos/outbox-planta';
 import { useTableroPlanta } from '../../sync/use-tablero-planta';
+
+/**
+ * Explica en lenguaje claro dónde están las piezas cuando se pide más de lo disponible (v2.1, A1):
+ * por ejemplo, "Las 900 buenas ya pasaron a Recepción".
+ */
+function mensajeNoCuadran(
+  saldo: { buenas: number; detenidas: number; en_suborden: number; en_proceso: number },
+  siguiente: string,
+): string {
+  const disponible = Math.max(saldo.en_proceso, 0);
+  const partes: string[] = [];
+  if (saldo.buenas > 0) {
+    partes.push(`Las ${String(saldo.buenas)} buenas ya pasaron a ${siguiente}`);
+  }
+  if (saldo.en_suborden > 0) {
+    partes.push(`${String(saldo.en_suborden)} están en una suborden`);
+  }
+  const otras = saldo.detenidas - saldo.en_suborden;
+  if (otras > 0) {
+    partes.push(`${String(otras)} están detenidas por una novedad`);
+  }
+  const donde = partes.length === 0 ? '' : `${partes.join('; ')}. `;
+  return `${donde}Disponible: ${String(disponible)}.`;
+}
 
 const MENSAJE_SIN_NADA = 'Indique las piezas buenas, una novedad o marque la última entrega.';
 
@@ -112,6 +137,47 @@ export function RegistrarEtapaPage() {
 
   const nombreEtapa = NOMBRE_ETAPA[etapa];
   const tipos = tiposElegibles(tablero.tipos_novedad);
+  const siguiente = etapaSiguiente(orden.ruta, etapa);
+  const nombreSiguiente = siguiente === null ? 'la siguiente etapa' : NOMBRE_ETAPA[siguiente];
+  const sinPiezas = saldo.estado === 'en_proceso' && saldo.en_proceso === 0;
+  // Piezas que quedarían en proceso con lo escrito en el formulario (v2.1, A1).
+  const escritas = leerPiezas(buenas);
+  const escritasNovedad = conNovedad
+    ? leerPiezas(novedad.cantidad)
+    : { ok: true as const, valor: 0 };
+  const quedaEnCero =
+    !sinPiezas &&
+    escritas.ok &&
+    escritasNovedad.ok &&
+    escritas.valor + escritasNovedad.valor > 0 &&
+    escritas.valor + escritasNovedad.valor === saldo.en_proceso;
+
+  /** "Terminar etapa": entrega de 0 piezas con fin, solo cuando no queda nada en proceso. */
+  async function terminar() {
+    if (userId === null || orden === undefined || etapa === null) {
+      return;
+    }
+    setEnviando(true);
+    try {
+      await registrarEtapaLocal(userId, {
+        order_id: orden.id,
+        etapa,
+        tipo: 'avance',
+        buenas: 0,
+        fin: true,
+      });
+      cambioLocal();
+      avisos.mostrar({
+        tono: 'exito',
+        titulo: 'Etapa terminada',
+        mensaje: `${nombreEtapa} · ${orden.codigo}. Quedó guardado en esta tablet y se enviará cuando haya conexión.`,
+      });
+      void navegar('/supervisor');
+    } catch {
+      setEnviando(false);
+      setErrorConservacion('No se pudo guardar en esta tablet. Intente de nuevo.');
+    }
+  }
 
   async function iniciar() {
     if (userId === null || orden === undefined || etapa === null) {
@@ -205,9 +271,7 @@ export function RegistrarEtapaPage() {
     // (el servidor es la autoridad y los saldos pueden haber cambiado).
     const total = resultado.data.buenas + (resultado.data.novedad?.cantidad ?? 0);
     if (total > saldo.en_proceso && !vista.vieja) {
-      setErrorConservacion(
-        `${MENSAJES_ERROR.CONSERVACION_ETAPA} Disponible: ${Math.max(saldo.en_proceso, 0)}.`,
-      );
+      setErrorConservacion(mensajeNoCuadran(saldo, nombreSiguiente));
       return;
     }
 
@@ -263,7 +327,8 @@ export function RegistrarEtapaPage() {
         <ul className="flex flex-wrap gap-3 text-base text-ink-700">
           <Dato etiqueta="Entradas" valor={saldo.entradas} />
           <Dato etiqueta="Buenas" valor={saldo.buenas} />
-          <Dato etiqueta="Detenidas" valor={saldo.detenidas} />
+          <Dato etiqueta="Detenidas" valor={saldo.detenidas - saldo.en_suborden} />
+          {saldo.en_suborden > 0 && <Dato etiqueta="En suborden" valor={saldo.en_suborden} />}
           <Dato etiqueta="En proceso" valor={saldo.en_proceso} />
         </ul>
         {vista.vieja && (
@@ -294,11 +359,39 @@ export function RegistrarEtapaPage() {
 
       {saldo.estado === 'terminada' && (
         <Aviso tono="info" titulo="La etapa ya terminó">
-          No quedan piezas en proceso en {nombreEtapa}. Si falta algo, avise al coordinador.
+          No quedan piezas en proceso en {nombreEtapa}
+          {saldo.en_suborden > 0 && ` (${String(saldo.en_suborden)} en suborden)`}. Si falta algo,
+          avise al coordinador.
         </Aviso>
       )}
 
-      {saldo.estado === 'en_proceso' && (
+      {sinPiezas && (
+        <Tarjeta titulo="Terminar etapa" acento>
+          <p className="mb-4 text-base text-ink-700">
+            No quedan piezas en proceso en {nombreEtapa}.{' '}
+            {saldo.buenas > 0 &&
+              `Las ${String(saldo.buenas)} buenas ya pasaron a ${nombreSiguiente}. `}
+            {saldo.en_suborden > 0 &&
+              `Las ${String(saldo.en_suborden)} de la novedad aprobada están en una suborden. `}
+            Marque el fin para que la etapa quede terminada.
+          </p>
+          {errorConservacion !== null && (
+            <Aviso tono="error" anunciar titulo="No se pudo guardar">
+              {errorConservacion}
+            </Aviso>
+          )}
+          <Boton
+            tamano="grande"
+            cargando={enviando}
+            textoCargando="Guardando…"
+            onClick={() => void terminar()}
+          >
+            Terminar etapa
+          </Boton>
+        </Tarjeta>
+      )}
+
+      {saldo.estado === 'en_proceso' && !sinPiezas && (
         <form noValidate onSubmit={(evento) => void guardar(evento)}>
           <Tarjeta titulo="Registrar entrega" acento>
             <div className="flex flex-col gap-5">
@@ -336,6 +429,14 @@ export function RegistrarEtapaPage() {
                     fotos={fotos}
                   />
                 ))}
+              {quedaEnCero && !fin && (
+                <Aviso tono="info" titulo="Con este reporte no quedan piezas en proceso">
+                  <p className="mb-2">Puede marcarlo como última entrega para terminar la etapa.</p>
+                  <Boton variante="secundario" onClick={() => setFin(true)}>
+                    Marcar como última entrega
+                  </Boton>
+                </Aviso>
+              )}
               {errorConservacion !== null && (
                 <Aviso tono="error" anunciar titulo="Las piezas no cuadran">
                   {errorConservacion}

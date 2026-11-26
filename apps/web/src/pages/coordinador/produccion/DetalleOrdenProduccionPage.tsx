@@ -42,7 +42,22 @@ function Dato({ etiqueta, children }: { etiqueta: string; children: ReactNode })
   );
 }
 
-function TablaSaldos({ codigo, saldos }: { codigo: string; saldos: readonly SaldoEtapaApi[] }) {
+/** Subórdenes que nacen de novedades aprobadas de cada etapa (v2.1, A1). */
+export type SubordenesPorEtapa = Readonly<
+  Record<string, readonly { id: string; codigo: string }[]>
+>;
+
+function TablaSaldos({
+  codigo,
+  saldos,
+  subordenes = {},
+  base = '',
+}: {
+  codigo: string;
+  saldos: readonly SaldoEtapaApi[];
+  subordenes?: SubordenesPorEtapa;
+  base?: string;
+}) {
   return (
     <div className="overflow-x-auto">
       <table className="w-full min-w-[34rem] border-collapse text-left text-[0.9375rem]">
@@ -77,7 +92,23 @@ function TablaSaldos({ codigo, saldos }: { codigo: string; saldos: readonly Sald
               </th>
               <td className="cifras px-3 py-2 text-right">{s.entradas}</td>
               <td className="cifras px-3 py-2 text-right">{s.buenas}</td>
-              <td className="cifras px-3 py-2 text-right">{s.detenidas}</td>
+              <td className="cifras px-3 py-2 text-right">
+                {s.detenidas - s.en_suborden}
+                {s.en_suborden > 0 && (
+                  <span className="block text-xs font-semibold text-ink-500">
+                    {'+ '}
+                    {s.en_suborden} en suborden
+                    {(subordenes[s.etapa] ?? []).map((sub) => (
+                      <span key={sub.id}>
+                        {' '}
+                        <Link className="text-brand-600 underline" to={`${base}/${sub.id}`}>
+                          {sub.codigo}
+                        </Link>
+                      </span>
+                    ))}
+                  </span>
+                )}
+              </td>
               <td className="cifras px-3 py-2 text-right">{s.en_proceso}</td>
               <td className="px-3 py-2">
                 <Insignia
@@ -98,6 +129,20 @@ function TablaSaldos({ codigo, saldos }: { codigo: string; saldos: readonly Sald
       </table>
     </div>
   );
+}
+
+function subordenesPorEtapa(detalle: {
+  novedades: readonly { id: string; etapa: string }[];
+  subordenes: readonly OrdenProduccion[];
+}): SubordenesPorEtapa {
+  const resultado: Record<string, { id: string; codigo: string }[]> = {};
+  for (const sub of detalle.subordenes) {
+    const etapa = detalle.novedades.find((n) => n.id === sub.origen_novedad_id)?.etapa;
+    if (etapa !== undefined) {
+      (resultado[etapa] ??= []).push({ id: sub.id, codigo: sub.codigo });
+    }
+  }
+  return resultado;
 }
 
 function descripcionReporte(r: ReporteEtapa): string {
@@ -300,7 +345,12 @@ export function DetalleOrdenProduccionPage() {
       </Tarjeta>
 
       <Tarjeta titulo="Saldos por etapa" acento>
-        <TablaSaldos codigo={orden.codigo} saldos={saldos} />
+        <TablaSaldos
+          codigo={orden.codigo}
+          saldos={saldos}
+          base={base}
+          subordenes={subordenesPorEtapa(detalle)}
+        />
       </Tarjeta>
 
       {puedeRecibir && (

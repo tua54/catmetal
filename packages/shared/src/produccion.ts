@@ -132,6 +132,11 @@ export interface SaldoEtapa {
   entradas: number;
   buenas: number;
   detenidas: number;
+  /**
+   * v2.1 (A1): parte de `detenidas` cuya novedad ya fue aprobada, es decir, piezas que pasaron a una
+   * suborden. Las demás detenidas (pendientes o rechazadas) siguen esperando decisión o corrección.
+   */
+  en_suborden: number;
   en_proceso: number;
 }
 
@@ -171,12 +176,16 @@ export function saldosDeOrden(
     const detenidas = novedades
       .filter((n) => n.etapa === etapa && novedadDetienePiezas(n, novedades))
       .reduce((suma, n) => suma + n.cantidad, 0);
+    const enSuborden = novedades
+      .filter((n) => n.etapa === etapa && n.estado === 'aprobada')
+      .reduce((suma, n) => suma + n.cantidad, 0);
     return {
       etapa,
       posicion: indice + 1,
       entradas,
       buenas,
       detenidas,
+      en_suborden: enSuborden,
       en_proceso: entradas - buenas - detenidas,
     };
   });
@@ -219,6 +228,34 @@ export function estadoDeEtapa(
     return 'pendiente';
   }
   return propios.some((r) => r.fin) && enProceso === 0 ? 'terminada' : 'en_proceso';
+}
+
+export type SaldoEtapaConEstado = SaldoEtapa & { estado: EstadoEtapa };
+
+/**
+ * Saldos de una orden con su estado derivado (v2.1, A1). Además de `estadoDeEtapa`, una etapa
+ * iniciada con `en_proceso = 0` cuya etapa siguiente ya está terminada también está terminada: no
+ * le queda nada por entregar y no debe verse "En proceso" detrás de una etapa posterior terminada
+ * (p. ej. las novedades ya pasaron a una suborden y la recepción cerró).
+ */
+export function saldosConEstado(
+  ruta: Ruta,
+  cantidad: number,
+  reportes: readonly EventoReporte[],
+  novedades: readonly EventoNovedad[],
+): SaldoEtapaConEstado[] {
+  const saldos = saldosDeOrden(ruta, cantidad, reportes, novedades);
+  const estados = saldos.map((s) => estadoDeEtapa(s.etapa, reportes, s.en_proceso));
+  // De atrás hacia adelante: la terminada de una etapa puede propagarse a la anterior.
+  for (let i = saldos.length - 2; i >= 0; i -= 1) {
+    const saldo = saldos[i];
+    if (saldo !== undefined && estados[i] === 'en_proceso' && estados[i + 1] === 'terminada') {
+      if (saldo.en_proceso === 0) {
+        estados[i] = 'terminada';
+      }
+    }
+  }
+  return saldos.map((s, i) => ({ ...s, estado: estados[i] ?? 'pendiente' }));
 }
 
 /** Indica si la etapa la reporta el supervisor (`produccion.reportar`, AR-12). */

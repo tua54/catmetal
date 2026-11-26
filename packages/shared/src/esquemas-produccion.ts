@@ -241,6 +241,8 @@ export const saldoEtapaSchema = z.object({
   entradas: z.number().int(),
   buenas: z.number().int(),
   detenidas: z.number().int(),
+  /** v2.1 (A1): parte de `detenidas` ya aprobada (pasó a una suborden). */
+  en_suborden: z.number().int().default(0),
   en_proceso: z.number().int(),
   estado: z.enum(ESTADOS_ETAPA),
 });

@@ -201,9 +201,12 @@ export function TableroPlantaPage() {
           ) : (
             <ul aria-label="Órdenes abiertas" className="flex flex-col gap-6">
               {ordenes.map((orden) => (
-                <li key={orden.id}>
+                <li key={orden.id} id={`orden-${orden.id}`}>
                   <TarjetaOrdenPlanta
                     orden={orden}
+                    subordenes={tablero.ordenes
+                      .filter((o) => o.parent_id === orden.id)
+                      .map((o) => ({ id: o.id, codigo: o.codigo }))}
                     hoy={hoy}
                     codigoPadre={
                       orden.parent_id === null

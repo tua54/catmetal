@@ -43,6 +43,8 @@ export interface PropsTarjetaOrdenPlanta {
   orden: OrdenTablero;
   /** Código de la orden de la que nace, si es una suborden y el tablero la conoce. */
   codigoPadre: string | null;
+  /** Subórdenes de esta orden que el tablero conoce (v2.1, A1): se enlazan en la tarjeta. */
+  subordenes?: readonly { id: string; codigo: string }[];
   /** Día de hoy en Bogotá (para marcar vencidas). */
   hoy: string;
   /** Registros de esta orden que la vista ya suma y el servidor aún no confirmó. */
@@ -53,9 +55,11 @@ export interface PropsTarjetaOrdenPlanta {
 export function TarjetaOrdenPlanta({
   orden,
   codigoPadre,
+  subordenes = [],
   hoy,
   pendientes,
 }: PropsTarjetaOrdenPlanta) {
+  const enSuborden = orden.saldos.reduce((suma, s) => suma + s.en_suborden, 0);
   const vencida = estaVencida(orden, hoy);
   const etiquetas = (
     <>
@@ -83,6 +87,21 @@ export function TarjetaOrdenPlanta({
         {formatearCantidad(orden.cantidad)} {orden.cantidad === 1 ? 'pieza' : 'piezas'} · Entrega{' '}
         {formatearDia(orden.fecha_entrega)}
       </p>
+      {enSuborden > 0 && (
+        <p className="mt-1 text-[0.9375rem] font-semibold text-ink-700">
+          Espera a su suborden:{' '}
+          {subordenes.length === 0
+            ? `${enSuborden} ${enSuborden === 1 ? 'pieza' : 'piezas'} en suborden`
+            : subordenes.map((sub, i) => (
+                <span key={sub.id}>
+                  {i > 0 && ', '}
+                  <a className="text-brand-600 underline" href={`#orden-${sub.id}`}>
+                    {sub.codigo}
+                  </a>
+                </span>
+              ))}
+        </p>
+      )}
       {pendientes > 0 && (
         <p className="mt-1 text-[0.9375rem] font-semibold text-warning-800">
           Incluye {pendientes === 1 ? '1 registro' : `${pendientes} registros`} sin enviar
@@ -127,7 +146,14 @@ export function TarjetaOrdenPlanta({
                   </th>
                   <td className="cifras px-3 py-2 text-right">{saldo.entradas}</td>
                   <td className="cifras px-3 py-2 text-right">{saldo.buenas}</td>
-                  <td className="cifras px-3 py-2 text-right">{saldo.detenidas}</td>
+                  <td className="cifras px-3 py-2 text-right">
+                    {saldo.detenidas - saldo.en_suborden}
+                    {saldo.en_suborden > 0 && (
+                      <span className="block text-xs font-semibold text-ink-500">
+                        + {saldo.en_suborden} en suborden
+                      </span>
+                    )}
+                  </td>
                   <td className="cifras px-3 py-2 text-right">{saldo.en_proceso}</td>
                   <td className="px-3 py-2">
                     <span
@@ -148,7 +174,9 @@ export function TarjetaOrdenPlanta({
                             variante="primario"
                             aria-label={`Registrar etapa ${nombre} de la orden ${orden.codigo}`}
                           >
-                            Registrar
+                            {saldo.estado === 'en_proceso' && saldo.en_proceso === 0
+                              ? 'Terminar etapa'
+                              : 'Registrar'}
                           </EnlaceBoton>
                           <EnlaceBoton
                             to={`/supervisor/planta/${orden.id}/${saldo.etapa}/novedad`}

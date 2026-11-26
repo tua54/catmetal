@@ -1,8 +1,7 @@
 // Fábricas de datos para las pruebas de la capa local (no se usan en producción).
 
 import {
-  estadoDeEtapa,
-  saldosDeOrden,
+  saldosConEstado,
   uuidv7,
   type Consumo,
   type Evidencia,
@@ -140,14 +139,7 @@ export function ordenTablero(
 ): TableroPlanta['ordenes'][number] {
   const ruta = base.ruta ?? 'fundicion,mecanizado,alistamiento';
   const cantidad = base.cantidad ?? 100;
-  const saldos = saldosDeOrden(ruta, cantidad, reportes, novedades).map((s) => ({
-    ...s,
-    estado: estadoDeEtapa(
-      s.etapa,
-      reportes.filter((r) => r.etapa === s.etapa),
-      s.en_proceso,
-    ),
-  }));
+  const saldos = saldosConEstado(ruta, cantidad, reportes, novedades);
   return {
     id: uuidv7(),
     codigo: 'OP-001',

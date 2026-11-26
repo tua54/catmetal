@@ -5,14 +5,13 @@
 import {
   type CrearOrdenProduccion,
   type DetalleOrdenProduccion,
-  estadoDeEtapa,
   type EventoNovedad,
   type EventoReporte,
   LIMITE_PAGINA_DEFECTO,
   type ListarOrdenesProduccionQuery,
   type OrdenProduccion,
   type SaldoEtapaApi,
-  saldosDeOrden,
+  saldosConEstado,
   uuidv7,
 } from '@catmetal/shared';
 import { sentenciaAuditoria } from '../auditoria/auditar';
@@ -158,10 +157,7 @@ async function saldosDe(
     const nov = novedades.results.filter((n) => n.order_id === orden.id);
     resultado.set(
       orden.id,
-      saldosDeOrden(orden.ruta, orden.cantidad, rep, nov).map((s) => ({
-        ...s,
-        estado: estadoDeEtapa(s.etapa, rep, s.en_proceso),
-      })),
+      saldosConEstado(orden.ruta, orden.cantidad, rep, nov),
     );
   }
   return resultado;
