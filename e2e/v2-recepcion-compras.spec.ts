@@ -133,7 +133,7 @@ test.describe('v2: recepción con diferencia y órdenes de compra', () => {
     await page.getByLabel('Cantidad (línea 1)').fill('100');
     const pdf = pdfMinimo(numero);
     await page
-      .getByLabel('PDF de la orden de compra (opcional)')
+      .getByLabel('PDF de la orden de compra (obligatorio)')
       .setInputFiles({ name: 'orden-compra-e2e.pdf', mimeType: 'application/pdf', buffer: pdf });
     await page.getByRole('button', { name: 'Crear orden de compra' }).click();
 

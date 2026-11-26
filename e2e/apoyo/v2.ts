@@ -267,8 +267,9 @@ export async function decidirApi(
 }
 
 /**
- * Crea una orden de compra de una línea por API; si se pasa `pdf`, declara sus metadatos y sube los
- * bytes (`PUT /purchase-orders/:id/pdf`) como lo haría el cliente.
+ * Crea una orden de compra de una línea por API. Desde la v2.1 (A6) el PDF es obligatorio: si no se
+ * pasa `pdf`, se genera uno mínimo; se declaran sus metadatos y se suben los bytes
+ * (`PUT /purchase-orders/:id/pdf`) como lo haría el cliente.
  */
 export async function crearOrdenCompraApi(
   request: APIRequestContext,
@@ -281,6 +282,7 @@ export async function crearOrdenCompraApi(
     pdf?: Buffer;
   },
 ): Promise<DetalleOrdenCompra> {
+  const pdf = datos.pdf ?? pdfMinimo(datos.numero);
   const detalle = await llamarApiOk<DetalleOrdenCompra>(
     request,
     coordinador,
@@ -293,28 +295,23 @@ export async function crearOrdenCompraApi(
       lineas: [
         { product_id: datos.producto.id, descripcion: datos.descripcion, cantidad: datos.cantidad },
       ],
-      pdf:
-        datos.pdf === undefined
-          ? null
-          : {
-              tamano_bytes: datos.pdf.length,
-              sha256: createHash('sha256').update(datos.pdf).digest('hex'),
-            },
+      pdf: {
+        tamano_bytes: pdf.length,
+        sha256: createHash('sha256').update(pdf).digest('hex'),
+      },
     },
   );
-  if (datos.pdf !== undefined) {
-    const sesion = await sesionDe(request, coordinador);
-    const subida = await request.put(`/api/v1/purchase-orders/${detalle.orden_compra.id}/pdf`, {
-      headers: {
-        Authorization: `Bearer ${sesion.accessToken}`,
-        'Content-Type': 'application/pdf',
-        ...ENCABEZADOS_ORIGEN,
-      },
-      data: datos.pdf,
-    });
-    if (!subida.ok()) {
-      throw new Error(`Subida del PDF: HTTP ${subida.status()} ${await subida.text()}`);
-    }
+  const sesion = await sesionDe(request, coordinador);
+  const subida = await request.put(`/api/v1/purchase-orders/${detalle.orden_compra.id}/pdf`, {
+    headers: {
+      Authorization: `Bearer ${sesion.accessToken}`,
+      'Content-Type': 'application/pdf',
+      ...ENCABEZADOS_ORIGEN,
+    },
+    data: pdf,
+  });
+  if (!subida.ok()) {
+    throw new Error(`Subida del PDF: HTTP ${subida.status()} ${await subida.text()}`);
   }
   return detalle;
 }

@@ -27,6 +27,10 @@ import { ORDEN_0587, SUPERVISOR_1 } from './apoyo/usuarios';
 import { abrirConsumo, iniciarSesionPorUI } from './apoyo/ui';
 import { readFileSync } from 'node:fs';
 import type { Evidencia } from '../packages/shared/src/tipos';
+import { requiereModuloConsumo } from './apoyo/modulo';
+
+// Módulo de consumo de la v1: apagado por defecto (ADR 0044). Se ejecuta con E2E_MODULO_CONSUMO=true.
+requiereModuloConsumo();
 
 test.describe('Registro sin conexión y sincronización al reconectar', () => {
   test('3 consumos sin red (uno con novedad y foto) llegan a D1 y a R2 al reconectar', async ({

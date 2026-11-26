@@ -24,6 +24,10 @@ import {
 } from './apoyo/consumos';
 import { abrirConsumo, iniciarSesionPorUI } from './apoyo/ui';
 import { ORDEN_0587, SUPERVISOR_2 } from './apoyo/usuarios';
+import { requiereModuloConsumo } from './apoyo/modulo';
+
+// Módulo de consumo de la v1: apagado por defecto (ADR 0044). Se ejecuta con E2E_MODULO_CONSUMO=true.
+requiereModuloConsumo();
 
 test.describe('Registro de consumo con conexión', () => {
   test('@humo el supervisor registra un consumo y el servidor lo recibe con su autoría', async ({

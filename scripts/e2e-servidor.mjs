@@ -19,7 +19,13 @@ import { createRequire } from 'node:module';
 import { dirname, join, relative } from 'node:path';
 import { createInterface } from 'node:readline';
 import { generarDevVars } from './gen-dev-vars.mjs';
-import { CONTRASENA_E2E, DIR_ESTADO_E2E, PUERTO_E2E, RAIZ } from './e2e-config.mjs';
+import {
+  CONTRASENA_E2E,
+  DIR_ESTADO_E2E,
+  MODULO_CONSUMO_E2E,
+  PUERTO_E2E,
+  RAIZ,
+} from './e2e-config.mjs';
 
 const dirWorker = join(RAIZ, 'apps', 'worker');
 const dirWeb = join(RAIZ, 'apps', 'web');
@@ -73,7 +79,10 @@ if (process.env.E2E_SIN_BUILD === '1') {
     { cwd: RAIZ },
   );
 } else {
-  ejecutar('Compilando la PWA (vite build)…', [VITE, 'build'], { cwd: dirWeb });
+  ejecutar('Compilando la PWA (vite build)…', [VITE, 'build'], {
+    cwd: dirWeb,
+    env: { ...entorno, VITE_MODULO_CONSUMO: String(MODULO_CONSUMO_E2E) },
+  });
 }
 
 // 3. Secretos de wrangler dev: solo si no hay .dev.vars. Nunca se sobrescribe.
@@ -107,6 +116,9 @@ const hijo = spawn(
     '--persist-to',
     DIR_ESTADO_E2E,
     '--show-interactive-dev-session=false',
+    // Interruptor del módulo de consumo de la v1 (A4): debe coincidir con el de la PWA compilada.
+    '--var',
+    `MODULO_CONSUMO:${String(MODULO_CONSUMO_E2E)}`,
   ],
   {
     cwd: dirWorker,

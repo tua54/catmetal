@@ -8,6 +8,10 @@ import { crearUsuarioPorApi, iniciarOrdenPorApi, ORDEN_0588 } from './apoyo/fase
 import { abrirConsumo, abrirUsuarios, cerrarSesionPorUI, iniciarSesionPorUI } from './apoyo/ui';
 import { CONTRASENA, type UsuarioSeed } from './apoyo/usuarios';
 import { randomBytes } from 'node:crypto';
+import { requiereModuloConsumo } from './apoyo/modulo';
+
+// Módulo de consumo de la v1: apagado por defecto (ADR 0044). Se ejecuta con E2E_MODULO_CONSUMO=true.
+requiereModuloConsumo();
 
 test.describe('Administración', () => {
   test('el admin crea un supervisor, lo asigna a la orden OP-2026-0588 y ese supervisor la ve', async ({

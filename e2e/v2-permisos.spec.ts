@@ -2,6 +2,7 @@
 // pantallas; el Worker autoriza cada llamada: aquí se comprueban las dos cosas.
 
 import { expect, test, type Page } from '@playwright/test';
+import { MODULO_CONSUMO_ACTIVO } from './apoyo/modulo';
 import { iniciarSesionPorUI } from './apoyo/ui';
 import {
   codigoDeError,
@@ -36,12 +37,13 @@ test.describe('v2: permisos por rol en la UI', () => {
     const { page } = sup;
     await iniciarSesionPorUI(page, supervisor);
 
-    // La navegación del supervisor ofrece solo su tablero, los tipos de novedad y el consumo.
+    // La navegación del supervisor ofrece solo su tablero y los tipos de novedad; el módulo de
+    // consumo de la v1 está oculto (ADR 0044) y solo aparece si se reactiva.
     const nav = page.getByRole('navigation', { name: 'Secciones del supervisor' });
     await expect(nav.getByRole('link')).toHaveText([
       'Tablero de planta',
       'Tipos de novedad',
-      'Consumo de materia prima',
+      ...(MODULO_CONSUMO_ACTIVO ? ['Consumo de materia prima'] : []),
     ]);
     for (const nombre of [
       /Órdenes de compra/,

@@ -5,12 +5,30 @@
 ## Estado actual
 
 - Rama de trabajo: `feat/v2-produccion-etapas`, creada desde `main` (`78f59d3`, merge del PR #1 con la v1.2).
-- **Sesión v2 en curso** (seguimiento de producción por etapas). Misión: `docs/referencia/v2/PROMPT-V2.md`.
+- **Sesión v2.1 en curso** (ajustes tras las pruebas del usuario). Misión: `docs/referencia/v2/PROMPT-V2.1.md`. La v2 está terminada (tag `v2.0.0-rc1`).
 - Sesiones anteriores cerradas: v1 (`INFORME-FINAL.md`), v1.1 (`INFORME-CORRECCIONES.md`), v1.2 (`INFORME-CORRECCIONES-V1.2.md`).
 
 ## Siguiente paso
 
-**Sesión v2 terminada (F0 a F8).** `docs/INFORME-V2.md` escrito y tag local `v2.0.0-rc1`. No queda trabajo del agente. Siguiente paso, del equipo humano: auditar la rama, hacer el push y abrir el PR a `main`; luego staging, prueba en tablet real y confirmación de supuestos con el cliente (`docs/pendientes-humanos.md`, sección "v2").
+**Sesión v2.1** (ver "Sesión v2.1" abajo): A1–A6 implementados; falta cerrar los gates y escribir `docs/INFORME-V2.1.md`. Después, equipo humano: auditar la rama, push y PR; correr Lighthouse y las 20 repeticiones de concurrencia (omitidos a pedido en esta ronda) antes de producción.
+
+## Sesión v2.1
+
+Misión en `docs/referencia/v2/PROMPT-V2.1.md`. Modo eficiente: sin subagentes (el orquestador implementó todo), pruebas por archivos afectados y la suite completa al final; Lighthouse y las 20 repeticiones de concurrencia quedan pendientes por pedido del humano.
+
+- C0 (`9074713`, `d9601ee`): misión v2.1 en CLAUDE.md. Python no existe en esta máquina: el primer commit salió sin el CLAUDE.md y se completó con un commit nuevo (el historial solo se agrega).
+- A1 (`5ffddac`): `SaldoEtapa.en_suborden`, `saldosConEstado` (estado derivado con propagación hacia atrás), "Terminar etapa" y mensajes claros en la PWA, "En suborden" con enlace. La API ya admitía una entrega de 0 con fin: se fijó con pruebas (novedad en la última y en la primera etapa).
+- A2: confirmado por el usuario (la suborden de la prueba arrancó en fundición porque eligió "Reponer desde el inicio"). Sin cambios.
+- A3/A5/A6/A4: migraciones 0013 y 0014, ADR 0041–0044, contratos en `packages/shared`, dominio y rutas del Worker, PWA y pruebas (ver el informe).
+
+### Autoauditoría v2.1
+
+- ¿Se cumple el criterio? Sí en A1–A6 (cada uno con pruebas de regresión primero para A1, y pruebas de API, web y E2E).
+- ¿Qué podría romperse? (1) Dos interruptores del módulo de consumo (Worker y PWA) que deben coincidir; (2) órdenes de compra existentes sin PDF o ya completas quedan "Falta PDF"/"Abierta" hasta el siguiente cambio (P40, P41); (3) el estado derivado de etapa propaga "terminada" hacia atrás (solo si en proceso = 0).
+- ¿Cada escritura tiene auditoría? Sí, en el mismo batch: `orden_produccion.responsable`, `orden_compra.cerrar`/`reabrir`/`adjuntar_pdf` y las existentes de asignación y corrección.
+- ¿Permisos? Permiso nuevo `ordenes_produccion.asignar_responsable` (coordinador y administrador); el supervisor no asigna. R3 no cambia.
+- ¿Offline? El tablero y "Terminar etapa" funcionan sin conexión (misma mutación `etapa.reportar`); el responsable, las órdenes de compra y el PDF requieren conexión.
+- Supuestos nuevos: P40–P43 en `docs/preguntas-abiertas.md`.
 
 ## Sesión v2
 

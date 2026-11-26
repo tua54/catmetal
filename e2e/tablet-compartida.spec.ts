@@ -21,6 +21,10 @@ interface PushCapturado {
   mutaciones?: unknown[];
   cuerpo: string;
 }
+import { requiereModuloConsumo } from './apoyo/modulo';
+
+// Módulo de consumo de la v1: apagado por defecto (ADR 0044). Se ejecuta con E2E_MODULO_CONSUMO=true.
+requiereModuloConsumo();
 
 test.describe('Tablet compartida', () => {
   test('los pendientes de A no se envían con la sesión de B; A los envía al volver', async ({

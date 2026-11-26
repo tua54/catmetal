@@ -24,6 +24,10 @@ import { abrirValidacion, iniciarSesionPorUI } from './apoyo/ui';
 import { ADMIN, ORDEN_0587, type UsuarioSeed } from './apoyo/usuarios';
 import { uuidV7 } from './apoyo/api';
 import type { Consumo } from '../packages/shared/src/tipos';
+import { requiereModuloConsumo } from './apoyo/modulo';
+
+// Módulo de consumo de la v1: apagado por defecto (ADR 0044). Se ejecuta con E2E_MODULO_CONSUMO=true.
+requiereModuloConsumo();
 
 const MOTIVO_PROPIO = 'Registrado por usted: requiere otro administrador';
 const MOTIVO_FALTA_NOVEDAD = 'Falta la justificación de la novedad: el supervisor debe registrarla';

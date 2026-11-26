@@ -7,20 +7,24 @@ Este manual explica el trabajo diario de cada rol. Los nombres de botones y camp
 - **Orden de producción**: lleva un código o lote, un producto, una cantidad y una fecha de entrega. El coordinador de logística define su **ruta**: las etapas por las que pasa (fundición, mecanizado, alistamiento; puede saltar etapas). La ruta queda fija.
 - **Etapas**: fundición → mecanizado → alistamiento, más la **recepción** del coordinador. Una etapa puede durar varios días y entregar por partes: la siguiente etapa arranca con lo ya entregado.
 - **Piezas buenas y novedades**: el supervisor registra las piezas buenas de cada entrega y, si hay un problema, una **novedad** con su tipo, las piezas detenidas, una descripción y fotos. Las piezas de una novedad quedan detenidas hasta que el administrador decide.
-- **Subórdenes**: si el administrador aprueba una novedad con piezas, el sistema crea solo una **suborden** ligada a la orden original (`<orden>-S1`, `-S2`…) para reponer esas piezas. Una suborden puede tener sus propias novedades y subórdenes.
+- **Subórdenes**: si el administrador aprueba una novedad con piezas, el sistema crea solo una **suborden** ligada a la orden original (`<orden>-S1`, `-S2`…) para reponer esas piezas. Una suborden puede tener sus propias novedades y subórdenes. En la orden original esas piezas se muestran como **"en suborden"** (con enlace a la suborden), ya no como detenidas, y la orden indica que **espera a su suborden**.
+- **Las piezas buenas siempre siguen**: aunque en una entrega haya piezas con novedad, las buenas pasan a la etapa siguiente.
+- **Supervisor responsable**: cada orden puede tener un supervisor responsable. Es **solo informativo**: se muestra en el tablero, en la orden y en los indicadores, pero **cualquier supervisor puede reportar cualquier etapa**.
 - **Cierre**: una orden se cierra sola cuando ella y todas sus subórdenes están completas. Una orden cerrada ya no se modifica.
 - **Sin conexión**: los **supervisores** pueden registrar etapas y novedades sin internet; el registro queda en la tablet y se envía solo al volver la conexión. Crear órdenes, aprobar, recibir, asignar, corregir e importar **requieren conexión**.
 - Nada se borra: todo cambio queda auditado (quién, cuándo, qué había antes).
 
 ## 2. Supervisor
 
-Menú: **Tablero de planta**, **Tipos de novedad** y **Consumo de materia prima** (el módulo anterior, que sigue disponible aparte). **Sincronización** se abre al tocar la píldora de estado de la tablet.
+Menú: **Tablero de planta** y **Tipos de novedad**. (El módulo anterior de consumo de materia prima está oculto; el equipo técnico puede reactivarlo si hace falta.) **Sincronización** se abre al tocar la píldora de estado de la tablet.
 
-**Tablero de planta.** Lista las "Órdenes abiertas en planta" con el saldo de cada etapa (entradas, buenas, detenidas, en proceso). Use **Buscar orden** para encontrar una. Si aparece un aviso de datos viejos o de registros pendientes de enviar, conecte la tablet y pulse **Actualizar tablero**.
+**Tablero de planta.** Lista las "Órdenes abiertas en planta" con el saldo de cada etapa (entradas, buenas, detenidas, en proceso). Use **Buscar orden** para encontrar una y el filtro **Órdenes** para ver solo **Mis órdenes (soy responsable)** o **Todas**. Cada tarjeta muestra el **Responsable** si la orden tiene uno. Si aparece un aviso de datos viejos o de registros pendientes de enviar, conecte la tablet y pulse **Actualizar tablero**.
 
 **Iniciar una etapa.** En la orden, abra **Registrar etapa** de la etapa que le toca y pulse **Iniciar etapa**. Solo se puede iniciar si la etapa anterior ya entregó piezas (o es la primera de la ruta). Si dos personas la inician a la vez, queda un solo inicio.
 
-**Registrar un avance.** Escriba las **Piezas buenas entregadas** (números enteros). Active **Última entrega de esta etapa** cuando termine la etapa y pulse **Guardar reporte**. El sistema no deja registrar más piezas de las que entraron a la etapa; si ocurre, muestra el error y no guarda nada.
+**Registrar un avance.** Escriba las **Piezas buenas entregadas** (números enteros). Active **Última entrega de esta etapa** cuando termine la etapa y pulse **Guardar reporte**. El sistema no deja registrar más piezas de las que hay en la etapa; si ocurre, explica dónde están las piezas (por ejemplo, "Las 900 buenas ya pasaron a Recepción") y no guarda nada. Si el reporte deja la etapa sin piezas en proceso, el sistema le ofrece **Marcar como última entrega**.
+
+**Terminar una etapa sin piezas en proceso.** Cuando ya no quedan piezas en la etapa (por ejemplo, las buenas ya pasaron y las demás están en una suborden), la etapa sigue "En proceso" hasta que usted la termine: abra **Terminar etapa** (aparece en lugar de **Registrar**) y pulse **Terminar etapa**. Se registra una entrega de 0 piezas con la marca de fin. Una etapa sin piezas en proceso cuya etapa siguiente ya terminó se muestra como terminada.
 
 **Registrar una novedad.** En el mismo avance (active **¿Hay una novedad en esta entrega?**) o por separado con **Registrar solo una novedad**: elija el **Tipo de novedad**, las **Piezas detenidas** (0 si solo es un aviso), la **Descripción** y las fotos (máx. 5 MB cada una; JPG, PNG o WEBP; la foto se recomprime y pierde sus metadatos). Pulse **Guardar novedad**. Algunos tipos piden foto: si no la agrega, el registro se envía igual y el administrador verá "falta foto".
 
@@ -36,21 +40,23 @@ Menú: **Órdenes de producción**, **Tablero de etapas y rechazos**, **Producto
 
 - **Productos.** **Crear producto** (código, cliente, descripción, material, peso en kg) y modifique sus características. Cada cambio queda auditado y **no altera órdenes ya creadas** (la orden guarda una copia). El producto solo sugiere una ruta habitual.
 - **Importar productos.** En Productos, **Importar desde Excel o CSV**: elija el archivo (.xlsx o .csv) con las columnas CODIGO, CLIENTE, DESCRIPCION, MATERIAL y PESO. Verá una vista previa (nuevos, cambian, sin cambios, errores) en la tabla "Filas de la importación"; revise y pulse **Aplicar importación** (o **Elegir otro archivo**). Los códigos repetidos y los pesos inválidos salen como error. La importación nunca desactiva productos ni toca órdenes; repetirla no duplica nada.
-- **Crear órdenes.** **Nueva orden**: elija el producto, la **Cantidad (piezas)**, la **Fecha de entrega**, el **Código / lote de la orden** y la **Ruta**. Pulse **Crear orden**. Una vez creada, la ruta no cambia.
-- **Detalle de la orden.** Abra **Ver detalle** para ver las etapas, las novedades y las subórdenes de la orden.
+- **Crear órdenes.** **Nueva orden**: elija el producto, la **Cantidad (piezas)**, la **Fecha de entrega**, el **Código / lote de la orden**, la **Ruta** y, si quiere, el **Supervisor responsable (opcional)**. Pulse **Crear orden**. Una vez creada, la ruta no cambia.
+- **Detalle de la orden.** Abra **Ver detalle** para ver las etapas, las novedades y las subórdenes de la orden. En **Supervisor responsable** puede **Cambiar responsable** (queda auditado) o quitarlo; es solo informativo. Las piezas de novedades aprobadas aparecen como "+ N en suborden" con el enlace a la suborden.
 - **Tablero de etapas y rechazos.** Siga cada orden por etapa y analice las novedades y subórdenes.
 - **Recepción.** En el detalle de la orden, **Registrar recepción**: escriba las **Piezas recibidas** (puede ser por partes) y pulse **Guardar recepción**. Si llegan menos de las entregadas, active **Declarar una diferencia como novedad** (tipo "Diferencia en recepción", con **Piezas faltantes**, descripción y foto): el administrador decide.
-- **Órdenes de compra.** **Nueva orden de compra**: **Número**, **Cliente**, **Fecha de la orden**, líneas (producto, descripción, cantidad) y, opcionalmente, el PDF; luego **Crear orden de compra**. El sistema no lee el PDF: se guarda como respaldo y se baja con **Descargar PDF**. Si la subida del PDF falla, la orden ya quedó creada: use **Reintentar subida del PDF**.
+- **Órdenes de compra.** **Nueva orden de compra**: **Número**, **Cliente**, **Fecha de la orden**, líneas (producto, descripción, cantidad) y el **PDF (obligatorio)**; luego **Crear orden de compra**. Sin PDF el sistema no la crea ("Adjunte el PDF de la orden de compra."). El sistema no lee el PDF: se guarda como respaldo y se baja con **Descargar PDF**. Si la subida del PDF falla, la orden ya quedó creada: use **Reintentar subida del PDF**. Las órdenes de compra anteriores sin PDF aparecen como **Falta PDF** y no admiten asignaciones hasta que use **Adjuntar PDF** en su detalle (queda auditado).
+- **Estado de la orden de compra.** **Abierta** (sin asignaciones), **Parcial** (con asignaciones, pero falta cantidad en alguna línea) y **Cerrada**. Se cierra **sola** cuando todas sus líneas tienen asignada exactamente la cantidad pedida; una orden cerrada no acepta más asignaciones. Si el administrador corrige una asignación y vuelve a faltar cantidad, la orden se reabre sola (Parcial). La lista tiene un filtro por **Estado**.
 - **Asignar.** En el detalle de la orden de compra, **Asignar piezas de la línea** y escriba la **Cantidad a asignar** (piezas recibidas de una orden de producción). No se puede asignar más de lo recibido ni más de lo que pide la línea.
-- **Indicadores.** Eficiencia (% de piezas buenas), rechazos por tipo, tiempos por etapa, cumplimiento de la fecha de entrega y avance por orden y por orden de compra; cada sección se exporta con **Exportar CSV**.
+- **Indicadores.** Eficiencia (% de piezas buenas), rechazos por tipo, tiempos por etapa, cumplimiento de la fecha de entrega y avance por orden (con su responsable) y por orden de compra (con su estado); se pueden filtrar por **Supervisor responsable** y cada sección se exporta con **Exportar CSV**.
 
 ## 4. Administrador
 
-Menú: **Tablero general**, **Aprobaciones**, **Correcciones**, **Historial**, **Usuarios**, **Órdenes de compra** e **Indicadores** (ambas en solo lectura) y, como acceso secundario del módulo de consumo anterior, **Materiales**, **Asignaciones**, **Tolerancia** y **Validación de consumos**. Requiere conexión.
+Menú: **Tablero general**, **Aprobaciones**, **Correcciones**, **Historial**, **Usuarios**, **Órdenes de compra** e **Indicadores** (ambas en solo lectura) . El módulo de consumo de materia prima anterior (Materiales, Asignaciones, Tolerancia y Validación de consumos) está oculto. Requiere conexión.
 
 - **Aprobaciones (cola de novedades).** Revise cada novedad (fotos, cantidad y tipo; filtre por Pendientes, Aprobadas, Rechazadas, Corregidas o Todas). **Aprobar** abre un diálogo: si la novedad tiene piezas nace la suborden; active **Reponer desde el inicio** (con su motivo) para que la suborden empiece por la primera etapa de la ruta en vez de la etapa donde se detectó; confirme con **Confirmar aprobación**. **Rechazar**: escriba el **Motivo del rechazo** y pulse **Confirmar rechazo**; vuelve al autor. Nadie aprueba lo propio.
 - **Tablero general** de toda la producción: órdenes abiertas por etapa, vencidas, subórdenes y novedades por aprobar.
 - **Correcciones.** Para arreglar un dato elija **Dato a corregir** (cantidad o fecha de entrega de una orden, piezas de un reporte, cantidad de una novedad, línea de compra o asignación), la orden, el **Valor actual**, el **Valor nuevo** y el **Motivo de la corrección**; pulse **Registrar corrección**. Queda registrada con quién y por qué; si el dato cambió mientras tanto, el sistema avisa y debe repetirla. También puede liberar una novedad rechazada cuyo autor ya no puede corregirla.
+- **Responsable de una orden.** Desde el detalle de una orden (**Tablero general** → orden) también puede cambiar el supervisor responsable; es solo informativo.
 - **Historial.** Lista de acciones auditadas (quién, cuándo, qué había antes).
 - **Usuarios.** Cree y desactive usuarios y asigne su rol (supervisor, coordinador de logística o administrador). Cada persona usa su propia cuenta.
 
@@ -58,6 +64,9 @@ Menú: **Tablero general**, **Aprobaciones**, **Correcciones**, **Historial**, *
 
 - **Registré algo sin conexión y no aparece en el tablero del administrador.** Se envía al volver el internet; revise **Sincronización** en la tablet.
 - **El sistema dice que la etapa no tiene entradas.** La etapa anterior aún no entregó piezas (puede que otra tablet no haya sincronizado).
-- **No puedo registrar más piezas.** La suma de buenas y detenidas no puede pasar de las que entraron a la etapa; revise el saldo.
+- **No puedo registrar más piezas.** La suma de buenas y detenidas no puede pasar de las que hay en la etapa; revise el saldo (el mensaje dice dónde están las piezas).
+- **La etapa sigue "En proceso" pero no tiene piezas.** Use **Terminar etapa** (ver la sección del supervisor).
+- **No encuentro "Consumo de materia prima".** El módulo anterior está oculto desde la v2.1; el equipo técnico puede reactivarlo.
+- **No puedo asignar a una orden de compra.** Puede estar **Cerrada** (ya tiene todo asignado) o con **Falta PDF**.
 - **Se cerró una orden que esperaba abierta.** Se cierra sola cuando todo está completo; para un ajuste, el administrador usa una corrección (en una orden cerrada solo se corrigen compras y asignaciones).
 - **La aplicación pide actualizar.** Hay una versión nueva obligatoria: cargue la aplicación con conexión; sus registros pendientes se conservan.

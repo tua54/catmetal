@@ -29,3 +29,12 @@ Los requisitos v2 (`docs/referencia/v2/PROMPT-V2.md` §1) prevalecen sobre `docs
 | D16 | v2 F5 | Los archivos XLSX de la importación de productos se leen en el cliente con `fflate` y un lector propio (límites de tamaño y de ZIP); el servidor valida y aplica. Dependencia nueva fijada en el lockfile. | No hay librería XLSX segura y pequeña para Workers; evita abrir ZIP en el servidor. | ADR 0035 |
 | D17 | v2 F7 | Lighthouse (tablet simulada, Chromium de Playwright) audita también las pantallas v2. Igual que en D7, no se midió en la tablet real. Antes de cerrar se corrigieron desplazamientos de diseño (CLS) de las barras de pestañas y del tablero del supervisor que dejaban 6 pantallas por debajo de 90 en Performance. | Entorno de la sesión. | `docs/evidencia/v2.md` |
 | D18 | v2 F7 | La suborden de una novedad aprobada es obligatoria (todo rechazo aprobado con piezas la crea, sin opción de descartar piezas). | R8; el cliente no pidió descartes. | P38 en `docs/preguntas-abiertas.md` |
+
+## Sesión v2.1 (ajustes tras las pruebas del usuario)
+
+| # | Fase | Desviación | Motivo | Referencia |
+|---|---|---|---|---|
+| D19 | v2.1 A4 | El módulo de consumo de materia prima de la v1 queda **oculto y apagado por defecto** para todos los roles (la spec §3 y la v2 lo conservaban fuera del flujo principal). Sus rutas de API responden 404 `MODULO_NO_DISPONIBLE` y la PWA no lo ofrece; no se borró nada. | Decisión del usuario tras probar la v2. | ADR 0044 |
+| D20 | v2.1 A5 | La orden de compra tiene estado (`abierta`/`cerrada`, con "Parcial" derivado) y se cierra y reabre sola. El esquema de la v2 (ADR 0037) no tenía estado. | Pedido del usuario. | ADR 0042 |
+| D21 | v2.1 A6 | El PDF de la orden de compra es obligatorio al crearla; las anteriores sin PDF no admiten asignaciones hasta adjuntarlo. | Decisión del usuario. | ADR 0043 |
+| D22 | v2.1 A3 | Las órdenes de producción pueden tener un supervisor responsable, solo informativo (R3 no cambia). | Decisión del usuario (opción C). | ADR 0041 |

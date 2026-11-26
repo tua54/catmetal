@@ -398,3 +398,37 @@ Un backup de la v1 (rol `jefe`) se restaura sobre una base en la migración 0009
 ### 13.5 Contenido de los backups (riesgo aceptado, S-v2-06)
 
 El backup diario del cron incluye `users.password_hash` (PBKDF2), `refresh_tokens.token_hash` (HMAC) y las claves de R2 de fotos y PDF. Va a un bucket R2 **privado y separado**, con expiración a 90 días. Quien pueda leerlo tiene esos hashes: restrinja el acceso al bucket de backups al equipo de operación y trate su descarga como un dato sensible. Los refresh tokens se revocan al restaurar (§13.1, paso 3).
+
+## 14. Despliegue de la v2.1 (ajustes tras las pruebas del usuario)
+
+Todo lo de esta sección lo hace **a mano el equipo humano**; la sesión de desarrollo no ejecuta nada remoto. Sigue el orden de §13 (staging primero, bookmark de Time Travel antes de migrar).
+
+### 14.1 Migraciones nuevas
+
+- **0013** (`responsable_y_cierre_de_compra`): `mfg_orders.responsable_id` (FK a `users`, índice), `purchase_orders.estado` (`abierta`/`cerrada`, por defecto `abierta`) y `purchase_orders.cerrada_at`. Solo `ALTER TABLE … ADD COLUMN`: no reconstruye tablas ni toca triggers. Las órdenes de compra existentes quedan `abierta`.
+- **0014** (`triggers_v2_1`): el responsable es un supervisor activo (`RESPONSABLE_INVALIDO`), transiciones válidas del estado de la orden de compra (`ORDEN_COMPRA_INCOMPLETA`, `ORDEN_COMPRA_COMPLETA`) y una asignación exige PDF declarado y orden abierta (`ORDEN_COMPRA_SIN_PDF`, `ORDEN_COMPRA_CERRADA`).
+
+Aplíquelas con `migrations apply` (§4) y despliegue el Worker enseguida (§6): el Worker v2.1 no funciona sin las columnas de la 0013. No hay migración inversa; el único retroceso es Time Travel (§9.1).
+
+### 14.2 Interruptor del módulo de consumo (A4, ADR 0044)
+
+El módulo de consumo de materia prima de la v1 está **apagado por defecto**:
+
+- Worker: variable `MODULO_CONSUMO` en `wrangler.jsonc` (`"false"`; se repite en cada entorno). Con otro valor que `"true"`, `/materials`, `/orders`, `/consumptions`, `/evidences`, `/validations` y `/reports` responden 404 `MODULO_NO_DISPONIBLE`.
+- PWA: variable de compilación `VITE_MODULO_CONSUMO` (apagada si no vale `true`).
+
+Para reactivarlo, ponga **las dos** en `true` y compile y despliegue de nuevo. Los dos valores deben coincidir.
+
+### 14.3 Órdenes de compra existentes
+
+Las anteriores a la v2.1 sin PDF aparecen como **Falta PDF** y no admiten asignaciones hasta que el coordinador use **Adjuntar PDF** (queda auditado). Las que ya tenían todo asignado quedan "Abierta/Parcial" hasta el siguiente cambio (P41).
+
+### 14.4 Verificación después de desplegar
+
+1. `node scripts/verificar-despliegue.mjs https://<host>` en verde.
+2. `GET /api/v1/materials` con sesión responde 404 `MODULO_NO_DISPONIBLE` y los menús de los tres roles no ofrecen el consumo.
+3. El coordinador crea una orden de compra: sin PDF no la deja; con PDF nace "Abierta". Asigna todo lo pedido: pasa sola a "Cerrada" y no admite más asignaciones.
+4. En una orden con una novedad aprobada en la última etapa, el supervisor ve "en suborden" y puede **Terminar etapa**.
+5. El coordinador asigna un supervisor responsable; el tablero del supervisor lo muestra y filtra "Mis órdenes".
+
+Evidencias que quedan **pendientes de correr antes de producción** (se omitieron en la ronda de desarrollo para ahorrar uso): Lighthouse (`pnpm test:lighthouse`, ≥ 90) y las 20 repeticiones de las pruebas de concurrencia.

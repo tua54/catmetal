@@ -28,5 +28,12 @@ export const URL_SALUD_E2E = `http://127.0.0.1:${PUERTO_E2E}/api/v1/health`;
  */
 export const CONTRASENA_E2E = process.env.E2E_SEED_PASSWORD ?? 'Prueba-E2E-Catmetal-2026';
 
+/**
+ * v2.1 (A4, ADR 0044): el módulo de consumo de la v1 está apagado por defecto, también en E2E. Las
+ * pruebas de ese módulo (`e2e/apoyo/modulo.ts`) solo corren con `E2E_MODULO_CONSUMO=true`, que
+ * compila la PWA con `VITE_MODULO_CONSUMO=true` y lanza el Worker con `MODULO_CONSUMO=true`.
+ */
+export const MODULO_CONSUMO_E2E = process.env.E2E_MODULO_CONSUMO === 'true';
+
 /** Estado persistente de Miniflare (D1, R2, KV) de E2E: dentro de .wrangler/, ignorado por git. */
 export const DIR_ESTADO_E2E = join(RAIZ, 'apps', 'worker', '.wrangler', 'e2e');

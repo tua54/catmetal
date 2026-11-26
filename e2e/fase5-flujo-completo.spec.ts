@@ -23,6 +23,10 @@ import {
 import { cortarRed, restablecerRed } from './apoyo/red';
 import { abrirConsumo, abrirValidacion, iniciarSesionPorUI } from './apoyo/ui';
 import { ORDEN_0587 } from './apoyo/usuarios';
+import { requiereModuloConsumo } from './apoyo/modulo';
+
+// Módulo de consumo de la v1: apagado por defecto (ADR 0044). Se ejecuta con E2E_MODULO_CONSUMO=true.
+requiereModuloConsumo();
 
 /** Fuerza una sincronización inmediata (el evento `online` la dispara; si no, el ciclo es de 60 s). */
 async function sincronizarAhora(page: Page, context: BrowserContext): Promise<void> {
