@@ -608,7 +608,7 @@ describe('permisos', () => {
       ['Historial', '/admin/historial'],
       ['Usuarios', '/admin/usuarios'],
       ['Órdenes de compra', '/coordinador/ordenes-compra'],
-      ['Indicadores', '/coordinador/indicadores'],
+      ['Informes', '/admin/informes'],
       ['Validación de consumos', '/admin/validacion'],
     ] as const) {
       expect(within(nav).getByRole('link', { name: nombre })).toHaveAttribute('href', ruta);

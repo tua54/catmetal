@@ -52,6 +52,6 @@ describe('API pública de la capa de datos', () => {
       'remota',
       'descartada',
     ]);
-    expect(datos.ACCIONES_TRAZABILIDAD).toHaveLength(11);
+    expect(datos.ACCIONES_TRAZABILIDAD).toHaveLength(12);
   });
 });

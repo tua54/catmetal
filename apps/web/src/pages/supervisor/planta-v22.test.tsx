@@ -97,7 +97,10 @@ async function sembrar(ordenes = [ORDEN_ING, ACERO_A, ACERO_B, HIERRO, SIN_PESO,
 beforeEach(async () => {
   await reiniciarApp();
   perfil = await entrarSinConexion('supervisor', 'Juan Suárez');
-  Object.defineProperty(URL, 'createObjectURL', { configurable: true, value: vi.fn(() => 'blob:x') });
+  Object.defineProperty(URL, 'createObjectURL', {
+    configurable: true,
+    value: vi.fn(() => 'blob:x'),
+  });
   Object.defineProperty(URL, 'revokeObjectURL', { configurable: true, value: vi.fn() });
 });
 afterEach(reiniciarApp);
@@ -146,7 +149,14 @@ describe('Ingeniería (ADR 0048)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Guardar avance' }));
     await waitFor(async () => expect(await mutaciones()).toHaveLength(1));
     expect((await mutaciones())[0]).toMatchObject({
-      payload: { etapa: 'ingenieria', tipo: 'avance', fin: false, plano: true, modelo: true, molde: false },
+      payload: {
+        etapa: 'ingenieria',
+        tipo: 'avance',
+        fin: false,
+        plano: true,
+        modelo: true,
+        molde: false,
+      },
     });
   });
 
@@ -167,7 +177,14 @@ describe('Ingeniería (ADR 0048)', () => {
     await userEvent.click(terminar);
     await waitFor(async () => expect(await mutaciones()).toHaveLength(1));
     expect((await mutaciones())[0]).toMatchObject({
-      payload: { etapa: 'ingenieria', tipo: 'avance', fin: true, plano: true, modelo: true, molde: true },
+      payload: {
+        etapa: 'ingenieria',
+        tipo: 'avance',
+        fin: true,
+        plano: true,
+        modelo: true,
+        molde: true,
+      },
     });
   });
 
@@ -214,7 +231,10 @@ describe('Ingeniería (ADR 0048)', () => {
     await screen.findByRole('heading', { level: 1, name: 'Novedad · Ingeniería · OP-ING' });
     expect(screen.queryByRole('textbox', { name: /Piezas detenidas/ })).toBeNull();
     await userEvent.selectOptions(screen.getByRole('combobox', { name: /Tipo de novedad/ }), TIPO);
-    await userEvent.type(screen.getByRole('textbox', { name: /Descripción/ }), 'El molde llegó dañado');
+    await userEvent.type(
+      screen.getByRole('textbox', { name: /Descripción/ }),
+      'El molde llegó dañado',
+    );
     await userEvent.click(screen.getByRole('button', { name: 'Guardar novedad' }));
     await waitFor(async () => expect(await mutaciones()).toHaveLength(1));
     expect((await mutaciones())[0]).toMatchObject({
@@ -228,7 +248,7 @@ describe('Registrar colada (ADR 0045)', () => {
   async function abrir() {
     await sembrar();
     renderizarApp('/supervisor/coladas/nueva');
-    await screen.findByRole('heading', { level: 1, name: 'Registrar colada' });
+    await screen.findByRole('combobox', { name: /Familia de material/ });
   }
 
   async function elegirFamilia(nombre: string) {
@@ -239,9 +259,13 @@ describe('Registrar colada (ADR 0045)', () => {
   }
 
   const escribir = async (etiqueta: string | RegExp, valor: string) => {
-    const campo = screen.getByRole('textbox', { name: etiqueta });
+    const campo = screen.getByRole(etiqueta === 'Buscar orden' ? 'searchbox' : 'textbox', {
+      name: etiqueta,
+    });
     await userEvent.clear(campo);
-    await userEvent.type(campo, valor);
+    if (valor !== '') {
+      await userEvent.type(campo, valor);
+    }
   };
 
   it('sin elegir familia no ofrece órdenes; con ella, solo las abiertas de esa familia con fundición y peso', async () => {
@@ -301,7 +325,9 @@ describe('Registrar colada (ADR 0045)', () => {
     ]);
     // Vuelve al tablero y queda la huella en la trazabilidad del dispositivo.
     await screen.findByRole('heading', { level: 1, name: 'Tablero de planta' });
-    expect((await db.trazabilidad.toArray()).some((e) => e.accion === 'colada.registrada')).toBe(true);
+    expect((await db.trazabilidad.toArray()).some((e) => e.accion === 'colada.registrada')).toBe(
+      true,
+    );
   });
 
   it('avisa cuando la eficiencia sale del rango plausible, sin impedir guardar', async () => {

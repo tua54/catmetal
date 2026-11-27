@@ -2,12 +2,7 @@
 // Router, sesión y cliente HTTP reales; solo la red se simula con el contrato del Worker. Solo el
 // administrador los ve: el coordinador y el supervisor no entran.
 
-import type {
-  Colada,
-  InformeEficiencia,
-  InformeRechazos,
-  ListaColadas,
-} from '@catmetal/shared';
+import type { Colada, InformeEficiencia, InformeRechazos, ListaColadas } from '@catmetal/shared';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -24,7 +19,10 @@ let servidor: ServidorPanel;
 
 beforeEach(async () => {
   await reiniciarApp();
-  Object.defineProperty(URL, 'createObjectURL', { configurable: true, value: vi.fn(() => 'blob:x') });
+  Object.defineProperty(URL, 'createObjectURL', {
+    configurable: true,
+    value: vi.fn(() => 'blob:x'),
+  });
   Object.defineProperty(URL, 'revokeObjectURL', { configurable: true, value: vi.fn() });
   servidor = crearServidorPanel();
 });
@@ -45,8 +43,14 @@ const EFICIENCIA: InformeEficiencia = {
   generado_at: '2026-11-27T15:00:00.000Z',
   resumen: { ...acum(), fuera_de_rango: 1 },
   por_familia: [
-    { ...acum({ coladas: 2, neto_kg: 240, bruto_kg: 355, eficiencia_pct: 67.6 }), familia: 'acero' },
-    { ...acum({ coladas: 1, neto_kg: 20, bruto_kg: 50, eficiencia_pct: 40 }), familia: 'hierro_gris' },
+    {
+      ...acum({ coladas: 2, neto_kg: 240, bruto_kg: 355, eficiencia_pct: 67.6 }),
+      familia: 'acero',
+    },
+    {
+      ...acum({ coladas: 1, neto_kg: 20, bruto_kg: 50, eficiencia_pct: 40 }),
+      familia: 'hierro_gris',
+    },
     { ...acum({ coladas: 1, neto_kg: 5, bruto_kg: 10, eficiencia_pct: null }), familia: null },
   ],
   por_referencia: [
@@ -91,14 +95,29 @@ const RECHAZOS: InformeRechazos = {
   resumen: rech(),
   por_cliente: [
     { ...rech(), cliente: 'ACME S.A.' },
-    { ...rech({ rechazado_kg: 0, perdido_kg: 0, rechazado_pct: 0, perdido_pct: 0 }), cliente: null },
+    {
+      ...rech({ rechazado_kg: 0, perdido_kg: 0, rechazado_pct: 0, perdido_pct: 0 }),
+      cliente: null,
+    },
   ],
   por_producto: [
-    { ...rech(), product_id: 'p1', codigo: 'BUJ-AAA-0001', descripcion: 'Buje modelo 1', familia: 'acero' },
+    {
+      ...rech(),
+      product_id: 'p1',
+      codigo: 'BUJ-AAA-0001',
+      descripcion: 'Buje modelo 1',
+      familia: 'acero',
+    },
   ],
   por_familia: [{ ...rech(), familia: 'acero' }],
   ranking: [
-    { ...rech(), product_id: 'p1', codigo: 'BUJ-AAA-0001', descripcion: 'Buje modelo 1', familia: 'acero' },
+    {
+      ...rech(),
+      product_id: 'p1',
+      codigo: 'BUJ-AAA-0001',
+      descripcion: 'Buje modelo 1',
+      familia: 'acero',
+    },
   ],
 };
 
@@ -151,7 +170,9 @@ const COLADA: Colada = {
 function servirTodo() {
   servidor.en('GET', '/analytics/efficiency', () => json(EFICIENCIA));
   servidor.en('GET', '/analytics/rejections', () => json(RECHAZOS));
-  servidor.en('GET', '/heats', () => json({ coladas: [COLADA], siguiente_cursor: null } satisfies ListaColadas));
+  servidor.en('GET', '/heats', () =>
+    json({ coladas: [COLADA], siguiente_cursor: null } satisfies ListaColadas),
+  );
 }
 
 async function abrir(ruta = '/admin/informes') {
@@ -180,7 +201,9 @@ describe('eficiencia de material', () => {
   it('neto por familia, ranking por referencia, cliente, orden y mes; "sin datos" no es 0 %', async () => {
     servirTodo();
     await abrir();
-    const familias = await screen.findByRole('table', { name: 'Eficiencia por familia de material' });
+    const familias = await screen.findByRole('table', {
+      name: 'Eficiencia por familia de material',
+    });
     expect(within(familias).getByRole('row', { name: /Acero/ })).toHaveTextContent('67,6 %');
     expect(within(familias).getByRole('row', { name: /Hierro gris/ })).toHaveTextContent('40 %');
     // Un grupo sin eficiencia calculable muestra un guion, no 0 %.
@@ -191,8 +214,12 @@ describe('eficiencia de material', () => {
     const clientes = screen.getByRole('table', { name: 'Eficiencia por cliente' });
     expect(within(clientes).getByRole('row', { name: /ACME S\.A\./ })).toHaveTextContent('66,7 %');
     expect(within(clientes).getByRole('row', { name: /Sin cliente/ })).toBeInTheDocument();
-    expect(screen.getByRole('table', { name: 'Eficiencia por orden' })).toHaveTextContent('OP-2026-1000');
-    expect(screen.getByRole('table', { name: 'Producción por mes' })).toHaveTextContent('noviembre 2026');
+    expect(screen.getByRole('table', { name: 'Eficiencia por orden' })).toHaveTextContent(
+      'OP-2026-1000',
+    );
+    expect(screen.getByRole('table', { name: 'Producción por mes' })).toHaveTextContent(
+      'noviembre 2026',
+    );
   });
 
   it('exporta cada tabla a CSV con descarga autenticada y el mismo período', async () => {
@@ -211,7 +238,9 @@ describe('eficiencia de material', () => {
     const usuario = await abrir();
     await screen.findByRole('table', { name: 'Eficiencia por cliente' });
     await usuario.click(screen.getByRole('button', { name: 'Exportar CSV: por cliente' }));
-    await waitFor(() => expect(servidor.peticionesA('GET', '/analytics/export.csv')).toHaveLength(1));
+    await waitFor(() =>
+      expect(servidor.peticionesA('GET', '/analytics/export.csv')).toHaveLength(1),
+    );
     const p = servidor.peticionesA('GET', '/analytics/export.csv')[0];
     expect(p?.query.get('seccion')).toBe('eficiencia_cliente');
     expect(p?.query.get('desde')).toMatch(/^\d{4}-/);
@@ -253,7 +282,8 @@ describe('rechazos por cliente, producto y familia', () => {
     servirTodo();
     const usuario = await abrir();
     await usuario.click(screen.getByRole('link', { name: 'Rechazos' }));
-    const resumen = await screen.findByRole('region', { name: 'Resumen del período' });
+    await screen.findByRole('table', { name: 'Rechazos por cliente' });
+    const resumen = screen.getByRole('region', { name: 'Resumen del período' });
     expect(resumen).toHaveTextContent('45 kg');
     expect(resumen).toHaveTextContent('30 kg');
     expect(resumen).toHaveTextContent('16,7 %');
@@ -262,9 +292,9 @@ describe('rechazos por cliente, producto y familia', () => {
     expect(acme).toHaveTextContent('270 kg');
     expect(acme).toHaveTextContent('16,7 %');
     expect(acme).toHaveTextContent('11,1 %');
-    expect(screen.getByRole('table', { name: 'Ranking de pérdida por referencia' })).toHaveTextContent(
-      'BUJ-AAA-0001',
-    );
+    expect(
+      screen.getByRole('table', { name: 'Ranking de pérdida por referencia' }),
+    ).toHaveTextContent('BUJ-AAA-0001');
     expect(screen.getByRole('table', { name: 'Rechazos por referencia' })).toBeInTheDocument();
     expect(screen.getByRole('table', { name: 'Rechazos por familia' })).toHaveTextContent('Acero');
     expect(screen.getAllByRole('button', { name: /^Exportar CSV:/ })).toHaveLength(4);
@@ -283,7 +313,9 @@ describe('detalle de coladas', () => {
     expect(colada).toHaveTextContent('Corregida');
     const ordenes = within(colada).getByRole('table', { name: /Órdenes de la colada/ });
     expect(within(ordenes).getByRole('row', { name: /OP-2026-1000/ })).toHaveTextContent('170 kg');
-    expect(within(ordenes).getByRole('row', { name: /OP-2026-1001/ })).toHaveTextContent('Sin cliente');
+    expect(within(ordenes).getByRole('row', { name: /OP-2026-1001/ })).toHaveTextContent(
+      'Sin cliente',
+    );
     expect(screen.getByRole('button', { name: 'Exportar CSV: coladas del período' })).toBeVisible();
   });
 
@@ -315,6 +347,9 @@ describe('permisos: solo el administrador (B4)', () => {
     servirTodo();
     await abrir();
     const nav = screen.getByRole('navigation', { name: 'Secciones de administración' });
-    expect(within(nav).getByRole('link', { name: 'Informes' })).toHaveAttribute('href', '/admin/informes');
+    expect(within(nav).getByRole('link', { name: 'Informes' })).toHaveAttribute(
+      'href',
+      '/admin/informes',
+    );
   });
 });

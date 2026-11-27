@@ -8,6 +8,7 @@ import { filtrarOrdenes } from './filtros';
 describe('etiquetas de planta', () => {
   it('nombra las etapas y los estados en español', () => {
     expect(NOMBRE_ETAPA).toEqual({
+      ingenieria: 'Ingeniería',
       fundicion: 'Fundición',
       mecanizado: 'Mecanizado',
       alistamiento: 'Alistamiento',

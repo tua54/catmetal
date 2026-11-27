@@ -137,7 +137,8 @@ describe('lista', () => {
     renderizarApp('/coordinador/ordenes-compra');
     await screen.findByRole('list', { name: 'Órdenes de compra' });
     expect(screen.queryByRole('link', { name: 'Nueva orden de compra' })).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Indicadores' })).toBeVisible();
+    // v2.2 (B4): los indicadores ya no están en la navegación del coordinador.
+    expect(screen.queryByRole('link', { name: 'Indicadores' })).not.toBeInTheDocument();
   });
 
   it('el admin no entra a crear una orden de compra', async () => {
