@@ -1,4 +1,4 @@
-// F6.1 (cliente): pantalla de indicadores del coordinador y del admin (solo lectura). Período en
+// F6.1 (cliente): pantalla de indicadores, solo del admin desde la v2.2 (B4, ADR 0049). Período en
 // días de Bogotá, tablas y barras accesibles, exportación CSV por sección con descarga autenticada.
 
 import { screen, waitFor, within } from '@testing-library/react';
@@ -32,7 +32,7 @@ function servir(datos: Indicadores = indicadores()) {
   servidor.en('GET', '/indicators', () => json(datos));
 }
 
-async function abrir(rol: 'coordinador_logistica' | 'admin' = 'coordinador_logistica') {
+async function abrir(rol: 'coordinador_logistica' | 'admin' = 'admin') {
   await entrarEnLinea(servidor, rol);
   const usuario = userEvent.setup();
   renderizarApp('/coordinador/indicadores');
@@ -189,15 +189,19 @@ describe('indicadores', () => {
     expect(screen.getAllByRole('button', { name: /^Exportar CSV:/ })).toHaveLength(7);
   });
 
-  it('el admin la ve igual (solo lectura)', async () => {
+  it('el coordinador no la ve (B4: informes solo del administrador)', async () => {
     servir();
-    await abrir('admin');
-    await screen.findByRole('table', { name: 'Piezas buenas por etapa' });
+    await entrarEnLinea(servidor, 'coordinador_logistica');
+    renderizarApp('/coordinador/indicadores');
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'No tiene acceso a esta pantalla' }),
+    ).toBeInTheDocument();
+    expect(servidor.peticionesA('GET', '/indicators')).toHaveLength(0);
   });
 
   it('sin conexión explica que necesita conexión', async () => {
     servir();
-    await entrarEnLinea(servidor, 'coordinador_logistica');
+    await entrarEnLinea(servidor, 'admin');
     servidor.caido = true;
     renderizarApp('/coordinador/indicadores');
     expect(

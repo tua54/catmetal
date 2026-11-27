@@ -78,7 +78,7 @@ const TABLA_S3: readonly FilaTabla[] = [
     permitidos: [A],
   },
   { fila: 'Registrar correcciones', permiso: 'correcciones.registrar', permitidos: [A] },
-  { fila: 'Ver indicadores', permiso: 'indicadores.ver', permitidos: [C, A] },
+  { fila: 'Ver indicadores', permiso: 'indicadores.ver', permitidos: [A] },
   { fila: 'Ver auditoría (todo)', permiso: 'auditoria.ver_todo', permitidos: [C, A] },
   {
     fila: 'Gestionar usuarios, materiales, asignaciones y tolerancia',

@@ -1,4 +1,4 @@
-// Rutas `/api/v1/indicators` (v2, ADR 0039): solo lectura, `indicadores.ver` (coordinador y
+// Rutas `/api/v1/indicators` (v2, ADR 0039; ADR 0049): solo lectura, `indicadores.ver` (solo el
 // administrador). `GET /indicators` devuelve todos los indicadores del período; `GET
 // /indicators/export.csv?seccion=…` exporta una sección en CSV seguro.
 

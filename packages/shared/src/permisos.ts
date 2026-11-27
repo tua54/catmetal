@@ -2,6 +2,8 @@
 // docs/spec.md §3. Roles de la v2: `supervisor`, `coordinador_logistica` y `admin` (el rol `jefe`
 // desaparece; la migración 0010 lo convierte en `coordinador_logistica`).
 //
+// v2.2 (ADR 0049, B4): `indicadores.ver` (informes, indicadores y exportaciones CSV) es solo del admin.
+//
 // Estos permisos responden "¿este rol puede hacer este tipo de acción?". Hay restricciones que NO
 // son permisos sino reglas de datos, y las aplica siempre el Worker sobre cada registro:
 //   - Nadie decide lo que reportó (`AUTOAPROBACION`, también por trigger). En el módulo de consumo,
@@ -60,7 +62,6 @@ export const PERMISOS_POR_ROL: Readonly<Record<Rol, readonly Permiso[]>> = {
     'recepcion.registrar',
     'ordenes_compra.gestionar',
     'ordenes_compra.ver',
-    'indicadores.ver',
     'auditoria.ver_todo',
     'ordenes.ver_todas',
     'ordenes.gestionar',

@@ -202,7 +202,7 @@ beforeAll(async () => {
   expect(a.status).toBe(201);
 });
 
-async function indicadores(query = '', token = coordinador.token): Promise<Indicadores> {
+async function indicadores(query = '', token = admin.token): Promise<Indicadores> {
   const r = await api(`/indicators${query}`, { token });
   expect(r.status).toBe(200);
   return r.json<Indicadores>();
@@ -299,8 +299,14 @@ describe('indicadores con datos conocidos', () => {
 });
 
 describe('permisos, validación y CSV', () => {
-  it('lo ven el coordinador y el administrador; el supervisor y el anónimo no', async () => {
+  it('B4: solo lo ve el administrador; el coordinador, el supervisor y el anónimo no', async () => {
     expect((await api('/indicators', { token: admin.token })).status).toBe(200);
+    await esperarError(await api('/indicators', { token: coordinador.token }), 403, 'PERMISO_DENEGADO');
+    await esperarError(
+      await api('/indicators/export.csv?seccion=rechazos_tipo', { token: coordinador.token }),
+      403,
+      'PERMISO_DENEGADO',
+    );
     await esperarError(await api('/indicators', { token: sup1.token }), 403, 'PERMISO_DENEGADO');
     expect((await api('/indicators')).status).toBe(401);
     expect(
@@ -335,7 +341,7 @@ describe('permisos, validación y CSV', () => {
       'avance_ordenes_compra',
     ]) {
       expect(
-        (await api(`/indicators/export.csv?seccion=${seccion}`, { token: coordinador.token }))
+        (await api(`/indicators/export.csv?seccion=${seccion}`, { token: admin.token }))
           .status,
       ).toBe(200);
     }

@@ -21,7 +21,7 @@ const MATRIZ: Record<Permiso, readonly Rol[]> = {
   'ordenes_compra.ver': [C, A],
   'novedades.decidir': [A],
   'correcciones.registrar': [A],
-  'indicadores.ver': [C, A],
+  'indicadores.ver': [A],
   'auditoria.ver_todo': [C, A],
   'admin.gestionar': [A],
   // Módulo de consumo (remapeado)

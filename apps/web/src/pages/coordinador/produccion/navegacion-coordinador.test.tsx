@@ -32,7 +32,8 @@ const PANTALLAS_NUEVAS = [
   '/coordinador/ordenes-compra/nueva',
 ];
 
-// Solo lectura para el admin (ordenes_compra.ver, indicadores.ver); el supervisor no las ve.
+// Solo lectura para el admin (ordenes_compra.ver); el supervisor no las ve. Los indicadores son solo
+// del admin (B4, ADR 0049): el coordinador tampoco entra.
 const PANTALLAS_DE_LECTURA = [
   '/coordinador/ordenes-compra',
   '/coordinador/ordenes-compra/019a0000-0000-7000-8000-000000000001',
@@ -57,7 +58,6 @@ describe('navegación del coordinador', () => {
       'Tablero de etapas y rechazos',
       'Productos',
       'Órdenes de compra',
-      'Indicadores',
       'Consumo de materia prima',
     ]);
     expect(within(nav).getByRole('link', { name: 'Órdenes de producción' })).toHaveAttribute(
