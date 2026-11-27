@@ -11,8 +11,8 @@ export interface SeedV2 {
   sql: string;
   sentencias: string[];
   conteos: Record<string, number>;
-  ids: { ordenes: string[]; compra: string };
-  pdf: { bytes: Uint8Array; sha256: string; clave: string };
+  ids: { ordenes: string[]; compra: string; compras: string[] };
+  pdf: { bytes: Uint8Array; sha256: string; clave: string; claves: string[] };
   auditoria: number;
 }
 export function construirSqlV2(ahora?: Date): SeedV2;

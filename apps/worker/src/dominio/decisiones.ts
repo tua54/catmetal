@@ -104,7 +104,8 @@ export async function aprobarNovedadEtapa(
   const padre = await ctx.db
     .prepare(
       `SELECT id, codigo, product_id, producto_codigo, producto_cliente, producto_descripcion,
-              producto_material, producto_peso_kg, fecha_entrega, ruta, raiz_id, responsable_id
+              producto_material, producto_peso_kg, fecha_entrega, ruta, raiz_id, responsable_id,
+              purchase_order_id
        FROM mfg_orders WHERE id = ?`,
     )
     .bind(novedad.order_id)
@@ -121,6 +122,7 @@ export async function aprobarNovedadEtapa(
       ruta: Ruta;
       raiz_id: string;
       responsable_id: string | null;
+      purchase_order_id: string | null;
     }>();
   if (padre === null) {
     throw new ErrorApi('NO_ENCONTRADO');
@@ -199,9 +201,9 @@ export async function aprobarNovedadEtapa(
         `INSERT INTO mfg_orders (id, codigo, product_id, producto_codigo, producto_cliente,
            producto_descripcion, producto_material, producto_peso_kg, cantidad, fecha_entrega, ruta,
            parent_id, raiz_id, origen_novedad_id, estado, cerrada_at, creada_por, responsable_id,
-           version, created_at, updated_at)
+           purchase_order_id, version, created_at, updated_at)
          SELECT ?, ? || (SELECT count(*) + 1 FROM mfg_orders AS h WHERE h.parent_id = ?),
-           ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'abierta', NULL, ?, ?, 1, ?, ?
+           ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'abierta', NULL, ?, ?, ?, 1, ?, ?
          WHERE ${MARCADOR_CONDICION}`,
         [
           subordenId,
@@ -221,6 +223,7 @@ export async function aprobarNovedadEtapa(
           novedad.id,
           ctx.actor.id,
           padre.responsable_id,
+          padre.purchase_order_id,
           ctx.ahora,
           ctx.ahora,
         ],

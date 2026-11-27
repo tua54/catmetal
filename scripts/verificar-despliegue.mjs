@@ -10,7 +10,7 @@
 import { pathToFileURL } from 'node:url';
 
 /** Debe coincidir con `VERSION_CLIENTE` de packages/shared (la prueba lo comprueba). */
-export const VERSION_CLIENTE_VERIFICACION = '3';
+export const VERSION_CLIENTE_VERIFICACION = '4';
 
 /**
  * Rutas v2 que deben existir y pedir sesión (401 sin token, nunca 404): si alguna responde 404, el

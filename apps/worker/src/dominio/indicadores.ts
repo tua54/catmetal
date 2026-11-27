@@ -279,7 +279,7 @@ async function avanceOrdenesCompra(db: D1Database): Promise<FilaAvanceOrdenCompr
               COALESCE((SELECT sum(a.cantidad) FROM po_allocations AS a
                         JOIN purchase_order_lines AS l ON l.id = a.line_id
                         WHERE l.purchase_order_id = po.id), 0) AS asignado,
-              po.estado AS estado_guardado, po.pdf_storage_key IS NULL AS falta_pdf
+              po.estado AS estado_guardado, po.pdf_subido = 0 AS falta_pdf
        FROM purchase_orders AS po ORDER BY po.fecha DESC, po.id LIMIT ${String(TOPE_FILAS)}`,
     )
     .all<

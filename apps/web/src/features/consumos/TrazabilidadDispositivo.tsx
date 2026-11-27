@@ -20,6 +20,7 @@ const TIPO_POR_ACCION: Readonly<Record<EventoTrazabilidad['accion'], TipoEventoL
   'etapa.registrada': 'registro',
   'novedad_etapa.registrada': 'novedad',
   'novedad_etapa.corregida': 'novedad',
+  'colada.registrada': 'registro',
   'foto.descartada': 'sistema',
 };
 

@@ -16,6 +16,7 @@ import {
   type CrearImportacion,
   type DetalleImportacion,
   type ErrorCampoImportacion,
+  familiaDeMaterial,
   normalizarFilaProducto,
   type ProductoNormalizado,
   uuidv7,
@@ -363,10 +364,10 @@ export async function aplicarImportacion(
   }
   const { results: nuevas } = await ctx.db
     .prepare(
-      "SELECT id FROM import_rows WHERE batch_id = ? AND clase = 'nueva' ORDER BY numero_fila",
+      "SELECT id, material FROM import_rows WHERE batch_id = ? AND clase = 'nueva' ORDER BY numero_fila",
     )
     .bind(id)
-    .all<{ id: string }>();
+    .all<{ id: string; material: string | null }>();
 
   const marcaLote = nuevaMarca();
   const aplicadaLote = porMarca('import_batches', { id }, marcaLote);
@@ -414,14 +415,19 @@ export async function aplicarImportacion(
   ];
   // 2. Productos nuevos: los ids los genera JS (UUID v7) y SQL los une con sus filas.
   for (const grupo of trozos(nuevas, FILAS_POR_SENTENCIA)) {
-    const pares = grupo.map((fila) => ({ rid: fila.id, pid: uuidv7() }));
+    // v2.2 (ADR 0046): la familia de un producto nuevo sale de la regla automática por palabras clave.
+    const pares = grupo.map((fila) => ({
+      rid: fila.id,
+      pid: uuidv7(),
+      familia: familiaDeMaterial(fila.material ?? ''),
+    }));
     sentencias.push(
       sentenciaDependiente(
         ctx.db,
         `INSERT INTO products (id, codigo, cliente, descripcion, material, peso_kg, ruta_habitual,
-           activo, version, creado_por, created_at, updated_at, escritura_id)
+           familia, activo, version, creado_por, created_at, updated_at, escritura_id)
          SELECT json_extract(m.value, '$.pid'), r.codigo, r.cliente, r.descripcion, r.material,
-           r.peso_kg, NULL, 1, 1, ?, ?, ?, ?
+           r.peso_kg, NULL, json_extract(m.value, '$.familia'), 1, 1, ?, ?, ?, ?
          FROM json_each(?) AS m JOIN import_rows AS r ON r.id = json_extract(m.value, '$.rid')
          WHERE r.batch_id = ? AND r.clase = 'nueva' AND ${MARCADOR_CONDICION}`,
         [ctx.actor.id, ctx.ahora, ctx.ahora, marcaNuevos, JSON.stringify(pares), id],

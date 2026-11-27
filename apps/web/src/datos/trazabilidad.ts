@@ -16,6 +16,7 @@ export const DESCRIPCIONES_TRAZABILIDAD: Readonly<Record<AccionTrazabilidad, str
   'etapa.registrada': 'registró una etapa',
   'novedad_etapa.registrada': 'registró una novedad de etapa',
   'novedad_etapa.corregida': 'corrigió una novedad de etapa',
+  'colada.registrada': 'registró una colada',
   'foto.descartada': 'descartó una foto de un registro rechazado',
 };
 

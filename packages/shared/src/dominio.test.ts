@@ -50,6 +50,7 @@ describe('dominio', () => {
       'etapa.reportar',
       'novedad_etapa.crear',
       'novedad_etapa.corregir',
+      'colada.registrar',
     ]);
     expect(MIMES_EVIDENCIA).toEqual(['image/jpeg', 'image/png', 'image/webp']);
   });
@@ -99,11 +100,23 @@ describe('dominio', () => {
 });
 
 describe('dominio de la producción por etapas (v2)', () => {
-  it('define las etapas, las 7 rutas y los estados tal como los CHECK de las migraciones 0011 y 0012', async () => {
+  it('define las etapas, las 14 rutas y los estados tal como los CHECK de las migraciones 0011, 0012 y 0015', async () => {
     const d = await import('./dominio');
-    expect(d.ETAPAS).toEqual(['fundicion', 'mecanizado', 'alistamiento', 'recepcion']);
-    expect(d.ETAPAS_PRODUCTIVAS).toEqual(['fundicion', 'mecanizado', 'alistamiento']);
-    expect(d.RUTAS).toHaveLength(7);
+    // v2.2 (ADR 0048): Ingeniería es la primera etapa y es opcional.
+    expect(d.ETAPAS).toEqual([
+      'ingenieria',
+      'fundicion',
+      'mecanizado',
+      'alistamiento',
+      'recepcion',
+    ]);
+    expect(d.ETAPAS_PRODUCTIVAS).toEqual(['ingenieria', 'fundicion', 'mecanizado', 'alistamiento']);
+    expect(d.ETAPAS_DE_PIEZAS).toEqual(['fundicion', 'mecanizado', 'alistamiento']);
+    expect(d.RUTAS_BASE).toHaveLength(7);
+    expect(d.RUTAS).toHaveLength(14);
+    expect(d.RUTAS.slice(0, 7)).toEqual(d.RUTAS_BASE);
+    // Las 7 últimas son las mismas rutas precedidas de Ingeniería; no hay una ruta solo de Ingeniería.
+    expect(d.RUTAS.slice(7)).toEqual(d.RUTAS_BASE.map((r) => `ingenieria,${r}`));
     // Cada ruta es un subconjunto ordenado, no vacío y sin repetir de las etapas productivas.
     for (const ruta of d.RUTAS) {
       const pasos = ruta.split(',');
@@ -112,7 +125,15 @@ describe('dominio de la producción por etapas (v2)', () => {
       expect([...posiciones].sort((a, b) => a - b)).toEqual(posiciones);
       expect(new Set(pasos).size).toBe(pasos.length);
     }
-    expect(new Set(d.RUTAS).size).toBe(7);
+    expect(new Set(d.RUTAS).size).toBe(14);
+    expect(d.FAMILIAS_MATERIAL).toEqual([
+      'acero',
+      'hierro_gris',
+      'nodular',
+      'inoxidable',
+      'acero_manganeso',
+      'alto_cromo',
+    ]);
     expect(d.ESTADOS_ORDEN_PRODUCCION).toEqual(['abierta', 'cerrada']);
     expect(d.ESTADOS_NOVEDAD_ETAPA).toEqual(['pendiente', 'aprobada', 'rechazada', 'corregida']);
     expect(d.TIPOS_REPORTE_ETAPA).toEqual(['inicio', 'avance']);
@@ -124,7 +145,16 @@ describe('dominio de la producción por etapas (v2)', () => {
       'error',
       'conflicto',
     ]);
-    expect(d.CAMPOS_CORREGIBLES).toHaveLength(7);
+    expect(d.CAMPOS_CORREGIBLES).toHaveLength(12);
+    expect(d.CAMPOS_CORREGIBLES).toEqual(
+      expect.arrayContaining([
+        'mfg_orders.purchase_order_id',
+        'heats.chatarra_kg',
+        'heats.retorno_kg',
+        'heats.aleaciones_kg',
+        'heat_orders.piezas',
+      ]),
+    );
     expect(d.TIPO_NOVEDAD_DIFERENCIA_RECEPCION).toBe('Diferencia en recepción');
     expect(d.ID_TIPO_NOVEDAD_DIFERENCIA_RECEPCION).toMatch(
       /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,

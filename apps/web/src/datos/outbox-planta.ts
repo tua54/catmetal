@@ -21,6 +21,7 @@ import {
   type EtapaProductiva,
   type MimeEvidencia,
   type Mutacion,
+  type RegistrarColada,
   type ReportarEtapaMutacion,
   type TipoReporteEtapa,
 } from '@catmetal/shared';
@@ -270,6 +271,58 @@ export async function corregirNovedadEtapaLocal(
     ahora,
   );
   return { id: p.id, mutation_id: mutacion.mutation_id };
+}
+
+/** Entrada de una colada: los ids y la hora se generan aquí si faltan. */
+export type EntradaColadaLocal = Omit<RegistrarColada, 'id' | 'client_created_at' | 'ordenes'> & {
+  id?: string;
+  client_created_at?: string;
+  ordenes: { order_id: string; piezas: number; id?: string }[];
+};
+
+export interface ColadaRegistrada {
+  id: string;
+  mutation_id: string;
+}
+
+/**
+ * Registra una colada sin conexión (ADR 0045): la carga al horno y las órdenes que se vaciaron en ella.
+ * Se guarda en el outbox como `colada.registrar`; el servidor valida la familia, el peso del producto
+ * y que el neto no supere el bruto. Es independiente de las demás mutaciones (su propia clave de
+ * dependencias), así que una colada rechazada nunca bloquea un reporte de etapa.
+ */
+export async function registrarColadaLocal(
+  userId: string,
+  entrada: EntradaColadaLocal,
+): Promise<ColadaRegistrada> {
+  const ahora = ahoraIso();
+  const id = entrada.id ?? uuidv7();
+  const mutacion = construirMutacion(
+    'colada.registrar',
+    {
+      ...entrada,
+      id,
+      client_created_at: entrada.client_created_at ?? ahora,
+      ordenes: entrada.ordenes.map((o) => ({ ...o, id: o.id ?? uuidv7() })),
+    },
+    ahora,
+  );
+  await guardarYEncolar(
+    userId,
+    mutacion,
+    [],
+    {
+      tabla: 'coladas',
+      entidad_id: id,
+      dependencia: id,
+      claves: [claveEntidad(userId, 'coladas', id)],
+      novedad_id: null,
+      order_id: null,
+      accion: 'colada.registrada',
+    },
+    ahora,
+  );
+  return { id, mutation_id: mutacion.mutation_id };
 }
 
 /**

@@ -10,7 +10,7 @@ interface __BaseEnv_Env {
 	ASSETS: Fetcher;
 	ENTORNO: "staging" | "production" | "local";
 	ORIGENES_DEV: "" | "http://localhost:5173,http://127.0.0.1:5173";
-	VERSION_MINIMA_CLIENTE: "3";
+	VERSION_MINIMA_CLIENTE: "4";
 	MODULO_CONSUMO: "false";
 	JWT_SECRET: string;
 	REFRESH_SECRET: string;
@@ -28,7 +28,7 @@ declare namespace Cloudflare {
 		ASSETS: Fetcher;
 		ENTORNO: "staging";
 		ORIGENES_DEV: "";
-		VERSION_MINIMA_CLIENTE: "3";
+		VERSION_MINIMA_CLIENTE: "4";
 		MODULO_CONSUMO: "false";
 		JWT_SECRET: string;
 		REFRESH_SECRET: string;
@@ -42,7 +42,7 @@ declare namespace Cloudflare {
 		ASSETS: Fetcher;
 		ENTORNO: "production";
 		ORIGENES_DEV: "";
-		VERSION_MINIMA_CLIENTE: "3";
+		VERSION_MINIMA_CLIENTE: "4";
 		MODULO_CONSUMO: "false";
 		JWT_SECRET: string;
 		REFRESH_SECRET: string;

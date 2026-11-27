@@ -281,3 +281,13 @@ No se usan `mvc-dotnet-developer`, `angular-developer` ni `orchestrator`.
 - Revisión de seguridad (5ad5b39, d4b6d21) con seguimiento de M7: 0 críticos, altos o medios. S-02, S-05 y S-06 (53487c8), S-03 y S-09 (2c29a5d, d14566f, ADR 0027); S-01 se acepta para respetar la spec §5 (d).
 - P2 del cliente: B3 (cc367e4), B9 (8045d1f), B10 (79f0999) y B5 (68dc60d).
 - Gates finales en verde: 2.252 pruebas, 35 E2E, audit sin vulnerabilidades y Lighthouse 100. Informe y tag `correcciones-v1.1`.
+
+## Sesión v2.2 (en curso, INTERRUMPIDA por límite de uso)
+
+Hecho y verificado: C0, ADR 0045–0050, B4 (commit `4ec7d04`). Migraciones 0015 (Ingeniería, vínculo OC, familia, PDF subido) y 0016 (coladas), contratos shared, API (coladas, informes `/analytics/*`, ingeniería, familias, B5), seed v2, sync `colada.registrar`, VERSION_CLIENTE 4. Worker: 107 archivos, 1904 pruebas, 97,67 % líneas; shared 393+ pruebas; tsc y lint OK.
+Hecho sin verificar (suite web no terminó): pantallas web (supervisor: Ingeniería y Registrar colada; coordinador: Ingeniería/OC en nueva orden y familia en productos; admin: `/admin/informes` eficiencia, rechazos, coladas) y sus pruebas nuevas (`planta-v22.test.tsx`, `informes.test.tsx`).
+
+## Siguiente paso
+1. Correr `pnpm --filter @catmetal/web test`, corregir fallos (pruebas de ordenes/productos/navegación, `Tarjeta` como `region`).
+2. UI pendiente: B5 en pantalla de órdenes de compra (falta_pdf = no subido), correcciones del admin con campos nuevos (colada, vínculo OC).
+3. E2E (coladas, ingeniería, informes, permisos), manual de usuario, despliegue (0015/0016, clasificar familias), desviaciones, preguntas P44+, ADR de VERSION_CLIENTE 4, evidencia, `docs/INFORME-V2.2.md`, tag `v2.2.0-rc1`. Lighthouse y 20 repeticiones: pendientes.

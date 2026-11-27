@@ -55,6 +55,15 @@ const ORDEN_DE_ENTIDAD: Readonly<Record<string, { tabla: TablaConMarca; sql: str
     tabla: 'stage_incidents',
     sql: 'SELECT order_id, NULL AS po_id FROM stage_incidents WHERE id = ?',
   },
+  // v2.2 (ADR 0045): las coladas no son de una sola orden; sus filas por orden sí.
+  heats: {
+    tabla: 'heats',
+    sql: 'SELECT NULL AS order_id, NULL AS po_id FROM heats WHERE id = ?',
+  },
+  heat_orders: {
+    tabla: 'heat_orders',
+    sql: 'SELECT order_id, NULL AS po_id FROM heat_orders WHERE id = ?',
+  },
   // `po_id` (v2.1, A5): la corrección puede cerrar o reabrir la orden de compra.
   purchase_order_lines: {
     tabla: 'purchase_order_lines',
@@ -172,7 +181,11 @@ export async function crearCorreccion(
 
 /** Piezas como número en la auditoría; fechas y estados como texto. */
 function soloValor(campo: string, valor: string): string | number {
-  return campo === 'cantidad' || campo === 'buenas' ? Number(valor) : valor;
+  return ['cantidad', 'buenas', 'piezas', 'chatarra_kg', 'retorno_kg', 'aleaciones_kg'].includes(
+    campo,
+  )
+    ? Number(valor)
+    : valor;
 }
 
 /** `GET /corrections?orden=&cursor=&limite=`. */

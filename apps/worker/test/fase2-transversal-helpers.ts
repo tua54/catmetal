@@ -1300,6 +1300,9 @@ export const PREFIJOS_RUTAS_V2 = [
   '/plant',
   '/product-imports',
   '/indicators',
+  // v2.2: coladas (el supervisor las registra) e informes del administrador.
+  '/heats',
+  '/analytics',
 ] as const;
 
 function esRutaV2(clave: string): boolean {

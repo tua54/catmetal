@@ -370,6 +370,8 @@ export async function crearCompra(
   creadaPor: string,
   cantidad = 500,
   conPdf = true,
+  /** v2.2 (B5): el PDF debe estar subido (no solo declarado) para admitir asignaciones. */
+  subido = true,
 ): Promise<Compra> {
   const ordenCompra = uuidv7();
   const linea = uuidv7();
@@ -398,6 +400,14 @@ export async function crearCompra(
       cantidad,
       ...marcas(),
     }),
+    // Una orden de compra nace con el PDF sin subir (trigger); se marca subido después.
+    ...(conPdf && subido
+      ? [
+          env.DB.prepare(
+            'UPDATE purchase_orders SET pdf_subido = 1, pdf_subido_at = ? WHERE id = ?',
+          ).bind(new Date().toISOString(), ordenCompra),
+        ]
+      : []),
   ]);
   return { ordenCompra, linea };
 }

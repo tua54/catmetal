@@ -14,6 +14,7 @@ import {
   ESTADOS_NOVEDAD_ETAPA,
   ESTADOS_ORDEN_COMPRA,
   ESTADOS_ORDEN_PRODUCCION,
+  FAMILIAS_MATERIAL,
   MAX_CLIENTE,
   MAX_CODIGO_ORDEN_PRODUCCION,
   MAX_CODIGO_PRODUCTO,
@@ -30,6 +31,7 @@ import {
   MIMES_EVIDENCIA,
   MIN_MOTIVO_V2,
   RUTAS,
+  RUTAS_BASE,
   TIPOS_REPORTE_ETAPA,
   UNIDADES,
   type CampoCorregible,
@@ -55,6 +57,13 @@ import { ESTADOS_ETAPA, esCodigoReservado } from './produccion';
 export const diaSchema = z.iso.date({ error: 'La fecha debe tener el formato AAAA-MM-DD.' });
 
 export const rutaSchema = z.enum(RUTAS, { error: 'La ruta no es válida.' });
+/** Ruta habitual de un producto: nunca lleva Ingeniería (se elige por orden, ADR 0048). */
+export const rutaBaseSchema = z.enum(RUTAS_BASE, { error: 'La ruta no es válida.' });
+
+/** Familia de material de un producto (ADR 0046). */
+export const familiaMaterialSchema = z.enum(FAMILIAS_MATERIAL, {
+  error: 'La familia de material no es válida.',
+});
 
 const versionSchema = z
   .number({ error: 'La versión es obligatoria.' })
@@ -93,7 +102,12 @@ export const crearProductoSchema = z.object({
   descripcion: textoSchema('La descripción', 1, MAX_DESCRIPCION_PRODUCTO),
   material: textoSchema('El material', 1, MAX_MATERIAL_PRODUCTO),
   peso_kg: pesoKgSchema.default(null),
-  ruta_habitual: rutaSchema.nullable().default(null),
+  ruta_habitual: rutaBaseSchema.nullable().default(null),
+  /**
+   * v2.2 (ADR 0046): familia de material. Si se omite, el servidor la deduce del texto del material
+   * (regla automática); `null` la deja "sin familia".
+   */
+  familia: familiaMaterialSchema.nullable().optional(),
 });
 
 /** `PATCH /products/:id`: concurrencia optimista por `version`. */
@@ -105,7 +119,9 @@ export const editarProductoSchema = z
     descripcion: textoSchema('La descripción', 1, MAX_DESCRIPCION_PRODUCTO).optional(),
     material: textoSchema('El material', 1, MAX_MATERIAL_PRODUCTO).optional(),
     peso_kg: pesoKgSchema.optional(),
-    ruta_habitual: rutaSchema.nullable().optional(),
+    ruta_habitual: rutaBaseSchema.nullable().optional(),
+    /** v2.2 (ADR 0046): el coordinador corrige la familia (auditado). */
+    familia: familiaMaterialSchema.nullable().optional(),
     activo: z.boolean({ error: 'Activo debe ser verdadero o falso.' }).optional(),
   })
   .refine(
@@ -118,6 +134,8 @@ export const editarProductoSchema = z
 export const listarProductosQuerySchema = paginacionQuerySchema.extend({
   q: busquedaQuerySchema.optional(),
   activo: booleanoQuerySchema.optional(),
+  /** v2.2: solo los productos sin familia de material (para que el coordinador los complete). */
+  sin_familia: booleanoQuerySchema.optional(),
 });
 
 export const productoSchema = z.object({
@@ -127,12 +145,20 @@ export const productoSchema = z.object({
   descripcion: z.string(),
   material: z.string(),
   peso_kg: z.number().nullable(),
-  ruta_habitual: rutaSchema.nullable(),
+  ruta_habitual: rutaBaseSchema.nullable(),
+  /** v2.2 (ADR 0046): `null` = sin familia. */
+  familia: familiaMaterialSchema.nullable().default(null),
   activo: z.boolean(),
   version: z.number().int(),
   creado_por: z.string(),
   created_at: z.string(),
   updated_at: z.string(),
+});
+
+/** `POST /products/classify-families`: completa la familia de los productos sin familia. */
+export const clasificarFamiliasResultadoSchema = z.object({
+  clasificados: z.number().int(),
+  sin_familia: z.number().int(),
 });
 
 export const listaProductosSchema = z.object({
@@ -202,6 +228,11 @@ export const crearOrdenProduccionSchema = z.object({
   ruta: rutaSchema,
   /** v2.1 (A3): supervisor responsable, opcional y solo informativo. */
   responsable_id: uuidV7Schema.nullable().default(null),
+  /**
+   * v2.2 (ADR 0047): orden de compra (cliente) para la que se fabrica; `null` = sin cliente
+   * (inventario o varios clientes).
+   */
+  purchase_order_id: uuidV7Schema.nullable().default(null),
 });
 
 /**
@@ -245,6 +276,13 @@ export const ordenProduccionSchema = z.object({
   ruta: rutaSchema,
   /** v2.1 (A3): supervisor responsable (solo informativo). */
   responsable_id: z.string().nullable().default(null),
+  /** v2.2 (ADR 0047): orden de compra vinculada; el cliente de los informes sale de ella. */
+  purchase_order_id: z.string().nullable().default(null),
+  orden_compra_numero: z.string().nullable().default(null),
+  /** Cliente de la orden de compra vinculada (no el del producto); `null` = sin cliente. */
+  cliente: z.string().nullable().default(null),
+  /** Familia de material del producto (ADR 0046), derivada del producto. */
+  producto_familia: familiaMaterialSchema.nullable().default(null),
   parent_id: z.string().nullable(),
   raiz_id: z.string(),
   origen_novedad_id: z.string().nullable(),
@@ -276,6 +314,10 @@ export const reporteEtapaSchema = z.object({
   tipo: z.enum(TIPOS_REPORTE_ETAPA),
   buenas: z.number().int(),
   fin: z.boolean(),
+  /** v2.2 (ADR 0048): elementos de Ingeniería; `null` en las demás etapas y en el inicio. */
+  plano: z.boolean().nullable().default(null),
+  modelo: z.boolean().nullable().default(null),
+  molde: z.boolean().nullable().default(null),
   reportado_por: z.string(),
   client_created_at: z.string(),
   server_received_at: z.string(),
@@ -555,11 +597,23 @@ const ENTERO_NO_NEGATIVO = /^(0|[1-9]\d{0,9})$/;
 const MINIMO_POR_CAMPO: Partial<Record<CampoCorregible, number>> = {
   'mfg_orders.cantidad': 1,
   'purchase_order_lines.cantidad': 1,
+  'heat_orders.piezas': 1,
 };
+
+/** Kilogramos de una colada: decimal sin signo (hasta 3 decimales) de hasta 1.000.000 kg. */
+const KG_COLADA = /^(0|[1-9]\d{0,6})(\.\d{1,3})?$/;
+const UUID_O_VACIO = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
 function valorValido(campo: CampoCorregible, valor: string, esNuevo: boolean): boolean {
   if (campo === 'mfg_orders.fecha_entrega') {
     return diaSchema.safeParse(valor).success;
+  }
+  if (campo.startsWith('heats.')) {
+    return KG_COLADA.test(valor) && Number(valor) <= 1_000_000;
+  }
+  if (campo === 'mfg_orders.purchase_order_id') {
+    // '' = sin cliente; si no, el id de una orden de compra.
+    return valor === '' || UUID_O_VACIO.test(valor);
   }
   if (campo === 'stage_incidents.estado') {
     // AR-09: la única transición corregible es rechazada → corregida.
@@ -732,6 +786,7 @@ export type CrearProducto = z.infer<typeof crearProductoSchema>;
 export type EditarProducto = z.infer<typeof editarProductoSchema>;
 export type ListarProductosQuery = z.infer<typeof listarProductosQuerySchema>;
 export type Producto = z.infer<typeof productoSchema>;
+export type ClasificarFamiliasResultado = z.infer<typeof clasificarFamiliasResultadoSchema>;
 export type ListaProductos = z.infer<typeof listaProductosSchema>;
 export type CrearTipoNovedad = z.infer<typeof crearTipoNovedadSchema>;
 export type EditarTipoNovedad = z.infer<typeof editarTipoNovedadSchema>;

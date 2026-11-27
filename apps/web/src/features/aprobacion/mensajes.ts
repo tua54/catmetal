@@ -53,6 +53,11 @@ export const NOMBRE_CAMPO_CORREGIBLE: Readonly<Record<CampoCorregible, string>> 
   'stage_incidents.estado': 'Estado de una novedad',
   'purchase_order_lines.cantidad': 'Cantidad de una línea de compra',
   'po_allocations.cantidad': 'Cantidad de una asignación',
+  'mfg_orders.purchase_order_id': 'Orden de compra (cliente) de la orden',
+  'heats.chatarra_kg': 'Chatarra de una colada (kg)',
+  'heats.retorno_kg': 'Retorno de una colada (kg)',
+  'heats.aleaciones_kg': 'Aleaciones de una colada (kg)',
+  'heat_orders.piezas': 'Piezas de una orden en una colada',
 };
 
 export function nombreCampo(entidad: string, campo: string): string {
@@ -86,6 +91,9 @@ export const ETIQUETA_ACCION: Readonly<Record<string, string>> = {
   'orden_compra.pdf_subido': 'PDF de orden de compra subido',
   'producto.crear': 'Producto creado',
   'producto.editar': 'Producto editado',
+  'producto.clasificar_familia': 'Familia de material clasificada',
+  'colada.registrar': 'Colada registrada',
+  'colada.orden': 'Orden vaciada en una colada',
   'importacion.validar': 'Importación validada',
   'importacion.aplicar': 'Importación aplicada',
   'consumo.crear': 'Consumo registrado',

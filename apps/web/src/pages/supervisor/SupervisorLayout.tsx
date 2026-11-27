@@ -4,6 +4,8 @@ import { moduloConsumoActivo } from '../../lib/modulos';
 
 const SECCIONES = [
   { ruta: '/supervisor', texto: 'Tablero de planta', exacta: true },
+  // v2.2 (ADR 0045): la carga al horno y las órdenes vaciadas; funciona sin conexión.
+  { ruta: '/supervisor/coladas/nueva', texto: 'Registrar colada', exacta: false },
   { ruta: '/supervisor/tipos-novedad', texto: 'Tipos de novedad', exacta: false },
 ] as const;
 

@@ -79,6 +79,10 @@ export default defineConfig({
   test: {
     include: ['test/**/*.test.ts'],
     setupFiles: ['./test/aplicar-migraciones.ts'],
+    // Con la suite completa en paralelo en Windows, las pruebas que crean órdenes, reportes y PDF por la
+    // API pasan de los 5 s por defecto (nunca fallan por una aserción). Es un tope, no una espera.
+    testTimeout: 30_000,
+    hookTimeout: 30_000,
     coverage: {
       // En el pool de Workers solo funciona istanbul (v8 no).
       provider: 'istanbul',

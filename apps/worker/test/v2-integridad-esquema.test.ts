@@ -25,14 +25,15 @@ import {
 const SHA = 'b'.repeat(64);
 
 describe('route_steps: catálogo fijo de rutas (ADR 0032)', () => {
-  it('tiene las 7 rutas con sus pasos en orden y recepción al final', async () => {
+  it('tiene las 14 rutas (7 y 7 con Ingeniería) con sus pasos en orden y recepción al final', async () => {
     const pasos = await todas<{
       ruta: string;
       etapa: string;
       posicion: number;
       anterior: string | null;
     }>('SELECT ruta, etapa, posicion, anterior FROM route_steps ORDER BY ruta, posicion');
-    expect(pasos).toHaveLength(19);
+    // 19 pasos de las 7 rutas base y 26 de las 7 rutas con Ingeniería (migración 0015, ADR 0048).
+    expect(pasos).toHaveLength(45);
     for (const ruta of RUTAS) {
       const esperados = [...ruta.split(','), 'recepcion'];
       const deLaRuta = pasos.filter((p) => p.ruta === ruta);

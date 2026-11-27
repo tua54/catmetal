@@ -9,3 +9,8 @@ export { ColaAprobacionPage } from './produccion/ColaAprobacionPage';
 export { CorreccionesPage } from './produccion/CorreccionesPage';
 export { HistorialPage } from './produccion/HistorialPage';
 export { TableroGeneralPage } from './produccion/TableroGeneralPage';
+// v2.2 (ADR 0049): informes solo del administrador.
+export { ColadasPage } from './informes/ColadasPage';
+export { EficienciaPage } from './informes/EficienciaPage';
+export { InformesLayout } from './informes/InformesLayout';
+export { RechazosPage } from './informes/RechazosPage';

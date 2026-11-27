@@ -35,6 +35,7 @@ import {
 } from '../../features/produccion/formularios';
 import { registrarEtapaLocal } from '../../datos/outbox-planta';
 import { useTableroPlanta } from '../../sync/use-tablero-planta';
+import { RegistrarIngenieriaPage } from './RegistrarIngenieriaPage';
 
 /**
  * Explica en lenguaje claro dónde están las piezas cuando se pide más de lo disponible (v2.1, A1):
@@ -132,6 +133,13 @@ export function RegistrarEtapaPage() {
           />
         </Tarjeta>
       </div>
+    );
+  }
+
+  // v2.2 (ADR 0048): Ingeniería no cuenta piezas; tiene su propia pantalla (plano, modelo y molde).
+  if (etapa === 'ingenieria' && userId !== null) {
+    return (
+      <RegistrarIngenieriaPage userId={userId} orden={orden} saldo={saldo} vieja={vista.vieja} />
     );
   }
 

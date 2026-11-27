@@ -79,6 +79,16 @@ const FILAS: readonly Fila[] = [
   { ruta: 'POST /product-imports', esperado: [401, 403, 400, 403] },
   { ruta: 'GET /product-imports/:id', esperado: [401, 403, 404, 403] },
   { ruta: 'POST /product-imports/:id/aplicar', esperado: [401, 403, 404, 403] },
+  // v2.2 (ADR 0045): la colada la registra el supervisor; verla es un informe del administrador.
+  { ruta: 'POST /heats', esperado: [401, 400, 403, 403] },
+  { ruta: 'GET /heats', esperado: [401, 403, 403, 200] },
+  { ruta: 'GET /heats/:id', esperado: [401, 403, 403, 404] },
+  // v2.2 (ADR 0046): clasificar la familia de los productos es del coordinador.
+  { ruta: 'POST /products/classify-families', esperado: [401, 403, 200, 403] },
+  // v2.2 (ADR 0049): informes y exportaciones, solo el administrador.
+  { ruta: 'GET /analytics/efficiency', esperado: [401, 403, 403, 200] },
+  { ruta: 'GET /analytics/rejections', esperado: [401, 403, 403, 200] },
+  { ruta: 'GET /analytics/export.csv', esperado: [401, 403, 403, 400] },
   { ruta: 'GET /indicators', esperado: [401, 403, 403, 200] },
   { ruta: 'GET /indicators/export.csv', esperado: [401, 403, 403, 400] },
 ];

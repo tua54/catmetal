@@ -371,7 +371,7 @@ Todo lo de esta sección se hace **a mano por el equipo humano**: la sesión de 
    - **0010 (roles, ADR 0031)**: reconstruye `users`; el rol `jefe` pasa a `coordinador_logistica` con una fila de auditoría `usuario.rol_migrado` por usuario. Si algún jefe debe ser administrador, cámbielo después desde la consola del admin (queda auditado), no editando la base.
    - **0011 (tablas)** y **0012 (vista `stage_balance` y triggers)**: esquema de producción por etapas. Siembra el tipo de novedad de sistema "Diferencia en recepción" y las rutas (`route_steps`).
 3. **Revocar los refresh tokens** tras migrar (los usuarios inician sesión de nuevo): el middleware ya lee el rol de la base en cada petición, pero una sesión emitida con el rol `jefe` no debe sobrevivir (revisión de esquema E-09d). Lo ejecuta el equipo con su auditoría.
-4. `VERSION_MINIMA_CLIENTE` ya vale `"3"` y `VERSION_CLIENTE` es 3: **las tablets con la v1 reciben 426** hasta que carguen la PWA nueva. Avise antes. Los registros pendientes de su outbox se conservan.
+4. `VERSION_MINIMA_CLIENTE` ya vale `"4"` y `VERSION_CLIENTE` es 4 (v2.2): **las tablets con la v1, la v2 o la v2.1 reciben 426** hasta que carguen la PWA nueva. Avise antes. Los registros pendientes de su outbox se conservan.
 5. Verificación (§13.3) y, solo después, producción repitiendo lo anterior.
 
 ### 13.2 Plan de Workers y límites

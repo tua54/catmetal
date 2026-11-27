@@ -14,11 +14,13 @@ import { verificarVersionCliente } from './middleware/version-cliente';
 import { crearRutasAuditoria } from './rutas/auditoria';
 import { crearRutasAuth } from './rutas/auth';
 import { crearRutasConsumos } from './rutas/consumos';
+import { crearRutasColadas } from './rutas/coladas';
 import { crearRutasCorrecciones } from './rutas/correcciones';
 import { crearRutasEvidencias } from './rutas/evidencias';
 import { crearRutasFotosNovedadEtapa } from './rutas/fotos-novedad-etapa';
 import { crearRutasImportacionProductos } from './rutas/importacion-productos';
 import { crearRutasIndicadores } from './rutas/indicadores';
+import { crearRutasInformes } from './rutas/informes';
 import { crearRutasMateriales } from './rutas/materiales';
 import { crearRutasNovedadesEtapa } from './rutas/novedades-etapa';
 import { crearRutasOrdenes } from './rutas/ordenes';
@@ -59,6 +61,9 @@ function crearApi(): Hono<AppEnv> {
   api.route('/plant', crearRutasTablero());
   api.route('/product-imports', crearRutasImportacionProductos());
   api.route('/indicators', crearRutasIndicadores());
+  // v2.2: coladas (las registra el supervisor) e informes de eficiencia y rechazos (solo el admin).
+  api.route('/heats', crearRutasColadas());
+  api.route('/analytics', crearRutasInformes());
   api.route('/incident-types', crearRutasTiposNovedad());
   api.route('/settings', crearRutasSettings());
   api.route('/orders', crearRutasOrdenes());

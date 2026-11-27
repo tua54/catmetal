@@ -11,6 +11,7 @@ import {
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { Indicadores } from '../src/dominio/indicadores';
 import { api, esperarError, sesion, type SesionDeRol } from './fase2-helpers';
+import { PDF_PRUEBA, subirPdfPrueba } from './v2-pdf';
 
 let admin: SesionDeRol;
 let coordinador: SesionDeRol;
@@ -190,11 +191,13 @@ beforeAll(async () => {
         cliente: 'CLI9',
         fecha: dia(-1),
         lineas: [{ product_id: p1.id, descripcion: 'Buje', cantidad: 100 }],
-        pdf: { tamano_bytes: 1000, sha256: 'a'.repeat(64) },
+        pdf: PDF_PRUEBA.meta,
       },
     })
   ).json<{ orden_compra: { id: string }; lineas: { id: string }[] }>();
   ordenCompraId = oc.orden_compra.id;
+  // v2.2 (B5): el PDF debe estar subido para asignar.
+  await subirPdfPrueba(coordinador.token, ordenCompraId);
   const a = await api('/allocations', {
     token: coordinador.token,
     body: { line_id: oc.lineas[0]!.id, order_id: o1.id, cantidad: 30 },
@@ -301,7 +304,11 @@ describe('indicadores con datos conocidos', () => {
 describe('permisos, validación y CSV', () => {
   it('B4: solo lo ve el administrador; el coordinador, el supervisor y el anónimo no', async () => {
     expect((await api('/indicators', { token: admin.token })).status).toBe(200);
-    await esperarError(await api('/indicators', { token: coordinador.token }), 403, 'PERMISO_DENEGADO');
+    await esperarError(
+      await api('/indicators', { token: coordinador.token }),
+      403,
+      'PERMISO_DENEGADO',
+    );
     await esperarError(
       await api('/indicators/export.csv?seccion=rechazos_tipo', { token: coordinador.token }),
       403,
@@ -341,8 +348,7 @@ describe('permisos, validación y CSV', () => {
       'avance_ordenes_compra',
     ]) {
       expect(
-        (await api(`/indicators/export.csv?seccion=${seccion}`, { token: admin.token }))
-          .status,
+        (await api(`/indicators/export.csv?seccion=${seccion}`, { token: admin.token })).status,
       ).toBe(200);
     }
     await esperarError(

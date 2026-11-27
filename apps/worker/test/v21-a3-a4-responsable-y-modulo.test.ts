@@ -150,7 +150,8 @@ describe('A3 · supervisor responsable (solo informativo)', () => {
 
     const ind = await (
       await api(`/indicators?responsable=${a.supervisor.usuario.id}`, {
-        token: a.coordinador.token,
+        // v2.2 (B4): los indicadores son solo del administrador.
+        token: a.admin.token,
       })
     ).json<{
       avance_ordenes: {

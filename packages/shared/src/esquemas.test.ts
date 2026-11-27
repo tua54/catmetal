@@ -1014,7 +1014,7 @@ describe('configuración global de Zod', () => {
 
 describe('versión del cliente (B5, ADR 0026)', () => {
   it('la versión de contrato de la v2 es el entero 3 y viaja en X-Version-Cliente (ADR 0031)', () => {
-    expect(VERSION_CLIENTE).toBe(3);
+    expect(VERSION_CLIENTE).toBe(4);
     expect(Number.isSafeInteger(VERSION_CLIENTE)).toBe(true);
     expect(CABECERA_VERSION_CLIENTE).toBe('X-Version-Cliente');
   });

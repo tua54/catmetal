@@ -10,6 +10,7 @@ import {
 } from '@catmetal/shared';
 import { expect } from 'vitest';
 import { api, sesion, type SesionDeRol } from './fase2-helpers';
+import { PDF_PRUEBA, subirPdfPrueba } from './v2-pdf';
 
 export interface Actores {
   admin: SesionDeRol;
@@ -33,7 +34,10 @@ export async function crearActores(): Promise<Actores> {
   return { admin, coordinador, supervisor, tipo };
 }
 
-export async function nuevoProducto(a: Actores): Promise<Producto> {
+export async function nuevoProducto(
+  a: Actores,
+  extra: Record<string, unknown> = {},
+): Promise<Producto> {
   const r = await api('/products', {
     token: a.coordinador.token,
     body: {
@@ -42,6 +46,7 @@ export async function nuevoProducto(a: Actores): Promise<Producto> {
       descripcion: 'Buje',
       material: 'Bronce',
       peso_kg: 1,
+      ...extra,
     },
   });
   expect(r.status).toBe(201);
@@ -53,6 +58,7 @@ export async function nuevaOrden(
   cantidad: number,
   ruta = 'fundicion',
   producto?: Producto,
+  extra: Record<string, unknown> = {},
 ): Promise<OrdenProduccion> {
   const p = producto ?? (await nuevoProducto(a));
   const r = await api('/mfg-orders', {
@@ -63,6 +69,7 @@ export async function nuevaOrden(
       cantidad,
       fecha_entrega: '2027-07-31',
       ruta,
+      ...extra,
     },
   });
   expect(r.status).toBe(201);
@@ -113,11 +120,14 @@ export async function nuevaLinea(a: Actores, producto: Producto, cantidad: numbe
       cliente: 'CLI3',
       fecha: '2027-07-01',
       lineas: [{ product_id: producto.id, descripcion: 'Buje', cantidad }],
-      pdf: { tamano_bytes: 1000, sha256: 'a'.repeat(64) },
+      pdf: PDF_PRUEBA.meta,
     },
   });
   expect(r.status).toBe(201);
-  return (await r.json<DetalleOrdenCompra>()).lineas[0]!.id;
+  const detalle = await r.json<DetalleOrdenCompra>();
+  // v2.2 (B5): el PDF debe estar subido para asignar.
+  await subirPdfPrueba(a.coordinador.token, detalle.orden_compra.id);
+  return detalle.lineas[0]!.id;
 }
 
 export function asignar(a: Actores, lineId: string, orderId: string, cantidad: number) {
@@ -125,4 +135,49 @@ export function asignar(a: Actores, lineId: string, orderId: string, cantidad: n
     token: a.coordinador.token,
     body: { line_id: lineId, order_id: orderId, cantidad },
   });
+}
+
+/** Orden de compra de un cliente con una línea del producto y su PDF ya subido (v2.2, B5). */
+export async function nuevaOrdenCompra(
+  a: Actores,
+  producto: Producto,
+  cantidad: number,
+  cliente = 'CLI-OC',
+): Promise<{ id: string; linea: string }> {
+  const r = await api('/purchase-orders', {
+    token: a.coordinador.token,
+    body: {
+      numero: `OC-${uuidv7().slice(-10)}`,
+      cliente,
+      fecha: '2027-07-01',
+      lineas: [{ product_id: producto.id, descripcion: 'Buje', cantidad }],
+      pdf: PDF_PRUEBA.meta,
+    },
+  });
+  expect(r.status).toBe(201);
+  const detalle = await r.json<DetalleOrdenCompra>();
+  await subirPdfPrueba(a.coordinador.token, detalle.orden_compra.id);
+  return { id: detalle.orden_compra.id, linea: detalle.lineas[0]!.id };
+}
+
+/** Cuerpo de `POST /heats` con ids nuevos; `extra` pisa cualquier campo. */
+export function cuerpoColada(
+  ordenes: { order_id: string; piezas: number }[],
+  extra: Record<string, unknown> = {},
+) {
+  return {
+    id: uuidv7(),
+    fecha_hora: new Date().toISOString(),
+    familia: 'acero',
+    chatarra_kg: 200,
+    retorno_kg: 50,
+    aleaciones_kg: 5,
+    ordenes: ordenes.map((o) => ({ id: uuidv7(), ...o })),
+    client_created_at: new Date().toISOString(),
+    ...extra,
+  };
+}
+
+export function registrarColadaApi(a: Actores, cuerpo: Record<string, unknown>, token?: string) {
+  return api('/heats', { token: token ?? a.supervisor.token, body: cuerpo });
 }

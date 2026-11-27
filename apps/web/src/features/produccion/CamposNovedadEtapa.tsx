@@ -12,6 +12,8 @@ export interface PropsCamposNovedadEtapa {
   errores: ErroresNovedad;
   alCambiar: (cambios: Partial<ValoresNovedad>) => void;
   fotos: EstadoFotos;
+  /** Ingeniería no cuenta piezas (ADR 0048): la novedad no detiene piezas y no se pregunta. */
+  sinPiezas?: boolean;
 }
 
 /**
@@ -25,6 +27,7 @@ export function CamposNovedadEtapa({
   errores,
   alCambiar,
   fotos,
+  sinPiezas = false,
 }: PropsCamposNovedadEtapa) {
   const tipo = tipos.find((t) => t.id === valores.tipo_id);
   return (
@@ -38,16 +41,18 @@ export function CamposNovedadEtapa({
         error={errores.tipo_id}
         onChange={(evento) => alCambiar({ tipo_id: evento.target.value })}
       />
-      <Campo
-        etiqueta="Piezas detenidas"
-        requerido
-        numerico
-        sufijo="piezas"
-        ayuda="Piezas que no pasan a la etapa siguiente. Escriba 0 si la novedad es solo informativa."
-        value={valores.cantidad}
-        error={errores.cantidad}
-        onChange={(evento) => alCambiar({ cantidad: evento.target.value })}
-      />
+      {!sinPiezas && (
+        <Campo
+          etiqueta="Piezas detenidas"
+          requerido
+          numerico
+          sufijo="piezas"
+          ayuda="Piezas que no pasan a la etapa siguiente. Escriba 0 si la novedad es solo informativa."
+          value={valores.cantidad}
+          error={errores.cantidad}
+          onChange={(evento) => alCambiar({ cantidad: evento.target.value })}
+        />
+      )}
       <AreaTexto
         etiqueta="Descripción"
         requerido

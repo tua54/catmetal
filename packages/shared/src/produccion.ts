@@ -6,19 +6,21 @@
 import {
   ETAPAS_PRODUCTIVAS,
   RUTAS,
+  RUTAS_BASE,
   type EstadoNovedadEtapa,
   type Etapa,
   type EtapaProductiva,
   type Ruta,
+  type RutaBase,
   type TipoReporteEtapa,
 } from './dominio';
 
-/** Indica si un texto es una de las 7 rutas válidas. */
+/** Indica si un texto es una de las 14 rutas válidas (7 base y 7 con Ingeniería, ADR 0048). */
 export function esRuta(valor: unknown): valor is Ruta {
   return typeof valor === 'string' && (RUTAS as readonly string[]).includes(valor);
 }
 
-/** Etapas productivas de una ruta, en orden (sin `recepcion`). */
+/** Etapas reportables de una ruta, en orden (sin `recepcion`; con `ingenieria` si la lleva). */
 export function etapasProductivasDeRuta(ruta: Ruta): EtapaProductiva[] {
   return ruta.split(',') as EtapaProductiva[];
 }
@@ -50,17 +52,37 @@ export function etapaSiguiente(ruta: Ruta, etapa: Etapa): Etapa | null {
   return posicion >= 0 ? (pasos[posicion + 1] ?? null) : null;
 }
 
+/** `true` si la ruta incluye la etapa de Ingeniería (v2.2, ADR 0048). */
+export function rutaConIngenieria(ruta: Ruta): boolean {
+  return ruta.startsWith('ingenieria');
+}
+
+/** La ruta sin Ingeniería: las subórdenes nunca la incluyen (plano, modelo y molde ya existen). */
+export function rutaSinIngenieria(ruta: Ruta): RutaBase {
+  const base = (rutaConIngenieria(ruta) ? ruta.slice('ingenieria,'.length) : ruta) as RutaBase;
+  if (!(RUTAS_BASE as readonly string[]).includes(base)) {
+    throw new RangeError(`La ruta ${ruta} no es válida.`);
+  }
+  return base;
+}
+
+/** Ruta con Ingeniería al inicio (o sin ella). Una ruta que ya la lleva no se duplica. */
+export function rutaConIngenieriaOpcional(ruta: Ruta, conIngenieria: boolean): Ruta {
+  const base = rutaSinIngenieria(ruta);
+  return conIngenieria ? `ingenieria,${base}` : base;
+}
+
 /**
  * Sufijo de la ruta que empieza en `etapa` (reproceso de una suborden, ADR 0033). Lanza `RangeError`
  * si la etapa no es una etapa productiva de la ruta: el llamador debe validarlo antes.
  */
-export function sufijoDeRuta(ruta: Ruta, etapa: EtapaProductiva): Ruta {
+export function sufijoDeRuta(ruta: Ruta, etapa: EtapaProductiva): RutaBase {
   const etapas = etapasProductivasDeRuta(ruta);
   const posicion = etapas.indexOf(etapa);
-  if (posicion < 0) {
-    throw new RangeError(`La etapa ${etapa} no está en la ruta ${ruta}.`);
+  if (posicion < 0 || etapa === 'ingenieria') {
+    throw new RangeError(`La etapa ${etapa} no está en la ruta ${ruta} o no admite reproceso.`);
   }
-  return etapas.slice(posicion).join(',') as Ruta;
+  return etapas.slice(posicion).join(',') as RutaBase;
 }
 
 export interface EntradaRutaSuborden {
@@ -76,7 +98,8 @@ export interface EntradaRutaSuborden {
 
 /**
  * Ruta de la suborden que crea una novedad aprobada con piezas (ADR 0033, enmendado por AR-08):
- * - "reponer desde el inicio" o una novedad de `recepcion` → la ruta completa de la **raíz**;
+ * - "reponer desde el inicio" o una novedad de `recepcion` → la ruta completa de la **raíz** sin
+ *   Ingeniería (v2.2, ADR 0048: la suborden nunca la incluye);
  * - si no → el sufijo de la ruta del padre desde la etapa de la novedad (reproceso).
  */
 export function rutaDeSuborden({
@@ -84,9 +107,9 @@ export function rutaDeSuborden({
   rutaRaiz,
   etapa,
   reponerDesdeInicio,
-}: EntradaRutaSuborden): Ruta {
+}: EntradaRutaSuborden): RutaBase {
   if (reponerDesdeInicio || etapa === 'recepcion') {
-    return rutaRaiz;
+    return rutaSinIngenieria(rutaRaiz);
   }
   return sufijoDeRuta(rutaPadre, etapa);
 }
@@ -167,8 +190,15 @@ export function saldosDeOrden(
   reportes: readonly EventoReporte[],
   novedades: readonly EventoNovedad[],
 ): SaldoEtapa[] {
+  // Ingeniería no cuenta piezas (ADR 0048): al terminar (algún reporte con `fin`) "entrega" la cantidad
+  // completa de la orden; mientras no termine, no entrega nada.
+  const ingenieriaTerminada = reportes.some((r) => r.etapa === 'ingenieria' && r.fin);
   const buenasDe = (etapa: Etapa): number =>
-    reportes.filter((r) => r.etapa === etapa).reduce((suma, r) => suma + r.buenas, 0);
+    etapa === 'ingenieria'
+      ? ingenieriaTerminada
+        ? cantidad
+        : 0
+      : reportes.filter((r) => r.etapa === etapa).reduce((suma, r) => suma + r.buenas, 0);
   return pasosDeRuta(ruta).map((etapa, indice, pasos) => {
     const anterior = indice === 0 ? null : (pasos[indice - 1] ?? null);
     const entradas = anterior === null ? cantidad : buenasDe(anterior);
@@ -205,6 +235,17 @@ export function saldoDeEtapa(
 /** `true` si ningún paso tiene `en_proceso < 0` (invariante `CONSERVACION_ETAPA`). */
 export function conservaPiezas(saldos: readonly SaldoEtapa[]): boolean {
   return saldos.every((s) => s.en_proceso >= 0);
+}
+
+/** Elementos que Ingeniería debe tener listos para terminar (v2.2, ADR 0048). */
+export const ELEMENTOS_INGENIERIA = ['plano', 'modelo', 'molde'] as const;
+export type ElementoIngenieria = (typeof ELEMENTOS_INGENIERIA)[number];
+
+/** `true` si los tres elementos de Ingeniería están marcados. */
+export function ingenieriaCompleta(
+  elementos: Readonly<Record<ElementoIngenieria, boolean>>,
+): boolean {
+  return ELEMENTOS_INGENIERIA.every((e) => elementos[e]);
 }
 
 export const ESTADOS_ETAPA = ['pendiente', 'en_proceso', 'terminada'] as const;

@@ -64,6 +64,13 @@ const LISTA_CODIGOS_ERROR = [
   'ORDEN_COMPRA_INCOMPLETA',
   'ORDEN_COMPRA_COMPLETA',
   'MODULO_NO_DISPONIBLE',
+  // v2.2 (ADR 0045 a 0048): coladas e Ingeniería. Los triggers de la 0015 y la 0016 lanzan estos textos.
+  'INGENIERIA_INCOMPLETA',
+  'INGENIERIA_SIN_PIEZAS',
+  'FAMILIA_NO_COINCIDE',
+  'PESO_PRODUCTO_NO_DEFINIDO',
+  'COLADA_ORDEN_SIN_FUNDICION',
+  'NETO_EXCEDE_BRUTO',
   'ERROR_INTERNO',
 ] as const;
 
@@ -163,7 +170,7 @@ export const MENSAJES_ERROR: Readonly<Record<CodigoError, string>> = {
     'El archivo no es válido o está dañado. Revise el formato y vuelva a intentarlo.',
   RESPONSABLE_INVALIDO: 'El responsable debe ser un supervisor activo.',
   ORDEN_COMPRA_SIN_PDF:
-    'La orden de compra no tiene su PDF adjunto. Adjunte el PDF antes de asignar piezas.',
+    'El PDF de la orden de compra aún no está subido. Adjúntelo antes de asignar piezas.',
   ORDEN_COMPRA_CERRADA:
     'La orden de compra está cerrada: ya tiene asignado todo lo que pidió el cliente.',
   ORDEN_COMPRA_INCOMPLETA:
@@ -171,6 +178,16 @@ export const MENSAJES_ERROR: Readonly<Record<CodigoError, string>> = {
   ORDEN_COMPRA_COMPLETA:
     'La orden de compra no se puede reabrir: todas sus líneas tienen asignada la cantidad pedida.',
   MODULO_NO_DISPONIBLE: 'Este módulo no está disponible.',
+  INGENIERIA_INCOMPLETA: 'Para terminar Ingeniería marque el plano, el modelo y el molde.',
+  INGENIERIA_SIN_PIEZAS:
+    'Ingeniería no cuenta piezas: las piezas buenas y las de una novedad deben ser 0.',
+  FAMILIA_NO_COINCIDE:
+    'Una de las órdenes no es de la familia de material de la colada. Revise la familia del producto.',
+  PESO_PRODUCTO_NO_DEFINIDO:
+    'El producto de una de las órdenes no tiene peso. El coordinador debe completar el peso del producto.',
+  COLADA_ORDEN_SIN_FUNDICION: 'Una de las órdenes no tiene fundición en su ruta.',
+  NETO_EXCEDE_BRUTO:
+    'El peso neto de las piezas supera el peso bruto de la colada. Revise las cantidades y los pesos.',
   ERROR_INTERNO: 'Ocurrió un error inesperado en el servidor. Intente de nuevo más tarde.',
 };
 
@@ -237,6 +254,12 @@ export const ESTADO_HTTP_POR_CODIGO: Readonly<Record<CodigoError, number>> = {
   ORDEN_COMPRA_INCOMPLETA: 409,
   ORDEN_COMPRA_COMPLETA: 409,
   MODULO_NO_DISPONIBLE: 404,
+  INGENIERIA_INCOMPLETA: 422,
+  INGENIERIA_SIN_PIEZAS: 422,
+  FAMILIA_NO_COINCIDE: 422,
+  PESO_PRODUCTO_NO_DEFINIDO: 422,
+  COLADA_ORDEN_SIN_FUNDICION: 422,
+  NETO_EXCEDE_BRUTO: 422,
   ERROR_INTERNO: 500,
 };
 

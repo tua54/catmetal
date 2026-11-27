@@ -116,13 +116,13 @@ async function esperarAplicado(respuesta: Response, m: MutacionPrueba): Promise<
 }
 
 describe('B5: contrato de la versión del cliente', () => {
-  it('CLIENTE_DESACTUALIZADO es un 426 y la v2 manda la versión 3 (ADR 0031)', () => {
+  it('CLIENTE_DESACTUALIZADO es un 426 y la v2.2 manda la versión 4 (ADR 0031, ADR 0048)', () => {
     expect(ESTADO_HTTP_POR_CODIGO.CLIENTE_DESACTUALIZADO).toBe(426);
-    expect(VERSION_CLIENTE).toBe(3);
+    expect(VERSION_CLIENTE).toBe(4);
   });
 
-  it('la configuración del despliegue de la v2 deja la mínima en "3" (ADR 0031)', () => {
-    expect(env.VERSION_MINIMA_CLIENTE).toBe('3');
+  it('la configuración del despliegue de la v2.2 deja la mínima en "4" (ADR 0031, ADR 0048)', () => {
+    expect(env.VERSION_MINIMA_CLIENTE).toBe('4');
   });
 });
 
@@ -316,19 +316,21 @@ describe('B5: versión igual o mayor que la mínima → se procesa', () => {
   );
 });
 
-describe('B5: configuración real de la v2 (mínima "3", ADR 0031)', () => {
+describe('B5: configuración real de la v2.2 (mínima "4", ADR 0031 y 0048)', () => {
   it('un cliente v1.1 (versión 2) recibe 426 con el Worker real y su push no se procesa', async () => {
     const { m, cuerpo } = await pushNuevo();
     const antes = await ultimoSeq();
     await esperar426(
       await api('/sync/push', { token: supervisor.token, body: cuerpo, version: '2' }),
-      3,
+      4,
     );
     await esperarSinEfecto(m, antes);
   });
 
   it('un cliente v1.0 sin cabecera recibe 426 con el Worker real (no lee su perfil)', async () => {
-    await esperar426(await api('/auth/me', { token: supervisor.token, version: null }), 3);
+    await esperar426(await api('/auth/me', { token: supervisor.token, version: null }), 4);
+    // Un cliente de la v2.1 (versión 3) tampoco entiende Ingeniería ni las coladas: debe actualizarse.
+    await esperar426(await api('/auth/me', { token: supervisor.token, version: '3' }), 4);
   });
 
   it('el cliente vigente (VERSION_CLIENTE) aplica el push y lee su perfil con el Worker real', async () => {

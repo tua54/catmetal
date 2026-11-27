@@ -14,6 +14,7 @@ import { env, exports } from 'cloudflare:workers';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { sha256Hex } from '../src/dominio/evidencias';
 import { BASE, cabecerasCliente, ORIGEN } from './auth-helpers';
+import { PDF_PRUEBA, subirPdfPrueba } from './v2-pdf';
 import { jpeg } from './fase2-consumos-helpers';
 import {
   api,
@@ -399,10 +400,14 @@ describe('asignaciones', () => {
     const r = await api('/purchase-orders', {
       token: coordinador.token,
       body: cuerpoOrdenCompra(producto, {
+        pdf: PDF_PRUEBA.meta,
         lineas: [{ product_id: producto.id, descripcion: 'Buje', cantidad }],
       }),
     });
-    return (await r.json<DetalleOrdenCompra>()).lineas[0]!.id;
+    const detalle = await r.json<DetalleOrdenCompra>();
+    // v2.2 (B5): el PDF debe estar subido para asignar.
+    await subirPdfPrueba(coordinador.token, detalle.orden_compra.id);
+    return detalle.lineas[0]!.id;
   }
 
   function asignar(lineId: string, orderId: string, cantidad: number, token = coordinador.token) {
@@ -462,10 +467,12 @@ describe('asignaciones', () => {
     const r = await api('/purchase-orders', {
       token: coordinador.token,
       body: cuerpoOrdenCompra(p, {
+        pdf: PDF_PRUEBA.meta,
         lineas: [{ product_id: p.id, descripcion: 'Buje', cantidad: 100 }],
       }),
     });
     const { orden_compra: oc, lineas } = await r.json<DetalleOrdenCompra>();
+    await subirPdfPrueba(coordinador.token, oc.id);
     await asignar(lineas[0]!.id, o.id, 25);
     await asignar(lineas[0]!.id, o.id, 15);
     const d = await (

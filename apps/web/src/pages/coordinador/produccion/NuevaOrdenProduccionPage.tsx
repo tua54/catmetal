@@ -2,6 +2,7 @@ import {
   crearOrdenProduccionSchema,
   esRuta,
   pasosDeRuta,
+  rutaConIngenieriaOpcional,
   type CrearOrdenProduccion,
 } from '@catmetal/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -13,6 +14,7 @@ import {
   Campo,
   EnlaceBoton,
   EstadoVacio,
+  Interruptor,
   SelectBuscable,
   SelectCorto,
   Tarjeta,
@@ -21,6 +23,7 @@ import {
 import { erroresDeCampo, esCodigo, mensajeDeError } from '../../../features/admin/errores';
 import { Cargando, ErrorConsulta, SinConexionAdmin } from '../../../features/admin/EstadosConsulta';
 import { useEnLinea } from '../../../features/admin/formularios';
+import { apiCompras } from '../../../features/compras/api';
 import { apiLogistica, CLAVES_LOGISTICA } from '../../../features/logistica/api';
 import { etiquetaRuta, OPCIONES_RUTA } from '../../../features/logistica/etiquetas';
 import { NOMBRE_ETAPA } from '../../../features/produccion/etiquetas';
@@ -57,6 +60,10 @@ export function NuevaOrdenProduccionPage() {
   const [ruta, setRuta] = useState('');
   const [rutaElegida, setRutaElegida] = useState(false);
   const [responsable, setResponsable] = useState('');
+  // v2.2 (ADR 0048): la etapa de Ingeniería es opcional y se decide en cada orden.
+  const [ingenieria, setIngenieria] = useState(false);
+  // v2.2 (ADR 0047): orden de compra (cliente) para la que se fabrica; opcional.
+  const [ordenCompra, setOrdenCompra] = useState('');
   const [errores, setErrores] = useState<Errores>({});
   const [errorGeneral, setErrorGeneral] = useState<string | null>(null);
 
@@ -74,6 +81,18 @@ export function NuevaOrdenProduccionPage() {
     queryFn: () => apiLogistica.supervisores(),
     enabled: enLinea,
   });
+
+  // Órdenes de compra a las que se puede vincular (las cerradas ya tienen todo asignado). Si la carga
+  // falla, la orden se puede crear igual, sin cliente.
+  const compras = useQuery({
+    retry: false,
+    queryKey: ['logistica', 'compras-para-vincular'] as const,
+    queryFn: () => apiCompras.listar('', null, ''),
+    enabled: enLinea,
+  });
+  const opcionesCompra = (compras.data?.ordenes_compra ?? [])
+    .filter((oc) => oc.estado !== 'cerrada')
+    .map((oc) => ({ valor: oc.id, etiqueta: `${oc.numero} · ${oc.cliente}` }));
 
   const crear = useMutation({
     mutationFn: (datos: CrearOrdenProduccion) => apiLogistica.crearOrden(datos),
@@ -97,8 +116,9 @@ export function NuevaOrdenProduccionPage() {
       product_id: productoId ?? '',
       cantidad: piezas.ok ? piezas.valor : 0,
       fecha_entrega: fecha,
-      ruta,
+      ruta: esRuta(ruta) ? rutaConIngenieriaOpcional(ruta, ingenieria) : ruta,
       responsable_id: responsable === '' ? null : responsable,
+      purchase_order_id: ordenCompra === '' ? null : ordenCompra,
     });
     const nuevos: Errores = {};
     if (!resultado.success) {
@@ -188,7 +208,7 @@ export function NuevaOrdenProduccionPage() {
       />
     );
   } else {
-    const pasos = esRuta(ruta) ? pasosDeRuta(ruta) : [];
+    const pasos = esRuta(ruta) ? pasosDeRuta(rutaConIngenieriaOpcional(ruta, ingenieria)) : [];
     cuerpo = (
       <Tarjeta titulo="Datos de la orden" acento>
         <form
@@ -238,6 +258,14 @@ export function NuevaOrdenProduccionPage() {
             />
           </div>
           <SelectCorto
+            etiqueta="Orden de compra (cliente)"
+            opciones={opcionesCompra}
+            textoVacio="Sin cliente (inventario o varios clientes)"
+            value={ordenCompra}
+            ayuda="Opcional. El cliente de los informes sale de la orden de compra. Las subórdenes heredan el vínculo; cambiarlo después es una corrección del administrador."
+            onChange={(evento) => setOrdenCompra(evento.target.value)}
+          />
+          <SelectCorto
             etiqueta="Supervisor responsable (opcional)"
             opciones={(supervisores.data ?? []).map((sup) => ({
               valor: sup.id,
@@ -260,6 +288,12 @@ export function NuevaOrdenProduccionPage() {
                 setRuta(evento.target.value);
                 setRutaElegida(true);
               }}
+            />
+            <Interruptor
+              etiqueta="Incluir la etapa de Ingeniería"
+              ayuda="Plano, modelo y molde: el supervisor los marca y la fundición espera a que Ingeniería termine. Es opcional, como el mecanizado."
+              activado={ingenieria}
+              alCambiar={setIngenieria}
             />
             {producto !== null && (
               <p className="text-[0.9375rem] text-ink-700">

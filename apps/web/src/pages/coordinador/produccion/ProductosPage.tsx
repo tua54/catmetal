@@ -1,4 +1,4 @@
-import { formatearCantidad, type Producto } from '@catmetal/shared';
+import { etiquetaDeFamilia, formatearCantidad, type Producto } from '@catmetal/shared';
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import {
@@ -19,6 +19,7 @@ import {
   apiLogistica,
   CLAVES_LOGISTICA,
   type FiltroEstadoProducto,
+  type FiltroFamiliaProducto,
   type FiltrosProductos,
 } from '../../../features/logistica/api';
 import { DialogoProducto } from '../../../features/logistica/DialogoProducto';
@@ -37,6 +38,11 @@ interface AvisoPagina {
 
 const MENSAJE_CONFLICTO =
   'Otra persona cambió este producto mientras usted trabajaba. Se recargó la lista con los datos actuales: revíselos y vuelva a intentarlo si aún es necesario.';
+
+const OPCIONES_FAMILIA_FILTRO = [
+  { valor: 'todas', etiqueta: 'Todas las familias' },
+  { valor: 'sin_familia', etiqueta: 'Solo sin familia' },
+] as const;
 
 const OPCIONES_ESTADO = [
   { valor: 'todos', etiqueta: 'Todos' },
@@ -57,7 +63,8 @@ export function ProductosPage() {
   const [aviso, setAviso] = useState<AvisoPagina | null>(null);
   const [texto, setTexto] = useState('');
   const [estado, setEstado] = useState<FiltroEstadoProducto>('todos');
-  const filtros: FiltrosProductos = { q: useDiferido(texto), estado };
+  const [familia, setFamilia] = useState<FiltroFamiliaProducto>('todas');
+  const filtros: FiltrosProductos = { q: useDiferido(texto), estado, familia };
 
   const consulta = useInfiniteQuery({
     retry: reintentarConsulta,
@@ -88,6 +95,31 @@ export function ProductosPage() {
     setAccion(null);
     setAviso({ tono: 'advertencia', titulo: 'El producto cambió', mensaje: MENSAJE_CONFLICTO });
     recargar();
+  }
+
+  /** "Clasificar automáticamente" (ADR 0046): solo completa los productos sin familia reconocible. */
+  const clasificar = useMutation({ mutationFn: () => apiLogistica.clasificarFamilias() });
+
+  function clasificarAutomaticamente() {
+    clasificar.mutate(undefined, {
+      onSuccess: ({ clasificados, sin_familia }) => {
+        recargar();
+        avisos.mostrar({
+          tono: 'exito',
+          titulo: 'Familias clasificadas',
+          mensaje:
+            sin_familia === 0
+              ? `Se completó la familia de ${String(clasificados)} productos. Todos tienen familia.`
+              : `Se completó la familia de ${String(clasificados)} productos. Quedan ${String(sin_familia)} sin familia: complételos con Editar.`,
+        });
+      },
+      onError: (error) =>
+        setAviso({
+          tono: 'error',
+          titulo: 'No se clasificó',
+          mensaje: mensajeDeError(error, true),
+        }),
+    });
   }
 
   function cambiarEstado(producto: Producto, activo: boolean) {
@@ -125,7 +157,7 @@ export function ProductosPage() {
       <Cargando texto="Cargando productos…" />
     );
   } else if (productos.length === 0) {
-    const filtrado = filtros.q !== '' || estado !== 'todos';
+    const filtrado = filtros.q !== '' || estado !== 'todos' || familia !== 'todas';
     contenido = (
       <EstadoVacio
         titulo={filtrado ? 'No hay productos con estos filtros' : 'No hay productos'}
@@ -166,9 +198,12 @@ export function ProductosPage() {
                     ? 'Sin ruta habitual'
                     : `Ruta habitual: ${etiquetaRuta(p.ruta_habitual)}`}
                 </p>
-                <p className="mt-2">
+                <p className="mt-2 flex flex-wrap gap-2">
                   <Insignia tono={p.activo ? 'exito' : 'neutro'}>
                     {p.activo ? 'Activo' : 'Inactivo'}
+                  </Insignia>
+                  <Insignia tono={p.familia === null ? 'advertencia' : 'neutro'}>
+                    Familia: {etiquetaDeFamilia(p.familia)}
                   </Insignia>
                 </p>
               </div>
@@ -226,6 +261,15 @@ export function ProductosPage() {
         <h1 className="text-2xl font-bold text-ink-950">Productos</h1>
         <div className="flex flex-wrap gap-3">
           <EnlaceBoton to="/coordinador/productos/importar">Importar desde Excel o CSV</EnlaceBoton>
+          <Boton
+            variante="secundario"
+            disabled={!enLinea}
+            cargando={clasificar.isPending}
+            textoCargando="Clasificando…"
+            onClick={clasificarAutomaticamente}
+          >
+            Clasificar automáticamente
+          </Boton>
           <Boton onClick={() => setAccion({ tipo: 'crear' })} disabled={!enLinea}>
             Crear producto
           </Boton>
@@ -241,7 +285,7 @@ export function ProductosPage() {
         </Aviso>
       )}
       <Tarjeta>
-        <div className="mb-4 grid gap-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <div className="mb-4 grid gap-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]">
           <Campo
             etiqueta="Buscar"
             type="search"
@@ -255,6 +299,12 @@ export function ProductosPage() {
             opciones={OPCIONES_ESTADO}
             value={estado}
             onChange={(evento) => setEstado(evento.target.value as FiltroEstadoProducto)}
+          />
+          <SelectCorto
+            etiqueta="Familia de material"
+            opciones={OPCIONES_FAMILIA_FILTRO}
+            value={familia}
+            onChange={(evento) => setFamilia(evento.target.value as FiltroFamiliaProducto)}
           />
         </div>
         {contenido}

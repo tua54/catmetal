@@ -82,7 +82,9 @@ export function NovedadEtapaPage() {
     }
     setErrores({});
     setErrorGeneral(null);
-    const piezas = leerPiezas(valores.cantidad);
+    // Ingeniería no cuenta piezas: la novedad no detiene ninguna (ADR 0048).
+    const piezas =
+      etapa === 'ingenieria' ? { ok: true as const, valor: 0 } : leerPiezas(valores.cantidad);
     if (!piezas.ok) {
       setErrores({ cantidad: piezas.mensaje });
       return;
@@ -91,7 +93,7 @@ export function NovedadEtapaPage() {
       setErrores({ tipo_id: 'Elija el tipo de novedad.' });
       return;
     }
-    if (valores.cantidad.trim() === '') {
+    if (etapa !== 'ingenieria' && valores.cantidad.trim() === '') {
       setErrores({ cantidad: 'Escriba las piezas detenidas (0 si es solo informativa).' });
       return;
     }
@@ -162,6 +164,7 @@ export function NovedadEtapaPage() {
                 errores={errores}
                 alCambiar={(cambios) => setValores((v) => ({ ...v, ...cambios }))}
                 fotos={fotos}
+                sinPiezas={etapa === 'ingenieria'}
               />
             )}
             {errorGeneral !== null && (

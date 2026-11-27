@@ -44,6 +44,8 @@ export const TIPOS_MUTACION = [
   'etapa.reportar',
   'novedad_etapa.crear',
   'novedad_etapa.corregir',
+  // v2.2 (ADR 0045): la colada se registra sin conexión como los reportes de etapa.
+  'colada.registrar',
 ] as const;
 export type TipoMutacion = (typeof TIPOS_MUTACION)[number];
 
@@ -73,16 +75,37 @@ export type EntidadSync = (typeof ENTIDADES_SYNC)[number];
 // migraciones 0011 y 0012; F1.3 agrega los contratos (esquemas Zod, tipos y errores).
 // ---------------------------------------------------------------------------------------------
 
-/** Etapas en orden; `recepcion` es el paso final de toda ruta (ADR 0032). */
-export const ETAPAS = ['fundicion', 'mecanizado', 'alistamiento', 'recepcion'] as const;
+/**
+ * Etapas en orden; `recepcion` es el paso final de toda ruta (ADR 0032). v2.2 (B3, ADR 0048):
+ * `ingenieria` es la primera de todas y es opcional.
+ */
+export const ETAPAS = [
+  'ingenieria',
+  'fundicion',
+  'mecanizado',
+  'alistamiento',
+  'recepcion',
+] as const;
 export type Etapa = (typeof ETAPAS)[number];
 
-/** Etapas que reporta el supervisor (`produccion.reportar`, ADR 0038 AR-12). */
-export const ETAPAS_PRODUCTIVAS = ['fundicion', 'mecanizado', 'alistamiento'] as const;
+/**
+ * Etapas que reporta el supervisor (`produccion.reportar`, ADR 0038 AR-12). `ingenieria` es una etapa
+ * común que no cuenta piezas (ADR 0048).
+ */
+export const ETAPAS_PRODUCTIVAS = [
+  'ingenieria',
+  'fundicion',
+  'mecanizado',
+  'alistamiento',
+] as const;
 export type EtapaProductiva = (typeof ETAPAS_PRODUCTIVAS)[number];
 
-/** Las 7 rutas posibles: subconjuntos ordenados no vacíos de las etapas productivas (ADR 0032). */
-export const RUTAS = [
+/** Etapas que procesan piezas (todas las reportables menos Ingeniería). */
+export const ETAPAS_DE_PIEZAS = ['fundicion', 'mecanizado', 'alistamiento'] as const;
+export type EtapaDePiezas = (typeof ETAPAS_DE_PIEZAS)[number];
+
+/** Las 7 rutas sin Ingeniería: subconjuntos ordenados no vacíos de las etapas de piezas (ADR 0032). */
+export const RUTAS_BASE = [
   'fundicion',
   'mecanizado',
   'alistamiento',
@@ -91,7 +114,42 @@ export const RUTAS = [
   'mecanizado,alistamiento',
   'fundicion,mecanizado,alistamiento',
 ] as const;
+export type RutaBase = (typeof RUTAS_BASE)[number];
+
+/**
+ * Las 14 rutas posibles (v2.2, ADR 0048): las 7 base y las mismas 7 precedidas de `ingenieria`. No
+ * existe una ruta solo de Ingeniería. Las subórdenes nunca llevan Ingeniería.
+ */
+export const RUTAS = [
+  ...RUTAS_BASE,
+  'ingenieria,fundicion',
+  'ingenieria,mecanizado',
+  'ingenieria,alistamiento',
+  'ingenieria,fundicion,mecanizado',
+  'ingenieria,fundicion,alistamiento',
+  'ingenieria,mecanizado,alistamiento',
+  'ingenieria,fundicion,mecanizado,alistamiento',
+] as const;
 export type Ruta = (typeof RUTAS)[number];
+
+/** Familias de material (v2.2, ADR 0046). `NULL` en la base = "sin familia". */
+export const FAMILIAS_MATERIAL = [
+  'acero',
+  'hierro_gris',
+  'nodular',
+  'inoxidable',
+  'acero_manganeso',
+  'alto_cromo',
+] as const;
+export type FamiliaMaterial = (typeof FAMILIAS_MATERIAL)[number];
+
+/** Rango plausible de la eficiencia de una colada, en porcentaje (aviso, no bloqueo; ADR 0045). */
+export const EFICIENCIA_PLAUSIBLE_MIN_PCT = 30;
+export const EFICIENCIA_PLAUSIBLE_MAX_PCT = 95;
+/** Tope de kg de una carga (chatarra, retorno o aleaciones) de una colada. */
+export const MAX_KG_COLADA = 1_000_000;
+/** Máximo de órdenes por colada. */
+export const MAX_ORDENES_POR_COLADA = 50;
 
 /**
  * Estados visibles de una orden de compra (v2.1, A5): `abierta` (sin asignaciones), `parcial` (con
@@ -136,6 +194,12 @@ export const CAMPOS_CORREGIBLES = [
   'stage_incidents.estado',
   'purchase_order_lines.cantidad',
   'po_allocations.cantidad',
+  // v2.2: vínculo con la orden de compra ('' = sin cliente) y coladas (ADR 0045, 0047).
+  'mfg_orders.purchase_order_id',
+  'heats.chatarra_kg',
+  'heats.retorno_kg',
+  'heats.aleaciones_kg',
+  'heat_orders.piezas',
 ] as const;
 export type CampoCorregible = (typeof CAMPOS_CORREGIBLES)[number];
 

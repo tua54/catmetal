@@ -8,6 +8,7 @@
 import {
   LIMITE_PAGINA_MAXIMO,
   type AsignarResponsable,
+  type ClasificarFamiliasResultado,
   type CrearOrdenProduccion,
   type CrearProducto,
   type DetalleOrdenProduccion,
@@ -30,9 +31,13 @@ export type FiltroEstadoProducto = 'todos' | 'activos' | 'inactivos';
 export type FiltroEstadoOrden = 'abierta' | 'cerrada' | 'todas';
 export type FiltroTipoOrden = 'todas' | 'raiz' | 'suborden';
 
+export type FiltroFamiliaProducto = 'todas' | 'sin_familia';
+
 export interface FiltrosProductos {
   q: string;
   estado: FiltroEstadoProducto;
+  /** v2.2 (ADR 0046): `sin_familia` lista solo los productos que el coordinador debe completar. */
+  familia?: FiltroFamiliaProducto;
 }
 
 export interface FiltrosOrdenes {
@@ -87,7 +92,13 @@ export function crearApiLogistica(api: ClienteApi = clienteApi) {
     const activo =
       filtros.estado === 'todos' ? undefined : filtros.estado === 'activos' ? 'true' : 'false';
     return api.peticion<ListaProductos>(
-      `/products${consulta({ q: filtros.q.trim(), activo, cursor: cursor ?? undefined, limite: String(LIMITE_PAGINA_MAXIMO) })}`,
+      `/products${consulta({
+        q: filtros.q.trim(),
+        activo,
+        sin_familia: filtros.familia === 'sin_familia' ? 'true' : undefined,
+        cursor: cursor ?? undefined,
+        limite: String(LIMITE_PAGINA_MAXIMO),
+      })}`,
     );
   }
 
@@ -121,6 +132,14 @@ export function crearApiLogistica(api: ClienteApi = clienteApi) {
 
     crearProducto(datos: CrearProducto): Promise<Producto> {
       return api.peticion<Producto>('/products', { metodo: 'POST', cuerpo: datos });
+    },
+
+    /** "Clasificar automáticamente" (ADR 0046): completa la familia de los productos que no la tienen. */
+    clasificarFamilias(): Promise<ClasificarFamiliasResultado> {
+      return api.peticion<ClasificarFamiliasResultado>('/products/classify-families', {
+        metodo: 'POST',
+        cuerpo: {},
+      });
     },
 
     editarProducto(id: string, datos: EditarProducto): Promise<Producto> {

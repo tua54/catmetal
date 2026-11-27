@@ -3,8 +3,10 @@
 // trigger `products_version` exige +1); el código se normaliza en el contrato compartido.
 
 import {
+  type ClasificarFamiliasResultado,
   type CrearProducto,
   type EditarProducto,
+  familiaDeMaterial,
   LIMITE_PAGINA_DEFECTO,
   type ListaProductos,
   type ListarProductosQuery,
@@ -22,7 +24,7 @@ import type { Contexto } from './contexto';
 import type { PlanDeEscritura } from './plan';
 
 export const COLUMNAS_PRODUCTO =
-  'id, codigo, cliente, descripcion, material, peso_kg, ruta_habitual, activo, version, creado_por, created_at, updated_at';
+  'id, codigo, cliente, descripcion, material, peso_kg, ruta_habitual, familia, activo, version, creado_por, created_at, updated_at';
 
 export interface FilaProducto extends Omit<Producto, 'activo'> {
   activo: number;
@@ -52,15 +54,17 @@ export async function listarProductos(
   const limite = query.limite ?? LIMITE_PAGINA_DEFECTO;
   const activo = query.activo === undefined ? null : query.activo ? 1 : 0;
   const patron = query.q === undefined ? null : `%${escaparLike(query.q.toUpperCase())}%`;
+  const sinFamilia = query.sin_familia === undefined ? null : query.sin_familia ? 1 : 0;
   const { results } = await db
     .prepare(
       `SELECT ${COLUMNAS_PRODUCTO} FROM products
        WHERE id > ?1 AND (?2 IS NULL OR activo = ?2)
+         AND (?5 IS NULL OR (?5 = 1 AND familia IS NULL) OR (?5 = 0 AND familia IS NOT NULL))
          AND (?3 IS NULL OR upper(codigo) LIKE ?3 ESCAPE '\\' OR upper(cliente) LIKE ?3 ESCAPE '\\'
               OR upper(descripcion) LIKE ?3 ESCAPE '\\')
        ORDER BY id LIMIT ?4`,
     )
-    .bind(query.cursor ?? '', activo, patron, limite + 1)
+    .bind(query.cursor ?? '', activo, patron, limite + 1, sinFamilia)
     .all<FilaProducto>();
   const pagina = results.slice(0, limite);
   const ultimo = pagina.at(-1);
@@ -80,6 +84,8 @@ export function crearProducto(ctx: Contexto, entrada: CrearProducto): PlanDeEscr
     material: entrada.material,
     peso_kg: entrada.peso_kg,
     ruta_habitual: entrada.ruta_habitual,
+    // v2.2 (ADR 0046): sin familia explícita, la regla automática la deduce del material.
+    familia: entrada.familia === undefined ? familiaDeMaterial(entrada.material) : entrada.familia,
     activo: 1,
     version: 1,
     creado_por: ctx.actor.id,
@@ -89,7 +95,7 @@ export function crearProducto(ctx: Contexto, entrada: CrearProducto): PlanDeEscr
   return {
     sentencias: [
       ctx.db
-        .prepare(`INSERT INTO products (${COLUMNAS_PRODUCTO}) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`)
+        .prepare(`INSERT INTO products (${COLUMNAS_PRODUCTO}) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`)
         .bind(
           fila.id,
           fila.codigo,
@@ -98,6 +104,7 @@ export function crearProducto(ctx: Contexto, entrada: CrearProducto): PlanDeEscr
           fila.material,
           fila.peso_kg,
           fila.ruta_habitual,
+          fila.familia,
           1,
           1,
           fila.creado_por,
@@ -151,6 +158,7 @@ export async function editarProducto(
     peso_kg: entrada.peso_kg === undefined ? actual.peso_kg : entrada.peso_kg,
     ruta_habitual:
       entrada.ruta_habitual === undefined ? actual.ruta_habitual : entrada.ruta_habitual,
+    familia: entrada.familia === undefined ? actual.familia : entrada.familia,
     activo: entrada.activo === undefined ? actual.activo : entrada.activo ? 1 : 0,
     version: actual.version + 1,
     updated_at: ctx.ahora,
@@ -160,7 +168,7 @@ export async function editarProducto(
       ctx.db
         .prepare(
           `UPDATE products SET codigo = ?, cliente = ?, descripcion = ?, material = ?, peso_kg = ?,
-             ruta_habitual = ?, activo = ?, version = ?, updated_at = ?, escritura_id = ?
+             ruta_habitual = ?, familia = ?, activo = ?, version = ?, updated_at = ?, escritura_id = ?
            WHERE id = ? AND version = ? AND escritura_id IS ?`,
         )
         .bind(
@@ -170,6 +178,7 @@ export async function editarProducto(
           nuevo.material,
           nuevo.peso_kg,
           nuevo.ruta_habitual,
+          nuevo.familia,
           nuevo.activo,
           nuevo.version,
           ctx.ahora,
@@ -197,5 +206,64 @@ export async function editarProducto(
     principal: { indice: 0, cambiosEsperados: 1 },
     aplicada,
     respuesta: productoDe(nuevo),
+  };
+}
+
+/**
+ * `POST /products/classify-families` (ADR 0046): completa la familia de los productos que no la
+ * tienen aplicando la regla automática por palabras clave. Nunca pisa una familia ya puesta (ni la
+ * manual) y deja "sin familia" lo que la regla no reconoce. Cada producto cambia con su versión +1 y su
+ * auditoría (`producto.clasificar_familia`) en el mismo batch; el UPDATE exige la versión leída, así
+ * que si el coordinador editó el producto entretanto, ese producto no se toca (se cuenta como pendiente).
+ */
+export async function clasificarFamiliasProductos(
+  ctx: Contexto,
+): Promise<PlanDeEscritura<ClasificarFamiliasResultado>> {
+  const { results } = await ctx.db
+    .prepare(
+      `SELECT ${COLUMNAS_PRODUCTO}, escritura_id FROM products WHERE familia IS NULL ORDER BY id LIMIT 1000`,
+    )
+    .all<FilaProducto & { escritura_id: string | null }>();
+  const sentencias: D1PreparedStatement[] = [];
+  let sinFamilia = 0;
+  for (const producto of results) {
+    const familia = familiaDeMaterial(producto.material);
+    if (familia === null) {
+      sinFamilia += 1;
+      continue;
+    }
+    const marca = nuevaMarca();
+    const aplicada = porMarca('products', { id: producto.id }, marca);
+    const { escritura_id: marcaPrevia, ...actual } = producto;
+    const nuevo = { ...actual, familia, version: actual.version + 1, updated_at: ctx.ahora };
+    sentencias.push(
+      ctx.db
+        .prepare(
+          `UPDATE products SET familia = ?, version = ?, updated_at = ?, escritura_id = ?
+           WHERE id = ? AND version = ? AND familia IS NULL AND escritura_id IS ?`,
+        )
+        .bind(familia, nuevo.version, ctx.ahora, marca, producto.id, actual.version, marcaPrevia),
+      sentenciaAuditoriaCondicional(
+        ctx.db,
+        {
+          entidad: 'products',
+          entidad_id: producto.id,
+          accion: 'producto.clasificar_familia',
+          actor_id: ctx.actor.id,
+          device_id: ctx.deviceId,
+          antes: { ...actual },
+          despues: { ...nuevo },
+          server_at: ctx.ahora,
+          alerta_reloj: ctx.alertaReloj,
+        },
+        aplicada,
+      ),
+    );
+  }
+  return {
+    sentencias,
+    // Cada producto es independiente: no hay una principal única que comprobar.
+    principal: null,
+    respuesta: { clasificados: sentencias.length / 2, sin_familia: sinFamilia },
   };
 }

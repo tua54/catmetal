@@ -1,6 +1,8 @@
 import {
   crearProductoSchema,
-  esRuta,
+  esFamiliaMaterial,
+  etiquetaDeFamilia,
+  familiaDeMaterial,
   formatearCantidad,
   parsearCantidad,
   type CrearProducto,
@@ -11,12 +13,13 @@ import { useState, type FormEvent } from 'react';
 import { Campo, SelectCorto } from '../../components/ui';
 import { DialogoFormulario } from '../admin/DialogoFormulario';
 import { campoDuplicado, erroresDeCampo, esCodigo, mensajeDeError } from '../admin/errores';
-import { OPCIONES_RUTA } from './etiquetas';
+import { OPCIONES_FAMILIA, OPCIONES_RUTA } from './etiquetas';
 
 export const MENSAJE_PRODUCTO_DUPLICADO = 'Ya existe un producto con ese código.';
 const MENSAJE_PESO = 'El peso debe ser un número.';
 
-type Campos = 'codigo' | 'cliente' | 'descripcion' | 'material' | 'peso_kg' | 'ruta_habitual';
+type Campos =
+  'codigo' | 'cliente' | 'descripcion' | 'material' | 'peso_kg' | 'ruta_habitual' | 'familia';
 type Errores = Partial<Record<Campos, string>>;
 
 export interface PropsDialogoProducto {
@@ -49,6 +52,7 @@ export function DialogoProducto({
     producto?.peso_kg == null ? '' : formatearCantidad(producto.peso_kg),
   );
   const [ruta, setRuta] = useState<string>(producto?.ruta_habitual ?? '');
+  const [familia, setFamilia] = useState<string>(producto?.familia ?? '');
   const [errores, setErrores] = useState<Errores>({});
   const [errorGeneral, setErrorGeneral] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
@@ -67,6 +71,8 @@ export function DialogoProducto({
       material,
       peso_kg: pesoLeido,
       ruta_habitual: ruta === '' ? null : ruta,
+      // v2.2 (ADR 0046): vacío al crear = el servidor la deduce del material.
+      ...(familia === '' ? {} : { familia }),
     });
     const nuevos: Errores = {};
     if (!resultado.success) {
@@ -94,6 +100,7 @@ export function DialogoProducto({
         ...(datos.ruta_habitual === producto.ruta_habitual
           ? {}
           : { ruta_habitual: datos.ruta_habitual }),
+        ...((datos.familia ?? null) === producto.familia ? {} : { familia: datos.familia ?? null }),
       };
       if (Object.keys(cambios).length === 0) {
         // Sin cambios: nada que enviar (el servidor exige al menos un campo).
@@ -178,9 +185,22 @@ export function DialogoProducto({
         ayuda="Solo es una sugerencia: en cada orden el coordinador elige la ruta."
         opciones={OPCIONES_RUTA.map((o) => ({ valor: o.valor, etiqueta: o.etiqueta }))}
         textoVacio="Sin ruta habitual"
-        value={esRuta(ruta) ? ruta : ''}
+        value={ruta}
         error={errores.ruta_habitual}
         onChange={(evento) => setRuta(evento.target.value)}
+      />
+      <SelectCorto
+        etiqueta="Familia de material"
+        ayuda={
+          familiaDeMaterial(material) === null
+            ? 'No se reconoce el material: elija la familia. Una colada solo admite órdenes de su familia.'
+            : `Sugerida por el material: ${etiquetaDeFamilia(familiaDeMaterial(material))}. Si la deja vacía al crear, se asigna sola.`
+        }
+        opciones={OPCIONES_FAMILIA.map((o) => ({ valor: o.valor, etiqueta: o.etiqueta }))}
+        textoVacio={producto === null ? 'Automática (según el material)' : 'Sin familia'}
+        value={esFamiliaMaterial(familia) ? familia : ''}
+        error={errores.familia}
+        onChange={(evento) => setFamilia(evento.target.value)}
       />
     </DialogoFormulario>
   );

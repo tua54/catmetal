@@ -161,7 +161,8 @@ export function crearServidorSync(): ServidorSync {
     if (
       m.tipo === 'etapa.reportar' ||
       m.tipo === 'novedad_etapa.crear' ||
-      m.tipo === 'novedad_etapa.corregir'
+      m.tipo === 'novedad_etapa.corregir' ||
+      m.tipo === 'colada.registrar'
     ) {
       // Producción por etapas (F3.1): el servidor falso solo la acepta o la rechaza con la regla;
       // las invariantes de saldo las prueba el Worker.
@@ -175,7 +176,11 @@ export function crearServidorSync(): ServidorSync {
       }
       planta.push(m);
       const fotosDeclaradas =
-        m.tipo === 'etapa.reportar' ? (m.payload.novedad?.fotos ?? []) : m.payload.fotos;
+        m.tipo === 'colada.registrar'
+          ? []
+          : m.tipo === 'etapa.reportar'
+            ? (m.payload.novedad?.fotos ?? [])
+            : m.payload.fotos;
       for (const f of fotosDeclaradas) {
         fotosIncidenteDeclaradas.set(f.id, f.sha256);
       }

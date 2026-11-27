@@ -35,6 +35,7 @@ const TIPOS_PLANTA: readonly Mutacion['tipo'][] = [
   'etapa.reportar',
   'novedad_etapa.crear',
   'novedad_etapa.corregir',
+  'colada.registrar',
 ];
 
 /**

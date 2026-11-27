@@ -83,7 +83,20 @@ export function aplicarPendientes(
       if (saldo.estado === 'pendiente') {
         saldo.estado = 'en_proceso';
       }
-      if (p.tipo === 'avance') {
+      if (p.tipo === 'avance' && p.etapa === 'ingenieria') {
+        // ADR 0048: Ingeniería no cuenta piezas; al terminar entrega la cantidad completa de la orden.
+        if (p.fin && !conFin.has(saldo)) {
+          saldo.buenas = orden.cantidad;
+          saldo.en_proceso = 0;
+          const siguiente = orden.saldos[indice + 1];
+          if (siguiente !== undefined) {
+            siguiente.entradas += orden.cantidad;
+            siguiente.en_proceso += orden.cantidad;
+            tocados.add(siguiente);
+          }
+          conFin.add(saldo);
+        }
+      } else if (p.tipo === 'avance') {
         saldo.buenas += p.buenas;
         saldo.en_proceso -= p.buenas;
         const siguiente = orden.saldos[indice + 1];

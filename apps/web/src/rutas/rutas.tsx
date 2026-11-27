@@ -109,6 +109,17 @@ export function crearRutas({ diseno }: OpcionesRutas): RouteObject[] {
                               }),
                             },
                             {
+                              path: 'coladas/nueva',
+                              handle: {
+                                titulo: 'Registrar colada',
+                                subtitulo: 'Supervisor · Producción por etapas',
+                              } satisfies HandleRuta,
+                              lazy: async () => ({
+                                Component: (await import('../pages/supervisor'))
+                                  .RegistrarColadaPage,
+                              }),
+                            },
+                            {
                               path: 'planta/:ordenId/:etapa/novedad',
                               handle: {
                                 titulo: 'Novedad de etapa',
@@ -381,6 +392,42 @@ export function crearRutas({ diseno }: OpcionesRutas): RouteObject[] {
                               lazy: async () => ({
                                 Component: (await import('../pages/admin')).TableroGeneralPage,
                               }),
+                            },
+                            {
+                              // v2.2 (ADR 0049): los informes los ve solo el administrador.
+                              element: <RequierePermiso permiso="indicadores.ver" />,
+                              children: [
+                                {
+                                  path: 'informes',
+                                  handle: {
+                                    titulo: 'Informes',
+                                    subtitulo: 'Eficiencia, rechazos y coladas · Requiere conexión',
+                                  } satisfies HandleRuta,
+                                  lazy: async () => ({
+                                    Component: (await import('../pages/admin')).InformesLayout,
+                                  }),
+                                  children: [
+                                    {
+                                      index: true,
+                                      lazy: async () => ({
+                                        Component: (await import('../pages/admin')).EficienciaPage,
+                                      }),
+                                    },
+                                    {
+                                      path: 'rechazos',
+                                      lazy: async () => ({
+                                        Component: (await import('../pages/admin')).RechazosPage,
+                                      }),
+                                    },
+                                    {
+                                      path: 'coladas',
+                                      lazy: async () => ({
+                                        Component: (await import('../pages/admin')).ColadasPage,
+                                      }),
+                                    },
+                                  ],
+                                },
+                              ],
                             },
                             {
                               element: <RequierePermiso permiso="novedades.decidir" />,

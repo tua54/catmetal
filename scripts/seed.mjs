@@ -497,23 +497,25 @@ function main() {
     // PDF de muestra de la orden de compra en el R2 LOCAL (el SQL ya lo declara como subido).
     const archivoPdf = join(dirTemporal, 'orden-compra-muestra.pdf');
     writeFileSync(archivoPdf, v2.pdf.bytes);
-    try {
-      wrangler(
-        [
-          'r2',
-          'object',
-          'put',
-          `${BUCKET_LOCAL_EVIDENCIAS}/${v2.pdf.clave}`,
-          '--file',
-          archivoPdf,
-          '--content-type',
-          'application/pdf',
-        ],
-        { persistTo: opciones.persistTo, capturar: true },
-      );
-      paso(`PDF de muestra en el R2 local: ${v2.pdf.clave}`);
-    } catch (error) {
-      paso(`AVISO: no se pudo guardar el PDF de muestra en el R2 local (${error.message}).`);
+    for (const clave of v2.pdf.claves) {
+      try {
+        wrangler(
+          [
+            'r2',
+            'object',
+            'put',
+            `${BUCKET_LOCAL_EVIDENCIAS}/${clave}`,
+            '--file',
+            archivoPdf,
+            '--content-type',
+            'application/pdf',
+          ],
+          { persistTo: opciones.persistTo, capturar: true },
+        );
+        paso(`PDF de muestra en el R2 local: ${clave}`);
+      } catch (error) {
+        paso(`AVISO: no se pudo guardar el PDF de muestra en el R2 local (${error.message}).`);
+      }
     }
   } finally {
     rmSync(dirTemporal, { recursive: true, force: true });

@@ -28,7 +28,17 @@ import { escaparLike, type FilaProducto } from './productos';
 import { planSinCambios, type PlanDeEscritura } from './plan';
 
 export const COLUMNAS_ORDEN_PRODUCCION =
-  'id, codigo, product_id, producto_codigo, producto_cliente, producto_descripcion, producto_material, producto_peso_kg, cantidad, fecha_entrega, ruta, parent_id, raiz_id, origen_novedad_id, estado, cerrada_at, creada_por, responsable_id, version, created_at, updated_at';
+  'id, codigo, product_id, producto_codigo, producto_cliente, producto_descripcion, producto_material, producto_peso_kg, cantidad, fecha_entrega, ruta, parent_id, raiz_id, origen_novedad_id, estado, cerrada_at, creada_por, responsable_id, purchase_order_id, version, created_at, updated_at';
+
+/**
+ * Columnas de lectura: las de la tabla más tres datos derivados (v2.2): el número y el cliente de la
+ * orden de compra vinculada (ADR 0047; el cliente de los informes sale de ella, no del producto) y la
+ * familia de material del producto (ADR 0046). Solo para `FROM mfg_orders` sin alias.
+ */
+export const SELECT_ORDEN_PRODUCCION = `${COLUMNAS_ORDEN_PRODUCCION},
+  (SELECT po.numero FROM purchase_orders AS po WHERE po.id = mfg_orders.purchase_order_id) AS orden_compra_numero,
+  (SELECT po.cliente FROM purchase_orders AS po WHERE po.id = mfg_orders.purchase_order_id) AS cliente,
+  (SELECT p.familia FROM products AS p WHERE p.id = mfg_orders.product_id) AS producto_familia`;
 
 export type FilaOrdenProduccion = OrdenProduccion;
 
@@ -41,13 +51,13 @@ export async function crearOrdenProduccion(
 ): Promise<PlanDeEscritura<OrdenProduccion>> {
   const producto = await ctx.db
     .prepare(
-      'SELECT id, codigo, cliente, descripcion, material, peso_kg, activo FROM products WHERE id = ?',
+      'SELECT id, codigo, cliente, descripcion, material, peso_kg, familia, activo FROM products WHERE id = ?',
     )
     .bind(entrada.product_id)
     .first<
       Pick<
         FilaProducto,
-        'id' | 'codigo' | 'cliente' | 'descripcion' | 'material' | 'peso_kg' | 'activo'
+        'id' | 'codigo' | 'cliente' | 'descripcion' | 'material' | 'peso_kg' | 'familia' | 'activo'
       >
     >();
   if (producto === null) {
@@ -55,6 +65,17 @@ export async function crearOrdenProduccion(
   }
   if (producto.activo !== 1) {
     throw new ErrorApi('VALIDACION', { campo: 'product_id', motivo: 'El producto está inactivo.' });
+  }
+  // v2.2 (ADR 0047): la orden de compra (cliente) para la que se fabrica; opcional.
+  let ordenCompra: { numero: string; cliente: string } | null = null;
+  if (entrada.purchase_order_id !== null) {
+    ordenCompra = await ctx.db
+      .prepare('SELECT numero, cliente FROM purchase_orders WHERE id = ?')
+      .bind(entrada.purchase_order_id)
+      .first<{ numero: string; cliente: string }>();
+    if (ordenCompra === null) {
+      throw new ErrorApi('NO_ENCONTRADO', { campo: 'purchase_order_id' });
+    }
   }
   const id = uuidv7();
   const fila: OrdenProduccion = {
@@ -76,6 +97,10 @@ export async function crearOrdenProduccion(
     cerrada_at: null,
     creada_por: ctx.actor.id,
     responsable_id: entrada.responsable_id,
+    purchase_order_id: entrada.purchase_order_id,
+    orden_compra_numero: ordenCompra?.numero ?? null,
+    cliente: ordenCompra?.cliente ?? null,
+    producto_familia: producto.familia,
     version: 1,
     created_at: ctx.ahora,
     updated_at: ctx.ahora,
@@ -85,7 +110,7 @@ export async function crearOrdenProduccion(
       ctx.db
         .prepare(
           `INSERT INTO mfg_orders (${COLUMNAS_ORDEN_PRODUCCION})
-           VALUES (?,?,?,?,?,?,?,?,?,?,?,NULL,?,NULL,'abierta',NULL,?,?,1,?,?)`,
+           VALUES (?,?,?,?,?,?,?,?,?,?,?,NULL,?,NULL,'abierta',NULL,?,?,?,1,?,?)`,
         )
         .bind(
           fila.id,
@@ -102,6 +127,7 @@ export async function crearOrdenProduccion(
           fila.raiz_id,
           fila.creada_por,
           fila.responsable_id,
+          fila.purchase_order_id,
           ctx.ahora,
           ctx.ahora,
         ),
@@ -179,7 +205,7 @@ export async function listarOrdenesProduccion(
   const raiz = query.raiz === undefined ? null : query.raiz ? 1 : 0;
   const { results } = await db
     .prepare(
-      `SELECT ${COLUMNAS_ORDEN_PRODUCCION} FROM mfg_orders
+      `SELECT ${SELECT_ORDEN_PRODUCCION} FROM mfg_orders
        WHERE id > ?1 AND (?2 IS NULL OR estado = ?2)
          AND (?3 IS NULL OR upper(codigo) LIKE ?3 ESCAPE '\\' OR upper(producto_codigo) LIKE ?3 ESCAPE '\\'
               OR upper(producto_cliente) LIKE ?3 ESCAPE '\\')
@@ -210,7 +236,7 @@ export async function buscarOrdenProduccion(
   id: string,
 ): Promise<OrdenProduccion | null> {
   return db
-    .prepare(`SELECT ${COLUMNAS_ORDEN_PRODUCCION} FROM mfg_orders WHERE id = ?`)
+    .prepare(`SELECT ${SELECT_ORDEN_PRODUCCION} FROM mfg_orders WHERE id = ?`)
     .bind(id)
     .first<OrdenProduccion>();
 }
@@ -232,12 +258,19 @@ export async function detalleOrdenProduccion(
   const [reportes, novedades, fotos, subordenes, correcciones] = await Promise.all([
     db
       .prepare(
-        `SELECT id, order_id, etapa, tipo, buenas, fin, reportado_por, client_created_at,
-                server_received_at, created_at, updated_at
+        `SELECT id, order_id, etapa, tipo, buenas, fin, plano, modelo, molde, reportado_por,
+                client_created_at, server_received_at, created_at, updated_at
          FROM stage_reports WHERE order_id = ? ORDER BY server_received_at, id`,
       )
       .bind(id)
-      .all<Record<string, unknown> & { fin: number }>(),
+      .all<
+        Record<string, unknown> & {
+          fin: number;
+          plano: number | null;
+          modelo: number | null;
+          molde: number | null;
+        }
+      >(),
     db
       .prepare(
         `SELECT i.id, i.order_id, i.etapa, i.tipo_id, i.cantidad, i.descripcion, i.estado, i.corrige_a,
@@ -261,9 +294,7 @@ export async function detalleOrdenProduccion(
       .bind(id, soloAutor)
       .all<Record<string, unknown> & { subido: number; incident_id: string }>(),
     db
-      .prepare(
-        `SELECT ${COLUMNAS_ORDEN_PRODUCCION} FROM mfg_orders WHERE parent_id = ? ORDER BY id`,
-      )
+      .prepare(`SELECT ${SELECT_ORDEN_PRODUCCION} FROM mfg_orders WHERE parent_id = ? ORDER BY id`)
       .bind(id)
       .all<OrdenProduccion>(),
     db
@@ -282,6 +313,9 @@ export async function detalleOrdenProduccion(
     reportes: reportes.results.map((r) => ({
       ...r,
       fin: r.fin === 1,
+      plano: r.plano === null ? null : r.plano === 1,
+      modelo: r.modelo === null ? null : r.modelo === 1,
+      molde: r.molde === null ? null : r.molde === 1,
     })) as DetalleOrdenProduccion['reportes'],
     novedades: novedades.results.map(({ tipo_exige_foto, ...n }) => {
       const suyas = fotos.results

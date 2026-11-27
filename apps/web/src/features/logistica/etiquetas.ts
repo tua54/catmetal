@@ -3,9 +3,13 @@
 
 import {
   etapasProductivasDeRuta,
-  RUTAS,
+  ETIQUETAS_FAMILIA,
+  FAMILIAS_MATERIAL,
+  RUTAS_BASE,
   type EstadoNovedadEtapa,
+  type FamiliaMaterial,
   type Ruta,
+  type RutaBase,
   type SaldoEtapaApi,
 } from '@catmetal/shared';
 import { NOMBRE_ETAPA } from '../produccion/etiquetas';
@@ -17,11 +21,20 @@ export function etiquetaRuta(ruta: Ruta): string {
     .join(' → ');
 }
 
-/** Las 7 rutas válidas como opciones de un select. */
-export const OPCIONES_RUTA: readonly { valor: Ruta; etiqueta: string }[] = RUTAS.map((ruta) => ({
-  valor: ruta,
-  etiqueta: etiquetaRuta(ruta),
-}));
+/**
+ * Las 7 rutas base como opciones de un select (v2.2): la etapa de Ingeniería es opcional y se elige
+ * aparte en cada orden (ADR 0048), así que no se duplican las opciones.
+ */
+export const OPCIONES_RUTA: readonly { valor: RutaBase; etiqueta: string }[] = RUTAS_BASE.map(
+  (ruta) => ({
+    valor: ruta,
+    etiqueta: etiquetaRuta(ruta),
+  }),
+);
+
+/** Las 6 familias de material (ADR 0046) como opciones de un select. */
+export const OPCIONES_FAMILIA: readonly { valor: FamiliaMaterial; etiqueta: string }[] =
+  FAMILIAS_MATERIAL.map((familia) => ({ valor: familia, etiqueta: ETIQUETAS_FAMILIA[familia] }));
 
 export const NOMBRE_ESTADO_NOVEDAD: Readonly<Record<EstadoNovedadEtapa, string>> = {
   pendiente: 'Pendiente',

@@ -9,7 +9,12 @@ import {
 import { Hono } from 'hono';
 import { contextoDesdeHono } from '../dominio/contexto';
 import { ejecutarPlan } from '../dominio/plan';
-import { crearProducto, editarProducto, listarProductos } from '../dominio/productos';
+import {
+  clasificarFamiliasProductos,
+  crearProducto,
+  editarProducto,
+  listarProductos,
+} from '../dominio/productos';
 import { autenticar, requierePermiso } from '../middleware/autenticar';
 import type { AppEnv } from '../tipos';
 import { validar } from '../validacion';
@@ -34,6 +39,16 @@ export function crearRutasProductos(): Hono<AppEnv> {
       return c.json(await ejecutarPlan(c.env.DB, plan), 201);
     },
   );
+
+  // v2.2 (ADR 0046): completa la familia de los productos sin familia con la regla automática.
+  rutas.post('/classify-families', requierePermiso('productos.gestionar'), async (c) => {
+    const plan = await clasificarFamiliasProductos(contextoDesdeHono(c));
+    const { clasificados } = await ejecutarPlan(c.env.DB, plan);
+    const pendiente = await c.env.DB.prepare(
+      'SELECT count(*) AS n FROM products WHERE familia IS NULL',
+    ).first<{ n: number }>();
+    return c.json({ clasificados, sin_familia: pendiente?.n ?? 0 });
+  });
 
   rutas.patch(
     '/:id',

@@ -55,7 +55,7 @@
   "vars": {
     "ENTORNO": "local",
     "ORIGENES_DEV": "http://localhost:5173,http://127.0.0.1:5173",
-    "VERSION_MINIMA_CLIENTE": "3",
+    "VERSION_MINIMA_CLIENTE": "4",
     "MODULO_CONSUMO": "false",
   },
 
@@ -121,7 +121,7 @@
         "ENTORNO": "staging",
         // Vacío: fuera de desarrollo solo se acepta el propio origen.
         "ORIGENES_DEV": "",
-        "VERSION_MINIMA_CLIENTE": "3",
+        "VERSION_MINIMA_CLIENTE": "4",
         "MODULO_CONSUMO": "false",
       },
       "secrets": {
@@ -173,7 +173,7 @@
       "vars": {
         "ENTORNO": "production",
         "ORIGENES_DEV": "",
-        "VERSION_MINIMA_CLIENTE": "3",
+        "VERSION_MINIMA_CLIENTE": "4",
         "MODULO_CONSUMO": "false",
       },
       "secrets": {

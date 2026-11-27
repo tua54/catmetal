@@ -29,9 +29,9 @@ export interface SesionApi {
 
 /**
  * Versión de contrato del cliente vigente (`VERSION_CLIENTE` de packages/shared): desde la v2 el
- * Worker exige `X-Version-Cliente` 3 o más (ADR 0031) y responde 426 a cualquier otra llamada.
+ * Worker exige `X-Version-Cliente` 4 o más (ADR 0031, ADR 0048) y responde 426 a cualquier otra llamada.
  */
-export const ENCABEZADO_VERSION = { 'X-Version-Cliente': '3' } as const;
+export const ENCABEZADO_VERSION = { 'X-Version-Cliente': '4' } as const;
 
 /** Encabezados de una mutación: el Worker exige `Origin` igual al origen de la petición (CSRF). */
 export const ENCABEZADOS_ORIGEN = { Origin: ORIGEN_E2E, ...ENCABEZADO_VERSION } as const;

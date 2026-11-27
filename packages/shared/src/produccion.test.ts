@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { RUTAS } from './dominio';
+import { RUTAS, RUTAS_BASE } from './dominio';
 import {
   codigoDeSuborden,
   conservaPiezas,
@@ -11,9 +11,13 @@ import {
   etapaEnRuta,
   etapaSiguiente,
   etapasProductivasDeRuta,
+  ingenieriaCompleta,
   novedadDetienePiezas,
   pasosDeRuta,
+  rutaConIngenieria,
+  rutaConIngenieriaOpcional,
   rutaDeSuborden,
+  rutaSinIngenieria,
   saldoDeEtapa,
   saldosConEstado,
   saldosDeOrden,
@@ -69,10 +73,14 @@ describe('rutas y etapas (ADR 0032)', () => {
     expect(sufijoDeRuta(COMPLETA, 'alistamiento')).toBe('alistamiento');
     expect(sufijoDeRuta('fundicion,alistamiento', 'alistamiento')).toBe('alistamiento');
     expect(() => sufijoDeRuta('fundicion', 'mecanizado')).toThrow(RangeError);
-    // Todo sufijo es una de las 7 rutas válidas.
+    // Todo sufijo desde una etapa de piezas es una de las 7 rutas base (nunca lleva Ingeniería).
     for (const ruta of RUTAS) {
       for (const etapa of etapasProductivasDeRuta(ruta)) {
-        expect(esRuta(sufijoDeRuta(ruta, etapa))).toBe(true);
+        if (etapa === 'ingenieria') {
+          expect(() => sufijoDeRuta(ruta, etapa)).toThrow(RangeError);
+        } else {
+          expect(RUTAS_BASE).toContain(sufijoDeRuta(ruta, etapa));
+        }
       }
     }
   });
@@ -304,5 +312,119 @@ describe('v2.1 · A1: en_suborden y estado derivado (saldosConEstado)', () => {
     ];
     const saldos = saldosConEstado(ruta, 1000, parcial, []);
     expect(saldos[1]?.estado).toBe('en_proceso');
+  });
+});
+
+describe('etapa de Ingeniería (v2.2, ADR 0048)', () => {
+  const CON_ING = 'ingenieria,fundicion,mecanizado' as const;
+  const reporte = (
+    etapa: EventoReporte['etapa'],
+    tipo: EventoReporte['tipo'],
+    buenas = 0,
+    fin = false,
+  ) => ({ etapa, tipo, buenas, fin }) satisfies EventoReporte;
+
+  it('es la primera etapa de la ruta y la recepción sigue al final', () => {
+    expect(pasosDeRuta(CON_ING)).toEqual(['ingenieria', 'fundicion', 'mecanizado', 'recepcion']);
+    expect(etapaAnterior(CON_ING, 'ingenieria')).toBeNull();
+    expect(etapaAnterior(CON_ING, 'fundicion')).toBe('ingenieria');
+    expect(etapaSiguiente(CON_ING, 'ingenieria')).toBe('fundicion');
+    expect(esEtapaProductiva('ingenieria')).toBe(true);
+    for (const ruta of RUTAS) {
+      expect(esRuta(ruta)).toBe(true);
+      expect(rutaConIngenieria(ruta)).toBe(ruta.startsWith('ingenieria'));
+    }
+    expect(esRuta('ingenieria')).toBe(false);
+  });
+
+  it('rutaSinIngenieria y rutaConIngenieriaOpcional convierten entre las 7 rutas base y las 7 con Ingeniería', () => {
+    for (const base of RUTAS_BASE) {
+      expect(rutaSinIngenieria(base)).toBe(base);
+      expect(rutaSinIngenieria(rutaConIngenieriaOpcional(base, true))).toBe(base);
+      expect(rutaConIngenieriaOpcional(base, true)).toBe(`ingenieria,${base}`);
+      expect(rutaConIngenieriaOpcional(rutaConIngenieriaOpcional(base, true), true)).toBe(
+        `ingenieria,${base}`,
+      );
+      expect(rutaConIngenieriaOpcional(rutaConIngenieriaOpcional(base, true), false)).toBe(base);
+    }
+    // Una ruta que no existe no se normaliza en silencio.
+    expect(() => rutaSinIngenieria('ingenieria' as never)).toThrow(RangeError);
+  });
+
+  it('no cuenta piezas: sin terminar entrega 0 y la siguiente etapa no tiene entradas', () => {
+    const saldos = saldosDeOrden(CON_ING, 100, [reporte('ingenieria', 'inicio')], []);
+    expect(saldos.map((s) => [s.etapa, s.entradas, s.buenas, s.en_proceso])).toEqual([
+      ['ingenieria', 100, 0, 100],
+      ['fundicion', 0, 0, 0],
+      ['mecanizado', 0, 0, 0],
+      ['recepcion', 0, 0, 0],
+    ]);
+  });
+
+  it('al terminar pasa la cantidad completa de la orden a la siguiente etapa', () => {
+    const reportes = [reporte('ingenieria', 'inicio'), reporte('ingenieria', 'avance', 0, true)];
+    const saldos = saldosDeOrden(CON_ING, 100, reportes, []);
+    expect(saldos.map((s) => [s.etapa, s.entradas, s.buenas, s.en_proceso])).toEqual([
+      ['ingenieria', 100, 100, 0],
+      ['fundicion', 100, 0, 100],
+      ['mecanizado', 0, 0, 0],
+      ['recepcion', 0, 0, 0],
+    ]);
+    expect(conservaPiezas(saldos)).toBe(true);
+    // El estado derivado: Ingeniería terminada y la siguiente aún sin iniciar.
+    const conEstado = saldosConEstado(CON_ING, 100, reportes, []);
+    expect(conEstado.map((s) => s.estado)).toEqual([
+      'terminada',
+      'pendiente',
+      'pendiente',
+      'pendiente',
+    ]);
+  });
+
+  it('un avance sin fin no entrega nada aunque marque elementos', () => {
+    const reportes = [reporte('ingenieria', 'inicio'), reporte('ingenieria', 'avance', 0, false)];
+    const saldos = saldosDeOrden(CON_ING, 100, reportes, []);
+    expect(saldos[1]?.entradas).toBe(0);
+    expect(saldosConEstado(CON_ING, 100, reportes, [])[0]?.estado).toBe('en_proceso');
+  });
+
+  it('una novedad informativa de Ingeniería no cambia el saldo', () => {
+    const novedad: EventoNovedad = {
+      id: 'n1',
+      etapa: 'ingenieria',
+      cantidad: 0,
+      estado: 'pendiente',
+      corrige_a: null,
+    };
+    const saldos = saldosDeOrden(CON_ING, 100, [reporte('ingenieria', 'inicio')], [novedad]);
+    expect(saldos[0]).toMatchObject({ entradas: 100, buenas: 0, detenidas: 0, en_proceso: 100 });
+  });
+
+  it('las subórdenes nunca incluyen Ingeniería, ni al reponer desde el inicio ni desde la recepción', () => {
+    const base = { rutaPadre: 'fundicion,mecanizado', rutaRaiz: CON_ING } as const;
+    expect(rutaDeSuborden({ ...base, etapa: 'fundicion', reponerDesdeInicio: true })).toBe(
+      'fundicion,mecanizado',
+    );
+    expect(rutaDeSuborden({ ...base, etapa: 'recepcion', reponerDesdeInicio: false })).toBe(
+      'fundicion,mecanizado',
+    );
+    expect(rutaDeSuborden({ ...base, etapa: 'mecanizado', reponerDesdeInicio: false })).toBe(
+      'mecanizado',
+    );
+    // Reproceso desde una etapa de una orden que sí tenía Ingeniería: el sufijo empieza en esa etapa.
+    expect(
+      rutaDeSuborden({
+        rutaPadre: CON_ING,
+        rutaRaiz: CON_ING,
+        etapa: 'fundicion',
+        reponerDesdeInicio: false,
+      }),
+    ).toBe('fundicion,mecanizado');
+  });
+
+  it('se termina solo con el plano, el modelo y el molde marcados', () => {
+    expect(ingenieriaCompleta({ plano: true, modelo: true, molde: true })).toBe(true);
+    expect(ingenieriaCompleta({ plano: true, modelo: true, molde: false })).toBe(false);
+    expect(ingenieriaCompleta({ plano: false, modelo: false, molde: false })).toBe(false);
   });
 });

@@ -2,7 +2,9 @@
 // Producción por etapas (v2, F4.1):
 export { CorregirNovedadPage } from './CorregirNovedadPage';
 export { NovedadEtapaPage } from './NovedadEtapaPage';
+export { RegistrarColadaPage } from './RegistrarColadaPage';
 export { RegistrarEtapaPage } from './RegistrarEtapaPage';
+export { RegistrarIngenieriaPage } from './RegistrarIngenieriaPage';
 export { SupervisorLayout } from './SupervisorLayout';
 export { TableroPlantaPage } from './TableroPlantaPage';
 export { TiposNovedadPage } from './TiposNovedadPage';

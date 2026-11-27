@@ -74,7 +74,9 @@ export type TablaMutable =
   | 'validaciones'
   // Producción por etapas (v2, ADR 0034): entidades que crean las mutaciones de planta.
   | 'reportes_etapa'
-  | 'novedades_etapa';
+  | 'novedades_etapa'
+  // v2.2 (ADR 0045): la colada es una mutación de planta más.
+  | 'coladas';
 
 // ---------------------------------------------------------------------------------------------
 // Outbox
@@ -450,6 +452,7 @@ export const ACCIONES_TRAZABILIDAD = [
   'etapa.registrada',
   'novedad_etapa.registrada',
   'novedad_etapa.corregida',
+  'colada.registrada',
   'foto.descartada',
 ] as const;
 export type AccionTrazabilidad = (typeof ACCIONES_TRAZABILIDAD)[number];

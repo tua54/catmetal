@@ -44,6 +44,8 @@ const NOMBRE_MUTACION: Readonly<Record<MutacionOutbox['tipo'], string>> = {
   'etapa.reportar': 'Reporte de etapa',
   'novedad_etapa.crear': 'Novedad de etapa',
   'novedad_etapa.corregir': 'Corrección de novedad de etapa',
+  // v2.2 (ADR 0045)
+  'colada.registrar': 'Colada',
 };
 
 /** Mensaje en español de un error de sync: el del contrato si el código es conocido. */

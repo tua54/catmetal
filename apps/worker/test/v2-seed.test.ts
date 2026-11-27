@@ -117,11 +117,14 @@ describe('seed v2 (F1.4)', () => {
     expect(seed.conteos).toMatchObject({
       products: 30,
       incident_types: 6,
-      mfg_orders: 4,
-      stage_incidents: 1,
-      purchase_orders: 1,
-      purchase_order_lines: 1,
+      mfg_orders: 6,
+      stage_incidents: 2,
+      purchase_orders: 3,
+      purchase_order_lines: 3,
       po_allocations: 1,
+      // v2.2: coladas con varias órdenes por colada y varias coladas por orden.
+      heats: 5,
+      heat_orders: 7,
     });
 
     // Orden principal: 1000 bujes, ruta completa, 100 rechazadas en mecanizado.
@@ -160,7 +163,7 @@ describe('seed v2 (F1.4)', () => {
       parent_id: principal!.id,
     });
     const novedad = await fila<{ estado: string; decidida_por: string }>(
-      'SELECT estado, decidida_por FROM stage_incidents',
+      "SELECT estado, decidida_por FROM stage_incidents WHERE etapa = 'mecanizado'",
     );
     expect(novedad).toEqual({ estado: 'aprobada', decidida_por: USUARIOS_SEED.admin });
 
@@ -171,7 +174,8 @@ describe('seed v2 (F1.4)', () => {
     expect(corta).toMatchObject({ estado: 'cerrada', ruta: 'fundicion,alistamiento' });
     expect(corta!.cerrada_at).not.toBeNull();
     const compra = await fila<{ pdf_subido: number; pdf_sha256: string; pdf_storage_key: string }>(
-      'SELECT pdf_subido, pdf_sha256, pdf_storage_key FROM purchase_orders',
+      'SELECT pdf_subido, pdf_sha256, pdf_storage_key FROM purchase_orders WHERE id = ?',
+      seed.ids.compra,
     );
     expect(compra).toEqual({
       pdf_subido: 1,
@@ -183,15 +187,90 @@ describe('seed v2 (F1.4)', () => {
     );
     expect(asignado!.total).toBe(200);
 
-    // Orden nueva sin reportes.
-    const nueva = await fila<{ n: number }>(
-      "SELECT count(*) AS n FROM stage_reports r JOIN mfg_orders o ON o.id = r.order_id WHERE o.codigo = 'OP-2026-1002'",
+    // v2.2 (ADR 0048): la orden con Ingeniería la terminó (plano, modelo y molde), pasó la cantidad
+    // completa a fundición y esta ya empezó.
+    const ing = await todas<{
+      etapa: string;
+      entradas: number;
+      buenas: number;
+      en_proceso: number;
+    }>(
+      "SELECT b.etapa, b.entradas, b.buenas, b.en_proceso FROM stage_balance b JOIN mfg_orders o ON o.id = b.order_id WHERE o.codigo = 'OP-2026-1003' ORDER BY b.posicion",
     );
-    expect(nueva!.n).toBe(0);
+    expect(ing).toEqual([
+      { etapa: 'ingenieria', entradas: 100, buenas: 100, en_proceso: 0 },
+      { etapa: 'fundicion', entradas: 100, buenas: 40, en_proceso: 60 },
+      { etapa: 'mecanizado', entradas: 40, buenas: 0, en_proceso: 40 },
+      { etapa: 'recepcion', entradas: 0, buenas: 0, en_proceso: 0 },
+    ]);
+    const elementos = await todas<{ fin: number; plano: number; modelo: number; molde: number }>(
+      "SELECT r.fin, r.plano, r.modelo, r.molde FROM stage_reports r JOIN mfg_orders o ON o.id = r.order_id WHERE o.codigo = 'OP-2026-1003' AND r.etapa = 'ingenieria' AND r.tipo = 'avance' ORDER BY r.rowid",
+    );
+    expect(elementos).toEqual([
+      { fin: 0, plano: 1, modelo: 1, molde: 0 },
+      { fin: 1, plano: 1, modelo: 1, molde: 1 },
+    ]);
+
+    // Rechazo aprobado en fundición: la suborden arranca en fundición (pérdida) y hereda el cliente.
+    const suborden2 = await fila<{ ruta: string; purchase_order_id: string; cantidad: number }>(
+      "SELECT ruta, purchase_order_id, cantidad FROM mfg_orders WHERE codigo = 'OP-2026-1002-S1'",
+    );
+    expect(suborden2).toEqual({
+      ruta: 'fundicion,mecanizado',
+      purchase_order_id: seed.ids.compras[2],
+      cantidad: 30,
+    });
+
+    // Cada orden se fabrica para una orden de compra (cliente); la suborden hereda el de su padre.
+    const clientes = await todas<{ codigo: string; cliente: string }>(
+      'SELECT o.codigo, po.cliente FROM mfg_orders o JOIN purchase_orders po ON po.id = o.purchase_order_id ORDER BY o.codigo',
+    );
+    expect(clientes.map((c) => c.codigo)).toEqual([
+      'OP-2026-1000',
+      'OP-2026-1000-S1',
+      'OP-2026-1001',
+      'OP-2026-1002',
+      'OP-2026-1002-S1',
+      'OP-2026-1003',
+    ]);
+    expect(clientes.find((c) => c.codigo === 'OP-2026-1000-S1')?.cliente).toBe(
+      'Fundiciones del Valle S.A.S.',
+    );
+
+    // Coladas: bruto = chatarra + retorno + aleaciones; neto = piezas × peso; neto ≤ bruto;
+    // varias órdenes por colada y varias coladas por orden.
+    const coladas = await todas<{
+      id: string;
+      familia: string;
+      bruto: number;
+      neto: number;
+      ordenes: number;
+    }>(
+      `SELECT h.id, h.familia, h.chatarra_kg + h.retorno_kg + h.aleaciones_kg AS bruto,
+         sum(x.piezas * o.producto_peso_kg) AS neto, count(*) AS ordenes
+       FROM heats h JOIN heat_orders x ON x.heat_id = h.id JOIN mfg_orders o ON o.id = x.order_id
+       GROUP BY h.id ORDER BY h.fecha_hora`,
+    );
+    expect(coladas).toHaveLength(5);
+    for (const c of coladas) {
+      expect(c.neto).toBeLessThanOrEqual(c.bruto);
+      expect(c.neto / c.bruto).toBeGreaterThan(0.3);
+      expect(c.neto / c.bruto).toBeLessThan(0.95);
+    }
+    expect(coladas.some((c) => c.ordenes > 1)).toBe(true);
+    const variasColadas = await fila<{ n: number }>(
+      'SELECT count(*) AS n FROM (SELECT order_id FROM heat_orders GROUP BY order_id HAVING count(*) > 1)',
+    );
+    expect(variasColadas!.n).toBeGreaterThanOrEqual(2);
+    // Cada colada es de la familia de los productos de sus órdenes.
+    const incoherentes = await fila<{ n: number }>(
+      'SELECT count(*) AS n FROM heat_orders x JOIN heats h ON h.id = x.heat_id JOIN mfg_orders o ON o.id = x.order_id JOIN products p ON p.id = o.product_id WHERE p.familia IS NOT h.familia',
+    );
+    expect(incoherentes!.n).toBe(0);
 
     // Cada fila de negocio del seed lleva su auditoría, con el estado final de la fila.
     const auditoria = await fila<{ n: number }>(
-      "SELECT count(*) AS n FROM audit_log WHERE accion = 'seed' AND entidad IN ('products', 'incident_types', 'mfg_orders', 'stage_reports', 'stage_incidents', 'purchase_orders', 'purchase_order_lines', 'po_allocations') AND id LIKE '019a3000-0030-%'",
+      "SELECT count(*) AS n FROM audit_log WHERE accion = 'seed' AND entidad IN ('products', 'incident_types', 'mfg_orders', 'stage_reports', 'stage_incidents', 'heats', 'heat_orders', 'purchase_orders', 'purchase_order_lines', 'po_allocations') AND id LIKE '019a3000-0030-%'",
     );
     expect(auditoria!.n).toBe(seed.auditoria);
     const auditoriaCorta = await fila<{ datos_despues: string }>(

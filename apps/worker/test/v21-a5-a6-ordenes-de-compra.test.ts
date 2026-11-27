@@ -17,10 +17,12 @@ import {
   producir,
   recibir,
 } from './v2-helpers';
+import { PDF_PRUEBA, subirPdfPrueba } from './v2-pdf';
 
 let a: Actores;
 let p: Producto;
-const PDF = { tamano_bytes: 1000, sha256: 'a'.repeat(64) };
+// v2.2 (B5): el PDF de las órdenes de compra de estas pruebas es real y se sube al crearlas.
+const PDF = PDF_PRUEBA.meta;
 
 beforeAll(async () => {
   a = await crearActores();
@@ -52,7 +54,9 @@ async function crearOc(lineas: number[], extra: Record<string, unknown> = {}) {
     },
   });
   expect(r.status).toBe(201);
-  return r.json<DetalleOrdenCompra>();
+  const creada = await r.json<DetalleOrdenCompra>();
+  await subirPdfPrueba(a.coordinador.token, creada.orden_compra.id);
+  return detalleOc(creada.orden_compra.id);
 }
 
 async function detalleOc(id: string) {
@@ -175,8 +179,9 @@ describe('A5 · cierre automático de la orden de compra', () => {
       })
     ).json<ListaOrdenesCompra>();
     expect(parciales.ordenes_compra.map((x) => x.id)).not.toContain(oc.orden_compra.id);
-    const ind = await (
-      await api('/indicators', { token: a.coordinador.token })
+    const ind = await // v2.2 (B4): los indicadores son solo del administrador.
+    (
+      await api('/indicators', { token: a.admin.token })
     ).json<{
       avance_ordenes_compra: { orden_compra_id: string; estado: string }[];
     }>();
@@ -228,6 +233,56 @@ describe('A5 · cierre automático de la orden de compra', () => {
         .bind(ahora, oc.orden_compra.id)
         .run(),
     ).rejects.toThrow(/ORDEN_COMPRA_INCOMPLETA/);
+  });
+});
+
+describe('B5 · el PDF debe estar subido (no solo declarado) para asignar', () => {
+  it('con el PDF declarado y sin subir no admite asignaciones; al subirlo, sí', async () => {
+    const o = await ordenRecibida(40);
+    // Se crea con el PDF declarado, pero la subida de los bytes todavía no ocurrió.
+    const r = await api('/purchase-orders', {
+      token: a.coordinador.token,
+      body: {
+        numero: `OC-B5-${uuidv7().slice(-10)}`,
+        cliente: 'CLI-B5',
+        fecha: '2027-08-01',
+        lineas: [{ product_id: p.id, descripcion: 'Buje', cantidad: 40 }],
+        pdf: PDF_PRUEBA.meta,
+      },
+    });
+    expect(r.status).toBe(201);
+    const creada = await r.json<DetalleOrdenCompra>();
+    expect(creada.orden_compra).toMatchObject({ pdf_subido: false, falta_pdf: true });
+    const id = creada.orden_compra.id;
+    const linea = creada.lineas[0]!.id;
+
+    const seq0 = await ultimoSeq();
+    const bloqueada = await asignar(a, linea, o.id, 10);
+    await esperarError(bloqueada, 409, 'ORDEN_COMPRA_SIN_PDF');
+    expect(await auditoriaDesde(seq0)).toHaveLength(0);
+    // Tampoco por SQL directo: lo exige el trigger.
+    await expect(
+      env.DB.prepare(
+        `INSERT INTO po_allocations (id, line_id, order_id, cantidad, asignada_por, created_at, updated_at)
+         VALUES (?, ?, ?, 10, ?, ?, ?)`,
+      )
+        .bind(
+          uuidv7(),
+          linea,
+          o.id,
+          a.coordinador.usuario.id,
+          new Date().toISOString(),
+          new Date().toISOString(),
+        )
+        .run(),
+    ).rejects.toThrow(/ORDEN_COMPRA_SIN_PDF/);
+
+    await subirPdfPrueba(a.coordinador.token, id);
+    expect((await detalleOc(id)).orden_compra).toMatchObject({
+      pdf_subido: true,
+      falta_pdf: false,
+    });
+    expect((await asignar(a, linea, o.id, 10)).status).toBe(201);
   });
 });
 
@@ -326,7 +381,12 @@ describe('A6 · PDF obligatorio en la orden de compra', () => {
     const seq = await ultimoSeq();
     const r = await api(`/purchase-orders/${id}/pdf`, { token: a.coordinador.token, body: PDF });
     expect(r.status).toBe(201);
-    expect(await r.json()).toMatchObject({ falta_pdf: false, pdf_tamano_bytes: 1000 });
+    // v2.2 (B5): declarado, pero falta subir los bytes para que admita asignaciones.
+    expect(await r.json()).toMatchObject({
+      falta_pdf: true,
+      pdf_subido: false,
+      pdf_tamano_bytes: PDF.tamano_bytes,
+    });
     expect((await auditoriaDesde(seq)).map((f) => f.accion)).toEqual(['orden_compra.adjuntar_pdf']);
     // Mismo PDF: idempotente (sin escribir). Otro distinto: conflicto.
     const seq2 = await ultimoSeq();
@@ -342,6 +402,9 @@ describe('A6 · PDF obligatorio en la orden de compra', () => {
       409,
       'CONFLICTO',
     );
+    // Con el PDF declarado todavía no admite asignaciones (B5): primero se suben los bytes.
+    await esperarError(await asignar(a, linea, o.id, 10), 409, 'ORDEN_COMPRA_SIN_PDF');
+    await subirPdfPrueba(a.coordinador.token, id);
     expect((await asignar(a, linea, o.id, 10)).status).toBe(201);
     expect((await detalleOc(id)).orden_compra.estado).toBe('parcial');
   });

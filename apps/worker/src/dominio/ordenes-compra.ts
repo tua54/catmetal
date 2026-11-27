@@ -42,7 +42,7 @@ export const COLUMNAS_ORDEN_COMPRA = `po.id, po.numero, po.cliente, po.fecha, po
 type FilaOrdenCompra = Omit<OrdenCompra, 'pdf_subido' | 'falta_pdf'> & { pdf_subido: number };
 
 export function ordenCompraDe(fila: FilaOrdenCompra): OrdenCompra {
-  return { ...fila, pdf_subido: fila.pdf_subido === 1, falta_pdf: fila.pdf_tamano_bytes === null };
+  return { ...fila, pdf_subido: fila.pdf_subido === 1, falta_pdf: fila.pdf_subido !== 1 };
 }
 
 /** Condición SQL: todas las líneas de la orden de compra `?1` tienen asignada la cantidad pedida. */
@@ -146,7 +146,8 @@ export async function crearOrdenCompra(
     pdf_subido_at: null,
     estado: 'abierta',
     cerrada_at: null,
-    falta_pdf: false,
+    // v2.2 (B5): el PDF cuenta cuando está efectivamente subido, no solo declarado.
+    falta_pdf: true,
     created_at: ctx.ahora,
     updated_at: ctx.ahora,
   };
@@ -259,8 +260,8 @@ export async function listarOrdenesCompra(
        WHERE po.id > ?1 AND (?2 IS NULL OR po.cliente = ?2)
          AND (?3 IS NULL OR upper(po.numero) LIKE ?3 ESCAPE '\\' OR upper(po.cliente) LIKE ?3 ESCAPE '\\')
          AND (?5 IS NULL OR (${ESTADO_VISIBLE}) = ?5)
-         AND (?6 IS NULL OR (?6 = 1 AND po.pdf_storage_key IS NULL)
-              OR (?6 = 0 AND po.pdf_storage_key IS NOT NULL))
+         AND (?6 IS NULL OR (?6 = 1 AND po.pdf_subido = 0)
+              OR (?6 = 0 AND po.pdf_subido = 1))
        ORDER BY po.id LIMIT ?4`,
     )
     .bind(
@@ -340,7 +341,7 @@ export async function crearAsignacion(
   const [linea, orden] = await Promise.all([
     ctx.db
       .prepare(
-        `SELECT l.id, l.purchase_order_id, po.estado, po.pdf_storage_key
+        `SELECT l.id, l.purchase_order_id, po.estado, po.pdf_subido
          FROM purchase_order_lines AS l JOIN purchase_orders AS po ON po.id = l.purchase_order_id
          WHERE l.id = ?`,
       )
@@ -349,7 +350,7 @@ export async function crearAsignacion(
         id: string;
         purchase_order_id: string;
         estado: 'abierta' | 'cerrada';
-        pdf_storage_key: string | null;
+        pdf_subido: number;
       }>(),
     ctx.db.prepare('SELECT id FROM mfg_orders WHERE id = ?').bind(entrada.order_id).first(),
   ]);
@@ -359,8 +360,9 @@ export async function crearAsignacion(
   if (orden === null) {
     throw new ErrorApi('NO_ENCONTRADO', { campo: 'order_id' });
   }
-  // v2.1 (A6, A5): sin PDF o cerrada no admite asignaciones (también lo exige el trigger de la 0014).
-  if (linea.pdf_storage_key === null) {
+  // v2.1 (A6, A5) y v2.2 (B5, ADR 0050): sin el PDF subido o cerrada no admite asignaciones (también lo
+  // exige el trigger de la 0015).
+  if (linea.pdf_subido !== 1) {
     throw new ErrorApi('ORDEN_COMPRA_SIN_PDF');
   }
   if (linea.estado === 'cerrada') {

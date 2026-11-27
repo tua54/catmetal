@@ -7,6 +7,7 @@ export type OrdenTablero = TableroPlanta['ordenes'][number];
 export type SaldoTablero = OrdenTablero['saldos'][number];
 
 export const NOMBRE_ETAPA: Readonly<Record<Etapa, string>> = {
+  ingenieria: 'Ingeniería',
   fundicion: 'Fundición',
   mecanizado: 'Mecanizado',
   alistamiento: 'Alistamiento',

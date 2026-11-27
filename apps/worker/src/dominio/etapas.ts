@@ -49,15 +49,63 @@ export function claveFotoNovedadEtapa(orderId: string, fotoId: string): string {
   return `novedades-etapa/${orderId}/${fotoId}`;
 }
 
-interface FilaReporte extends Omit<ReporteEtapa, 'fin'> {
+interface FilaReporte extends Omit<ReporteEtapa, 'fin' | 'plano' | 'modelo' | 'molde'> {
   fin: number;
+  plano: number | null;
+  modelo: number | null;
+  molde: number | null;
 }
 
 const COLUMNAS_REPORTE =
-  'id, order_id, etapa, tipo, buenas, fin, reportado_por, client_created_at, server_received_at, created_at, updated_at';
+  'id, order_id, etapa, tipo, buenas, fin, plano, modelo, molde, reportado_por, client_created_at, server_received_at, created_at, updated_at';
+
+const aBooleano = (valor: number | null): boolean | null => (valor === null ? null : valor === 1);
 
 function reporteDe(fila: FilaReporte): ReporteEtapa {
-  return { ...fila, fin: fila.fin === 1 };
+  return {
+    ...fila,
+    fin: fila.fin === 1,
+    plano: aBooleano(fila.plano),
+    modelo: aBooleano(fila.modelo),
+    molde: aBooleano(fila.molde),
+  };
+}
+
+const aEntero = (valor: boolean | null): number | null => (valor === null ? null : valor ? 1 : 0);
+
+/**
+ * Elemento de Ingeniería (ADR 0048) de un reporte: `null` fuera de Ingeniería y en el `inicio`; en un
+ * avance de Ingeniería, lo marcado (por omisión, sin marcar).
+ */
+function elementoDe(
+  entrada: Pick<DatosReporte, 'etapa' | 'tipo' | 'plano' | 'modelo' | 'molde'>,
+  elemento: 'plano' | 'modelo' | 'molde',
+): boolean | null {
+  if (entrada.etapa !== 'ingenieria' || entrada.tipo !== 'avance') {
+    return null;
+  }
+  return entrada[elemento] ?? false;
+}
+
+/**
+ * Ingeniería no cuenta piezas y no se termina sin plano, modelo y molde (ADR 0048). Los esquemas del
+ * contrato ya lo exigen; aquí se repite para los llamadores que no pasan por ellos y, por trigger, en
+ * la base.
+ */
+function exigirReglasDeIngenieria(entrada: DatosReporte): void {
+  if (entrada.etapa !== 'ingenieria') {
+    return;
+  }
+  if (entrada.buenas !== 0 || (entrada.novedad !== undefined && entrada.novedad.cantidad !== 0)) {
+    throw new ErrorApi('INGENIERIA_SIN_PIEZAS');
+  }
+  if (
+    entrada.tipo === 'avance' &&
+    entrada.fin &&
+    !(elementoDe(entrada, 'plano') && elementoDe(entrada, 'modelo') && elementoDe(entrada, 'molde'))
+  ) {
+    throw new ErrorApi('INGENIERIA_INCOMPLETA');
+  }
 }
 
 /** Permiso para registrar una novedad suelta según la etapa (AR-12). */
@@ -255,6 +303,10 @@ interface DatosReporte {
   tipo: ReportarEtapa['tipo'];
   buenas: number;
   fin: boolean;
+  /** Solo Ingeniería (ADR 0048): elementos listos en este avance. */
+  plano?: boolean | undefined;
+  modelo?: boolean | undefined;
+  molde?: boolean | undefined;
   novedad?: NovedadDeEntrada | undefined;
   client_created_at: string;
 }
@@ -324,6 +376,9 @@ async function planReporte(
       previo.tipo === entrada.tipo &&
       previo.buenas === entrada.buenas &&
       (previo.fin === 1) === entrada.fin &&
+      aBooleano(previo.plano) === elementoDe(entrada, 'plano') &&
+      aBooleano(previo.modelo) === elementoDe(entrada, 'modelo') &&
+      aBooleano(previo.molde) === elementoDe(entrada, 'molde') &&
       previo.reportado_por === ctx.actor.id;
     if (!igual) {
       throw new ErrorApi('ID_DUPLICADO', { entidad: 'stage_reports', campos: ['id'] });
@@ -349,6 +404,7 @@ async function planReporte(
   if (!etapaEnRuta(orden.ruta, entrada.etapa)) {
     throw new ErrorApi('ETAPA_FUERA_DE_RUTA', { etapa: entrada.etapa, ruta: orden.ruta });
   }
+  exigirReglasDeIngenieria(entrada);
   const tipo =
     entrada.novedad === undefined ? null : await tipoDeNovedad(ctx.db, entrada.novedad.tipo_id);
   if (entrada.novedad !== undefined) {
@@ -364,6 +420,9 @@ async function planReporte(
     tipo: entrada.tipo,
     buenas: entrada.buenas,
     fin: entrada.fin,
+    plano: elementoDe(entrada, 'plano'),
+    modelo: elementoDe(entrada, 'modelo'),
+    molde: elementoDe(entrada, 'molde'),
     reportado_por: ctx.actor.id,
     client_created_at: entrada.client_created_at,
     server_received_at: ctx.ahora,
@@ -374,7 +433,7 @@ async function planReporte(
     ctx.db
       .prepare(
         `INSERT INTO stage_reports (${COLUMNAS_REPORTE}, escritura_id)
-         VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
+         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
       )
       .bind(
         reporte.id,
@@ -383,6 +442,9 @@ async function planReporte(
         reporte.tipo,
         reporte.buenas,
         reporte.fin ? 1 : 0,
+        aEntero(reporte.plano),
+        aEntero(reporte.modelo),
+        aEntero(reporte.molde),
         reporte.reportado_por,
         reporte.client_created_at,
         reporte.server_received_at,
@@ -446,6 +508,9 @@ export async function crearNovedadEtapa(
   entrada: CrearNovedadEtapa,
 ): Promise<PlanDeEscritura<NovedadEtapa>> {
   exigirPermisoNovedad(ctx, entrada.etapa);
+  if (entrada.etapa === 'ingenieria' && entrada.cantidad !== 0) {
+    throw new ErrorApi('INGENIERIA_SIN_PIEZAS');
+  }
   const orden = await exigirOrdenAbierta(ctx, orderId);
   if (!etapaEnRuta(orden.ruta, entrada.etapa)) {
     throw new ErrorApi('ETAPA_FUERA_DE_RUTA', { etapa: entrada.etapa, ruta: orden.ruta });
@@ -552,10 +617,10 @@ function planNovedad(
  * está registrado, se responde como un reintento (ADR 0034, AR-10a). Cualquier otro caso conserva
  * el error original.
  */
-export async function ejecutarReporteIdempotente(
+export async function ejecutarReporteIdempotente<R>(
   ctx: Contexto,
-  planear: () => Promise<PlanDeEscritura<ResultadoReporte>>,
-): Promise<ResultadoReporte> {
+  planear: () => Promise<PlanDeEscritura<R>>,
+): Promise<R> {
   try {
     return await ejecutarPlan(ctx.db, await planear());
   } catch (error) {

@@ -25,12 +25,14 @@ import {
   ESTADOS_ORDEN_PRODUCCION,
   ETAPAS,
   ETAPAS_PRODUCTIVAS,
+  FAMILIAS_MATERIAL,
   MAX_EVIDENCIA_BYTES,
   MAX_PDF_ORDEN_COMPRA_BYTES,
   MIMES_EVIDENCIA,
   RESULTADOS_MUTACION,
   ROLES,
   RUTAS,
+  RUTAS_BASE,
   TIPOS_NOVEDAD,
   TIPOS_REPORTE_ETAPA,
   UNIDADES,
@@ -582,7 +584,10 @@ function sha256Hex(nombre: string, opcional = false): SQL {
   return sql.raw(opcional ? `${c} IS NULL OR (${condicion})` : condicion);
 }
 
-/** Catálogo fijo de las 7 rutas y sus pasos, más `recepcion` al final (ADR 0032). Inmutable. */
+/**
+ * Catálogo fijo de las 14 rutas (7 base y 7 con Ingeniería, ADR 0048) y sus pasos, más `recepcion` al
+ * final (ADR 0032). Inmutable.
+ */
 export const route_steps = sqliteTable(
   'route_steps',
   {
@@ -621,7 +626,12 @@ export const products = sqliteTable(
     /** Kilogramos por pieza; NULL si no se conoce. */
     peso_kg: real('peso_kg'),
     /** Ruta que propone el formulario de la orden (no la impone). */
-    ruta_habitual: text('ruta_habitual', { enum: RUTAS }),
+    ruta_habitual: text('ruta_habitual', { enum: RUTAS_BASE }),
+    /**
+     * v2.2 (ADR 0046): familia de material; NULL = sin familia. Su CHECK es de columna (sin nombre):
+     * lo agregó la migración 0015 con `ALTER TABLE … ADD COLUMN`, igual que `purchase_orders.estado`.
+     */
+    familia: text('familia', { enum: FAMILIAS_MATERIAL }),
     activo: integer('activo', { mode: 'boolean' }).notNull().default(true),
     version: integer('version').notNull().default(1),
     creado_por: text('creado_por')
@@ -642,7 +652,7 @@ export const products = sqliteTable(
     check('products_peso_positivo', sql`peso_kg IS NULL OR peso_kg > 0`),
     check(
       'products_ruta_habitual_valida',
-      sql.raw(`ruta_habitual IS NULL OR ${listaSql('ruta_habitual', RUTAS)}`),
+      sql.raw(`ruta_habitual IS NULL OR ${listaSql('ruta_habitual', RUTAS_BASE)}`),
     ),
     check('products_activo_booleano', booleano('activo')),
     check('products_version_positiva', piezas('version', 1)),
@@ -721,6 +731,11 @@ export const mfg_orders = sqliteTable(
      * puede reportar cualquier etapa (R3). Cada cambio queda auditado.
      */
     responsable_id: text('responsable_id').references(() => users.id),
+    /**
+     * v2.2 (ADR 0047): orden de compra (y por tanto cliente) para la que se fabrica; NULL = sin
+     * cliente. Las subórdenes lo heredan; cambiarlo es una corrección auditada.
+     */
+    purchase_order_id: text('purchase_order_id').references(() => purchase_orders.id),
     version: integer('version').notNull().default(1),
     correccion_id: text('correccion_id'),
     ...marcasDeTiempo(),
@@ -729,6 +744,7 @@ export const mfg_orders = sqliteTable(
   (t) => [
     uniqueIndex('mfg_orders_codigo_unico').on(t.codigo),
     index('mfg_orders_responsable_id').on(t.responsable_id),
+    index('mfg_orders_purchase_order_id').on(t.purchase_order_id),
     uniqueIndex('mfg_orders_origen_novedad_id_unico')
       .on(t.origen_novedad_id)
       .where(sql`origen_novedad_id IS NOT NULL`),
@@ -780,6 +796,10 @@ export const stage_reports = sqliteTable(
     tipo: text('tipo', { enum: TIPOS_REPORTE_ETAPA }).notNull(),
     buenas: integer('buenas').notNull().default(0),
     fin: integer('fin', { mode: 'boolean' }).notNull().default(false),
+    /** v2.2 (ADR 0048): elementos de Ingeniería; NULL en las demás etapas y en el `inicio`. */
+    plano: integer('plano', { mode: 'boolean' }),
+    modelo: integer('modelo', { mode: 'boolean' }),
+    molde: integer('molde', { mode: 'boolean' }),
     reportado_por: text('reportado_por')
       .notNull()
       .references(() => users.id),
@@ -802,6 +822,10 @@ export const stage_reports = sqliteTable(
     check(
       'stage_reports_inicio_sin_cantidades',
       sql`tipo <> 'inicio' OR (buenas = 0 AND fin = 0 AND etapa <> 'recepcion')`,
+    ),
+    check(
+      'stage_reports_ingenieria_coherente',
+      sql`(etapa = 'ingenieria' AND buenas = 0 AND ((tipo = 'inicio' AND plano IS NULL AND modelo IS NULL AND molde IS NULL) OR (tipo = 'avance' AND plano IN (0, 1) AND modelo IN (0, 1) AND molde IN (0, 1) AND (fin = 0 OR (plano = 1 AND modelo = 1 AND molde = 1))))) OR (etapa <> 'ingenieria' AND plano IS NULL AND modelo IS NULL AND molde IS NULL)`,
     ),
     check(
       'stage_reports_fechas_iso',
@@ -860,6 +884,7 @@ export const stage_incidents = sqliteTable(
       .where(sql`estado = 'pendiente'`),
     index('stage_incidents_tipo_id').on(t.tipo_id),
     check('stage_incidents_etapa_valida', enLista('etapa', ETAPAS)),
+    check('stage_incidents_ingenieria_sin_piezas', sql`etapa <> 'ingenieria' OR cantidad = 0`),
     check('stage_incidents_cantidad_valida', piezas('cantidad', 0)),
     check('stage_incidents_descripcion_valida', textoAcotado('descripcion', 500)),
     check('stage_incidents_estado_valido', enLista('estado', ESTADOS_NOVEDAD_ETAPA)),
@@ -878,6 +903,72 @@ export const stage_incidents = sqliteTable(
       'stage_incidents_fechas_iso',
       fechas([...MARCAS, 'client_created_at', 'server_received_at'], ['decidida_at']),
     ),
+  ],
+);
+
+/**
+ * Colada (carga al horno, ADR 0045): chatarra + retorno + aleaciones = peso bruto (derivado). Una sola
+ * familia de material. La registra el supervisor (también sin conexión). Inmutable salvo los
+ * kilogramos por corrección auditada.
+ */
+export const heats = sqliteTable(
+  'heats',
+  {
+    /** Lo genera el cliente offline (UUID v7). */
+    id: text('id').primaryKey(),
+    /** Fecha y hora de la colada (ISO UTC, del dispositivo). */
+    fecha_hora: text('fecha_hora').notNull(),
+    familia: text('familia', { enum: FAMILIAS_MATERIAL }).notNull(),
+    chatarra_kg: real('chatarra_kg').notNull(),
+    retorno_kg: real('retorno_kg').notNull(),
+    aleaciones_kg: real('aleaciones_kg').notNull(),
+    registrada_por: text('registrada_por')
+      .notNull()
+      .references(() => users.id),
+    client_created_at: text('client_created_at').notNull(),
+    server_received_at: text('server_received_at').notNull(),
+    version: integer('version').notNull().default(1),
+    correccion_id: text('correccion_id'),
+    ...marcasDeTiempo(),
+    ...marcaDeEscritura(),
+  },
+  (t) => [
+    index('heats_fecha_hora').on(t.fecha_hora),
+    check('heats_familia_valida', enLista('familia', FAMILIAS_MATERIAL)),
+    check(
+      'heats_kg_validos',
+      sql`chatarra_kg >= 0 AND chatarra_kg <= 1000000 AND retorno_kg >= 0 AND retorno_kg <= 1000000 AND aleaciones_kg >= 0 AND aleaciones_kg <= 1000000`,
+    ),
+    check('heats_bruto_positivo', sql`chatarra_kg + retorno_kg + aleaciones_kg > 0`),
+    check('heats_version_positiva', piezas('version', 1)),
+    check(
+      'heats_fechas_iso',
+      fechas(['fecha_hora', 'client_created_at', 'server_received_at', ...MARCAS]),
+    ),
+  ],
+);
+
+/** Órdenes vaciadas en una colada y sus piezas (muchos a muchos, ADR 0045). */
+export const heat_orders = sqliteTable(
+  'heat_orders',
+  {
+    id: text('id').primaryKey(),
+    heat_id: text('heat_id')
+      .notNull()
+      .references(() => heats.id),
+    order_id: text('order_id')
+      .notNull()
+      .references(() => mfg_orders.id),
+    piezas: integer('piezas').notNull(),
+    correccion_id: text('correccion_id'),
+    ...marcasDeTiempo(),
+    ...marcaDeEscritura(),
+  },
+  (t) => [
+    uniqueIndex('heat_orders_heat_id_order_id_unico').on(t.heat_id, t.order_id),
+    index('heat_orders_order_id').on(t.order_id),
+    check('heat_orders_piezas_validas', piezas('piezas', 1)),
+    check('heat_orders_fechas_iso', fechas(MARCAS)),
   ],
 );
 
@@ -1259,6 +1350,8 @@ export const schema = {
   mfg_orders,
   stage_reports,
   stage_incidents,
+  heats,
+  heat_orders,
   incident_photos,
   purchase_orders,
   purchase_order_lines,
@@ -1313,6 +1406,10 @@ export type FilaTipoNovedad = SinMarca<typeof incident_types.$inferSelect>;
 export type NuevoTipoNovedad = SinMarca<typeof incident_types.$inferInsert>;
 export type FilaOrdenProduccion = SinMarca<typeof mfg_orders.$inferSelect>;
 export type NuevaOrdenProduccion = SinMarca<typeof mfg_orders.$inferInsert>;
+export type FilaColada = SinMarca<typeof heats.$inferSelect>;
+export type NuevaColada = SinMarca<typeof heats.$inferInsert>;
+export type FilaOrdenDeColada = SinMarca<typeof heat_orders.$inferSelect>;
+export type NuevaOrdenDeColada = SinMarca<typeof heat_orders.$inferInsert>;
 export type FilaReporteEtapa = SinMarca<typeof stage_reports.$inferSelect>;
 export type NuevoReporteEtapa = SinMarca<typeof stage_reports.$inferInsert>;
 export type FilaNovedadEtapa = SinMarca<typeof stage_incidents.$inferSelect>;

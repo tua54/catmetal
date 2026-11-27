@@ -10,11 +10,14 @@ import { z } from 'zod';
 import {
   ETAPAS,
   ETAPAS_PRODUCTIVAS,
+  FAMILIAS_MATERIAL,
   MAX_DESCRIPCION_NOVEDAD_ETAPA,
   MAX_EVIDENCIA_BYTES,
   MAX_EVIDENCIAS_POR_NOVEDAD,
   MAX_FOTOS_POR_NOVEDAD_ETAPA,
+  MAX_KG_COLADA,
   MAX_MUTACIONES_POR_LOTE,
+  MAX_ORDENES_POR_COLADA,
   MAX_PIEZAS,
   MIMES_EVIDENCIA,
   RESULTADOS_MUTACION,
@@ -74,9 +77,10 @@ export function horaDeEnvio(valor: unknown): string | null {
 /**
  * Versión de contrato del cliente (B5, ADR 0026). Es un entero que se sube solo cuando un cambio
  * del contrato exige que los clientes viejos se actualicen. La v1.0 no mandaba la cabecera y cuenta
- * como 1; la v1.1 es la 2 y la v2 (roles y permisos nuevos, ADR 0031) es la 3.
+ * como 1; la v1.1 es la 2, la v2 (roles y permisos nuevos, ADR 0031) es la 3 y la v2.2 (etapa de
+ * Ingeniería y coladas por el outbox, ADR 0048 y 0045) es la 4.
  */
-export const VERSION_CLIENTE = 3;
+export const VERSION_CLIENTE = 4;
 
 /** Cabecera con `VERSION_CLIENTE` en toda petición del cliente a `/api/v1` (REST y `/sync/*`). */
 export const CABECERA_VERSION_CLIENTE = 'X-Version-Cliente';
@@ -435,7 +439,7 @@ export function piezasSchema(campo: string, min = 0) {
 
 export const etapaSchema = z.enum(ETAPAS, { error: 'La etapa no es válida.' });
 export const etapaProductivaSchema = z.enum(ETAPAS_PRODUCTIVAS, {
-  error: 'La etapa debe ser fundición, mecanizado o alistamiento.',
+  error: 'La etapa debe ser ingeniería, fundición, mecanizado o alistamiento.',
 });
 
 /**
@@ -472,16 +476,27 @@ const camposReporteEtapa = {
   buenas: piezasSchema('Las piezas buenas').default(0),
   /** Declarativo (AR-03): se guarda y nunca es motivo de rechazo. */
   fin: z.boolean({ error: 'El fin debe ser verdadero o falso.' }).default(false),
+  /**
+   * Solo en Ingeniería (v2.2, ADR 0048): elementos listos. Cada avance repite el estado de los tres;
+   * no se puede terminar (`fin`) sin los tres marcados.
+   */
+  plano: z.boolean({ error: 'El plano debe ser verdadero o falso.' }).optional(),
+  modelo: z.boolean({ error: 'El modelo debe ser verdadero o falso.' }).optional(),
+  molde: z.boolean({ error: 'El molde debe ser verdadero o falso.' }).optional(),
   novedad: novedadDeReporteSchema.optional(),
   client_created_at: isoFechaSchema,
 };
 
 interface DatosReporte {
   id: string;
+  etapa: string;
   tipo: string;
   buenas: number;
   fin: boolean;
-  novedad?: { id: string } | undefined;
+  plano?: boolean | undefined;
+  modelo?: boolean | undefined;
+  molde?: boolean | undefined;
+  novedad?: { id: string; cantidad: number } | undefined;
 }
 
 /** Un `inicio` no lleva piezas, fin ni novedad (CHECK `stage_reports_inicio_sin_cantidades`). */
@@ -491,6 +506,36 @@ function reglasReporte(datos: DatosReporte, ctx: z.RefinementCtx): void {
       code: 'custom',
       path: ['tipo'],
       message: 'El inicio de una etapa no lleva piezas, fin ni novedad.',
+    });
+  }
+  if (datos.etapa === 'ingenieria') {
+    // ADR 0048: Ingeniería no cuenta piezas; terminarla exige plano, modelo y molde.
+    if (datos.buenas !== 0 || (datos.novedad !== undefined && datos.novedad.cantidad !== 0)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['buenas'],
+        message: 'Ingeniería no cuenta piezas: las piezas buenas y las de una novedad deben ser 0.',
+      });
+    }
+    if (datos.tipo === 'avance' && datos.fin && !(datos.plano && datos.modelo && datos.molde)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['fin'],
+        message: 'Para terminar Ingeniería marque el plano, el modelo y el molde.',
+      });
+    }
+    if (datos.tipo === 'inicio' && (datos.plano || datos.modelo || datos.molde)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['tipo'],
+        message: 'El inicio de Ingeniería no marca elementos.',
+      });
+    }
+  } else if (datos.plano !== undefined || datos.modelo !== undefined || datos.molde !== undefined) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['plano'],
+      message: 'El plano, el modelo y el molde solo se marcan en Ingeniería.',
     });
   }
   if (datos.novedad?.id === datos.id) {
@@ -517,14 +562,32 @@ const camposCrearNovedadEtapa = {
   client_created_at: isoFechaSchema,
 };
 
+/** Una novedad de Ingeniería no detiene piezas (ADR 0048). */
+function novedadDeIngenieriaSinPiezas(
+  datos: { etapa: string; cantidad: number },
+  ctx: z.RefinementCtx,
+): void {
+  if (datos.etapa === 'ingenieria' && datos.cantidad !== 0) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['cantidad'],
+      message: 'Una novedad de Ingeniería no detiene piezas: la cantidad debe ser 0.',
+    });
+  }
+}
+
 /** `POST /mfg-orders/:id/incidents`: novedad suelta de una etapa. */
-export const crearNovedadEtapaSchema = z.object(camposCrearNovedadEtapa);
+export const crearNovedadEtapaSchema = z
+  .object(camposCrearNovedadEtapa)
+  .superRefine(novedadDeIngenieriaSinPiezas);
 
 /** Payload de la mutación `novedad_etapa.crear`. */
-export const crearNovedadEtapaMutacionSchema = z.object({
-  ...camposCrearNovedadEtapa,
-  order_id: uuidV7Schema,
-});
+export const crearNovedadEtapaMutacionSchema = z
+  .object({
+    ...camposCrearNovedadEtapa,
+    order_id: uuidV7Schema,
+  })
+  .superRefine(novedadDeIngenieriaSinPiezas);
 
 const camposCorregirNovedadEtapa = {
   ...camposNovedadEtapa,
@@ -541,6 +604,85 @@ export const corregirNovedadEtapaMutacionSchema = z
     error: 'Una novedad no puede corregirse a sí misma.',
     path: ['corrige_a'],
   });
+
+// ---------------------------------------------------------------------------------------------
+// Coladas (v2.2, ADR 0045): se registran sin conexión por el outbox, como los reportes de etapa.
+// ---------------------------------------------------------------------------------------------
+
+/** Kilogramos de una carga: ≥ 0, hasta 3 decimales y un tope holgado. */
+export function kgSchema(campo: string) {
+  return z
+    .number({ error: `${campo} debe ser un número.` })
+    .min(0, { error: `${campo} no puede ser negativo.` })
+    .max(MAX_KG_COLADA, { error: `${campo} es demasiado grande.` })
+    .refine((v) => Math.abs(v * 1000 - Math.round(v * 1000)) < 1e-6, {
+      error: `${campo} admite hasta 3 decimales.`,
+    });
+}
+
+/** Una orden vaciada en la colada y sus piezas; `id` lo genera el cliente (idempotencia). */
+export const ordenDeColadaSchema = z.object({
+  id: uuidV7Schema,
+  order_id: uuidV7Schema,
+  piezas: piezasSchema('Las piezas vaciadas', 1),
+});
+
+const camposColada = {
+  /** UUID v7 del cliente: el registro es idempotente por `id` (ADR 0034). */
+  id: uuidV7Schema,
+  /** Fecha y hora de la colada (del dispositivo, ISO UTC). */
+  fecha_hora: isoFechaSchema,
+  familia: z.enum(FAMILIAS_MATERIAL, { error: 'La familia de material no es válida.' }),
+  chatarra_kg: kgSchema('La chatarra'),
+  retorno_kg: kgSchema('El retorno'),
+  aleaciones_kg: kgSchema('Las aleaciones'),
+  ordenes: z
+    .array(ordenDeColadaSchema, { error: 'Indique las órdenes vaciadas.' })
+    .min(1, { error: 'Indique al menos una orden vaciada.' })
+    .max(MAX_ORDENES_POR_COLADA, {
+      error: `Máximo ${MAX_ORDENES_POR_COLADA} órdenes por colada.`,
+    }),
+  client_created_at: isoFechaSchema,
+};
+
+/** Peso bruto > 0 y sin órdenes ni identificadores repetidos (ADR 0045). */
+function reglasColada(
+  datos: {
+    id: string;
+    chatarra_kg: number;
+    retorno_kg: number;
+    aleaciones_kg: number;
+    ordenes: readonly { id: string; order_id: string }[];
+  },
+  ctx: z.RefinementCtx,
+): void {
+  if (datos.chatarra_kg + datos.retorno_kg + datos.aleaciones_kg <= 0) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['chatarra_kg'],
+      message: 'El peso bruto de la colada debe ser mayor que cero.',
+    });
+  }
+  if (!sinRepetidos(datos.ordenes.map((o) => o.order_id))) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['ordenes'],
+      message: 'Hay órdenes repetidas en la colada.',
+    });
+  }
+  if (!sinRepetidos([datos.id, ...datos.ordenes.map((o) => o.id)])) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['ordenes'],
+      message: 'Los identificadores de la colada deben ser distintos.',
+    });
+  }
+}
+
+/** `POST /heats` y payload de la mutación `colada.registrar`. */
+export const registrarColadaSchema = z.object(camposColada).superRefine(reglasColada);
+export type RegistrarColada = z.infer<typeof registrarColadaSchema>;
+export type OrdenDeColadaEntrada = z.infer<typeof ordenDeColadaSchema>;
 
 // ---------------------------------------------------------------------------------------------
 // Sincronización
@@ -581,6 +723,11 @@ export const mutacionSchema = z.discriminatedUnion(
       ...baseMutacion,
       tipo: z.literal('novedad_etapa.corregir'),
       payload: corregirNovedadEtapaMutacionSchema,
+    }),
+    z.object({
+      ...baseMutacion,
+      tipo: z.literal('colada.registrar'),
+      payload: registrarColadaSchema,
     }),
   ],
   { error: 'El tipo de mutación no es válido.' },

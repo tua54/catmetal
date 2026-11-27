@@ -137,6 +137,9 @@ describe('tablas del backup', () => {
       'purchase_order_lines',
       'purchase_orders',
       'incident_photos',
+      // v2.2 (ADR 0045): coladas y sus órdenes, antes que sus padres.
+      'heat_orders',
+      'heats',
       'stage_incidents',
       'stage_reports',
       'corrections',
