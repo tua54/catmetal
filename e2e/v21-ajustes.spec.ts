@@ -311,7 +311,8 @@ test.describe('v2.1 · A5 y A6: orden de compra', () => {
       cantidad: 100,
       pdf: pdfMinimo(numero),
     });
-    expect(oc.orden_compra).toMatchObject({ estado: 'abierta', falta_pdf: false });
+    // v2.2 (B5): la respuesta de crear aún no tiene el PDF subido (el helper lo sube después).
+    expect(oc.orden_compra).toMatchObject({ estado: 'abierta' });
     const linea = oc.lineas[0]!;
 
     // Asignación parcial → Parcial; la que completa → Cerrada sola.

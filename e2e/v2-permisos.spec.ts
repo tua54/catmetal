@@ -42,6 +42,7 @@ test.describe('v2: permisos por rol en la UI', () => {
     const nav = page.getByRole('navigation', { name: 'Secciones del supervisor' });
     await expect(nav.getByRole('link')).toHaveText([
       'Tablero de planta',
+      'Registrar colada',
       'Tipos de novedad',
       ...(MODULO_CONSUMO_ACTIVO ? ['Consumo de materia prima'] : []),
     ]);
@@ -110,7 +111,8 @@ test.describe('v2: permisos por rol en la UI', () => {
       .filter({ has: page.getByRole('link', { name: 'Productos' }) });
     await expect(nav.getByRole('link', { name: 'Órdenes de compra' })).toBeVisible();
     await expect(nav.getByRole('link', { name: 'Productos' })).toBeVisible();
-    await expect(nav.getByRole('link', { name: 'Indicadores' })).toBeVisible();
+    // v2.2 (B4): los indicadores e informes son solo del administrador.
+    await expect(nav.getByRole('link', { name: 'Indicadores' })).toHaveCount(0);
     // ...pero nada de la administración.
     for (const nombre of ['Aprobaciones', 'Correcciones', 'Historial', 'Usuarios']) {
       await expect(page.getByRole('link', { name: nombre, exact: true })).toHaveCount(0);

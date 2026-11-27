@@ -3,18 +3,8 @@ import { useQuery } from '@tanstack/react-query';
 import { Cargando, ErrorConsulta, SinConexionAdmin } from '../../../features/admin/EstadosConsulta';
 import { apiInformes } from '../../../features/informes/api';
 import { reintentarConsulta } from '../../../features/validacion/mensajes';
-import {
-  Celda,
-  Cifra,
-  cliente,
-  familia,
-  kg,
-  pct,
-  SeccionExportable,
-  SIN_DATOS,
-  Tabla,
-  useContextoInformes,
-} from './comunes';
+import { Celda, Cifra, SeccionExportable, SinDatos, Tabla } from './comunes';
+import { cliente, familia, kg, pct, useContextoInformes } from './formato';
 
 const COLUMNAS = ['Fundido', 'Rechazado', 'Rechazado %', 'Perdido', 'Perdido %'] as const;
 
@@ -101,7 +91,7 @@ export function RechazosPage() {
         exportar={exportar('rechazos_producto')}
       >
         {datos.ranking.length === 0 ? (
-          SIN_DATOS
+          <SinDatos />
         ) : (
           <Tabla
             nombre="Ranking de pérdida por referencia"
@@ -132,7 +122,7 @@ export function RechazosPage() {
 
       <SeccionExportable titulo="Por cliente" exportar={exportar('rechazos_cliente')}>
         {datos.por_cliente.length === 0 ? (
-          SIN_DATOS
+          <SinDatos />
         ) : (
           <Tabla nombre="Rechazos por cliente" columnas={['Cliente', ...COLUMNAS]}>
             {datos.por_cliente.map((f) => (
@@ -155,7 +145,7 @@ export function RechazosPage() {
 
       <SeccionExportable titulo="Por referencia" exportar={exportar('rechazos_producto')}>
         {datos.por_producto.length === 0 ? (
-          SIN_DATOS
+          <SinDatos />
         ) : (
           <Tabla nombre="Rechazos por referencia" columnas={['Referencia', 'Familia', ...COLUMNAS]}>
             {datos.por_producto.map((f) => (
@@ -182,7 +172,7 @@ export function RechazosPage() {
 
       <SeccionExportable titulo="Por familia de material" exportar={exportar('rechazos_familia')}>
         {datos.por_familia.length === 0 ? (
-          SIN_DATOS
+          <SinDatos />
         ) : (
           <Tabla nombre="Rechazos por familia" columnas={['Familia', ...COLUMNAS]}>
             {datos.por_familia.map((f) => (

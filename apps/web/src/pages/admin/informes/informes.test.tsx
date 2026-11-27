@@ -272,6 +272,7 @@ describe('eficiencia de material', () => {
 
 function fireDate(elemento: HTMLElement, valor: string) {
   // Los `input type=date` de jsdom aceptan el valor por su descriptor nativo.
+  // eslint-disable-next-line @typescript-eslint/unbound-method -- se invoca con .call sobre el elemento
   const poner = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
   poner?.call(elemento, valor);
   elemento.dispatchEvent(new Event('input', { bubbles: true }));

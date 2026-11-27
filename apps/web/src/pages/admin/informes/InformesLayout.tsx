@@ -4,7 +4,7 @@ import { NavLink, Outlet } from 'react-router';
 import { Aviso, Boton, Campo, Tarjeta } from '../../../components/ui';
 import { cx } from '../../../components/ui/clases';
 import { useEnLinea } from '../../../features/admin/formularios';
-import type { ContextoInformes } from './comunes';
+import type { ContextoInformes } from './formato';
 
 const DIA_MS = 24 * 60 * 60 * 1000;
 

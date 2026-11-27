@@ -5,19 +5,8 @@ import { BarraAvance } from '../../../components/ui/BarraAvance';
 import { Cargando, ErrorConsulta, SinConexionAdmin } from '../../../features/admin/EstadosConsulta';
 import { apiInformes } from '../../../features/informes/api';
 import { reintentarConsulta } from '../../../features/validacion/mensajes';
-import {
-  Celda,
-  Cifra,
-  cliente,
-  familia,
-  kg,
-  pct,
-  SeccionExportable,
-  SIN_DATOS,
-  Tabla,
-  toneladas,
-  useContextoInformes,
-} from './comunes';
+import { Celda, Cifra, SeccionExportable, SinDatos, Tabla } from './comunes';
+import { cliente, familia, kg, pct, toneladas, useContextoInformes } from './formato';
 
 const MESES = [
   'enero',
@@ -109,7 +98,7 @@ export function EficienciaPage() {
         exportar={exportar('eficiencia_familia')}
       >
         {datos.por_familia.length === 0 ? (
-          SIN_DATOS
+          <SinDatos />
         ) : (
           <Tabla
             nombre="Eficiencia por familia de material"
@@ -146,7 +135,7 @@ export function EficienciaPage() {
         exportar={exportar('eficiencia_referencia')}
       >
         {datos.por_referencia.length === 0 ? (
-          SIN_DATOS
+          <SinDatos />
         ) : (
           <Tabla
             nombre="Eficiencia por referencia"
@@ -173,7 +162,7 @@ export function EficienciaPage() {
 
       <SeccionExportable titulo="Por cliente" exportar={exportar('eficiencia_cliente')}>
         {datos.por_cliente.length === 0 ? (
-          SIN_DATOS
+          <SinDatos />
         ) : (
           <Tabla
             nombre="Eficiencia por cliente"
@@ -196,7 +185,7 @@ export function EficienciaPage() {
 
       <SeccionExportable titulo="Por orden" exportar={exportar('eficiencia_orden')}>
         {datos.por_orden.length === 0 ? (
-          SIN_DATOS
+          <SinDatos />
         ) : (
           <Tabla
             nombre="Eficiencia por orden"
@@ -223,7 +212,7 @@ export function EficienciaPage() {
         exportar={exportar('eficiencia_mes')}
       >
         {datos.por_mes.length === 0 ? (
-          SIN_DATOS
+          <SinDatos />
         ) : (
           <Tabla
             nombre="Producción por mes"

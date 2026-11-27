@@ -5,17 +5,8 @@ import { Cargando, ErrorConsulta, SinConexionAdmin } from '../../../features/adm
 import { apiInformes } from '../../../features/informes/api';
 import { Insignia } from '../../../features/logistica/Insignia';
 import { reintentarConsulta } from '../../../features/validacion/mensajes';
-import {
-  Celda,
-  cliente,
-  familia,
-  kg,
-  pct,
-  SeccionExportable,
-  SIN_DATOS,
-  Tabla,
-  useContextoInformes,
-} from './comunes';
+import { Celda, SeccionExportable, SinDatos, Tabla } from './comunes';
+import { cliente, familia, kg, pct, useContextoInformes } from './formato';
 
 /**
  * Detalle de coladas del período (v2.2, ADR 0045): cada colada con su familia, chatarra, retorno,
@@ -52,7 +43,7 @@ export function ColadasPage() {
       exportar={() => apiInformes.exportar('coladas', periodo)}
     >
       {coladas.length === 0 ? (
-        SIN_DATOS
+        <SinDatos />
       ) : (
         <div className="flex flex-col gap-5">
           {coladas.map((c) => (
