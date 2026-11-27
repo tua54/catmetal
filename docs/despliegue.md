@@ -432,3 +432,10 @@ Las anteriores a la v2.1 sin PDF aparecen como **Falta PDF** y no admiten asigna
 5. El coordinador asigna un supervisor responsable; el tablero del supervisor lo muestra y filtra "Mis órdenes".
 
 Evidencias que quedan **pendientes de correr antes de producción** (se omitieron en la ronda de desarrollo para ahorrar uso): Lighthouse (`pnpm test:lighthouse`, ≥ 90) y las 20 repeticiones de las pruebas de concurrencia.
+
+## v2.2: migraciones 0015 y 0016
+
+1. Aplicar `0015_ingenieria_clientes_familias` (reconstruye `route_steps`, `mfg_orders`, `stage_reports`, `stage_incidents`, `corrections`; recrea la vista y 43 triggers) y `0016_coladas`. Solo hacia adelante; probar en staging con una copia de los datos.
+2. `VERSION_MINIMA_CLIENTE` pasa a `"4"`: las tablets deben cargar la PWA nueva (los pendientes del outbox se conservan).
+3. Tras desplegar, el coordinador corre una vez "Clasificar automáticamente" en Productos y completa a mano los productos sin familia (sin familia no entran en coladas).
+4. Las órdenes de compra con PDF solo declarado quedan sin asignaciones hasta subir el archivo.

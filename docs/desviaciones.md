@@ -38,3 +38,14 @@ Los requisitos v2 (`docs/referencia/v2/PROMPT-V2.md` §1) prevalecen sobre `docs
 | D20 | v2.1 A5 | La orden de compra tiene estado (`abierta`/`cerrada`, con "Parcial" derivado) y se cierra y reabre sola. El esquema de la v2 (ADR 0037) no tenía estado. | Pedido del usuario. | ADR 0042 |
 | D21 | v2.1 A6 | El PDF de la orden de compra es obligatorio al crearla; las anteriores sin PDF no admiten asignaciones hasta adjuntarlo. | Decisión del usuario. | ADR 0043 |
 | D22 | v2.1 A3 | Las órdenes de producción pueden tener un supervisor responsable, solo informativo (R3 no cambia). | Decisión del usuario (opción C). | ADR 0041 |
+
+## Sesión v2.2 (eficiencia de material, ingeniería, informes del administrador)
+
+| # | Fase | Desviación | Motivo | Referencia |
+|---|---|---|---|---|
+| D23 | v2.2 B1 | Tablas `heats` y `heat_orders` (coladas) con eficiencia derivada y reparto del bruto por neto. | Pedido del cliente: medir eficiencia de material. | ADR 0045 |
+| D24 | v2.2 B3 | Etapa opcional `ingenieria` (primera, sin piezas, plano/modelo/molde); migración 0015 reconstruye cinco tablas. | Pedido del cliente. | ADR 0048 |
+| D25 | v2.2 B2 | `mfg_orders.purchase_order_id`: el cliente de los informes sale de la orden de compra. | Rechazos por cliente. | ADR 0047 |
+| D26 | v2.2 B4 | Informes solo del administrador (el coordinador pierde `indicadores.ver`). | Decisión del cliente. | ADR 0049 |
+| D27 | v2.2 B5 | Asignar exige el PDF subido (resuelve P40). | Confirmado por el cliente. | ADR 0050 |
+| D28 | v2.2 | `VERSION_CLIENTE` y mínima en 4; `testTimeout` del worker en 30 s. | Contrato nuevo (Ingeniería, colada). | ADR 0048 |

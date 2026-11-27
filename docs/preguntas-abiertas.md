@@ -74,3 +74,9 @@ Supuestos adicionales del orquestador:
 | P41 | Las órdenes de compra anteriores a la v2.1 que ya tenían todo asignado, ¿se cierran solas? (A5) | No: el cierre es el efecto de una asignación o de una corrección. Quedan "Abierta/Parcial" hasta el siguiente cambio; si se quiere, el equipo las cierra con un script. |
 | P42 | Una novedad aprobada, ¿en la orden original se muestra "En suborden" aunque la suborden aún no empiece? (A1) | Sí: las piezas de novedades aprobadas se muestran como "en suborden" (con enlace a la suborden) y no como "detenidas". |
 | P43 | Una etapa con 0 piezas en proceso cuya etapa siguiente ya terminó, ¿se muestra Terminada? (A1) | Sí, es un estado derivado; el supervisor igual puede marcar el fin con "Terminar etapa" (entrega de 0 con fin). |
+| P44 | Cambiar el vínculo con la orden de compra de una orden raíz, ¿cambia sus subórdenes ya creadas? (v2.2, ADR 0047) | No: cada suborden conserva el suyo; el administrador las corrige una a una si hace falta. |
+| P45 | "Kg fundidos" para el % de rechazo: ¿bruto o neto? (v2.2) | El bruto repartido por orden (metal cargado al horno). |
+| P46 | Una novedad de Ingeniería, ¿detiene piezas? (ADR 0048) | No: siempre 0 piezas; nunca crea suborden. |
+| P47 | Productos existentes sin familia al desplegar (ADR 0046) | La migración no los toca; el coordinador corre "Clasificar automáticamente" una vez y completa a mano los que queden. |
+| P48 | Producción del mes: ¿por fecha de la colada? | Sí, hora de Bogotá. Sin metas ni eficiencia esperada. |
+| P49 | Una colada con eficiencia fuera de 30 %–95 % | Aviso, no bloqueo. |

@@ -154,7 +154,8 @@ export function DetalleOrdenCompraPage() {
       <>
         {oc.falta_pdf && (
           <Aviso tono="advertencia" titulo="Falta el PDF de esta orden de compra">
-            No admite asignaciones hasta que se adjunte su PDF.
+            No admite asignaciones hasta que su PDF esté subido (adjuntarlo o terminar la subida
+            pendiente).
             {puedeGestionar ? '' : ' Pida al coordinador que lo adjunte.'}
           </Aviso>
         )}
@@ -187,7 +188,7 @@ export function DetalleOrdenCompraPage() {
             <Insignia tono={TONO_ESTADO_ORDEN_COMPRA[oc.estado]}>
               {NOMBRE_ESTADO_ORDEN_COMPRA[oc.estado]}
             </Insignia>
-            {oc.falta_pdf ? (
+            {oc.falta_pdf && oc.pdf_tamano_bytes === null ? (
               <Insignia tono="peligro">Falta PDF</Insignia>
             ) : (
               <Insignia tono={oc.pdf_subido ? 'exito' : 'neutro'}>
@@ -206,7 +207,7 @@ export function DetalleOrdenCompraPage() {
               </Boton>
             )}
           </div>
-          {oc.falta_pdf && puedeGestionar && (
+          {oc.falta_pdf && oc.pdf_tamano_bytes === null && puedeGestionar && (
             <div className="mt-4 max-w-xl">
               <Campo
                 etiqueta="Adjuntar PDF"
@@ -218,7 +219,7 @@ export function DetalleOrdenCompraPage() {
               />
             </div>
           )}
-          {!oc.falta_pdf && !oc.pdf_subido && puedeGestionar && (
+          {!oc.pdf_subido && oc.pdf_tamano_bytes !== null && puedeGestionar && (
             <div className="mt-4 max-w-xl">
               <Campo
                 etiqueta="Subir el PDF pendiente"

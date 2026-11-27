@@ -70,3 +70,12 @@ Menú: **Tablero general**, **Aprobaciones**, **Correcciones**, **Historial**, *
 - **No puedo asignar a una orden de compra.** Puede estar **Cerrada** (ya tiene todo asignado) o con **Falta PDF**.
 - **Se cerró una orden que esperaba abierta.** Se cierra sola cuando todo está completo; para un ajuste, el administrador usa una corrección (en una orden cerrada solo se corrigen compras y asignaciones).
 - **La aplicación pide actualizar.** Hay una versión nueva obligatoria: cargue la aplicación con conexión; sus registros pendientes se conservan.
+
+## v2.2: coladas, Ingeniería e informes
+
+- **Registrar colada (supervisor, funciona sin conexión):** menú «Registrar colada». Elija fecha, familia de material, kg de chatarra, retorno y aleaciones, y escriba las piezas vaciadas en cada orden (solo salen órdenes abiertas de esa familia, con fundición y producto con peso). La pantalla muestra bruto (chatarra + retorno + aleaciones), neto, eficiencia y retorno; avisa si la eficiencia sale de 30 %–95 % y no deja guardar si el neto supera el bruto. Las correcciones las hace el administrador.
+- **Ingeniería (opcional por orden):** el coordinador la incluye al crear la orden. El supervisor marca plano, modelo y molde; no se termina sin los tres. Al terminar, la cantidad completa pasa a la siguiente etapa. Una novedad de Ingeniería no detiene piezas.
+- **Cliente de la orden:** al crear la orden el coordinador puede elegir la orden de compra (cliente); es opcional.
+- **Familias de material (coordinador):** Productos → «Clasificar automáticamente» y editar la familia de los productos sin familia.
+- **Informes (solo administrador):** Administración → Informes: eficiencia por período (mes por defecto o rango), rechazos por cliente/producto/familia («rechazado» y «perdido»), detalle de coladas y exportación CSV.
+- **Órdenes de compra:** para asignar piezas el PDF debe estar subido.
