@@ -1,7 +1,10 @@
 import {
   crearCorreccionSchema,
+  diaBogota,
+  etiquetaDeFamilia,
   formatearFechaHora,
   MAX_MOTIVO_V2,
+  type Colada,
   type CrearCorreccion,
   type DetalleOrdenCompra,
   type DetalleOrdenProduccion,
@@ -22,12 +25,19 @@ import { useEnLinea } from '../../../features/admin/formularios';
 import { apiAprobacion, CLAVES_APROBACION } from '../../../features/aprobacion/api';
 import { esDatoViejo, mensajeCorreccion, nombreCampo } from '../../../features/aprobacion/mensajes';
 import { apiCompras, CLAVES_COMPRAS } from '../../../features/compras/api';
+import { apiInformes } from '../../../features/informes/api';
 import { apiLogistica, CLAVES_LOGISTICA } from '../../../features/logistica/api';
 import { usuarioCorto } from '../../../features/logistica/etiquetas';
 import { NOMBRE_ETAPA } from '../../../features/produccion/etiquetas';
 import { reintentarConsulta } from '../../../features/validacion/mensajes';
 
-type Tipo = 'produccion' | 'compra';
+type Tipo = 'produccion' | 'compra' | 'colada';
+
+/** Valor interno del select de la orden de compra para «sin vínculo» (el servidor recibe `''`). */
+const SIN_VINCULO = '__sin_vinculo__';
+
+/** Desde cuándo se listan las coladas para corregir (las más recientes primero). */
+const DESDE_COLADAS = '2020-01-01';
 
 /** Un dato corregible de la orden elegida, con su valor ACTUAL leído del servidor. */
 interface DatoCorregible {
@@ -40,6 +50,12 @@ interface DatoCorregible {
   /** Valor nuevo fijo (la única transición corregible de la novedad: rechazada → corregida). */
   nuevoFijo?: string;
   ayuda: string;
+  /** Cómo se muestra el valor actual si no es el crudo (p. ej. el número de la orden de compra). */
+  actualTexto?: string;
+  /** Kilogramos con decimales: se acepta la coma y se envía con punto. */
+  decimal?: boolean;
+  /** El valor nuevo se elige de la lista de órdenes de compra (v2.2, ADR 0047). */
+  eligeOrdenCompra?: boolean;
 }
 
 function datosDeProduccion(detalle: DetalleOrdenProduccion): DatoCorregible[] {
@@ -65,6 +81,17 @@ function datosDeProduccion(detalle: DetalleOrdenProduccion): DatoCorregible[] {
       entidadId: orden.id,
       actual: orden.fecha_entrega,
       ayuda: 'Formato AAAA-MM-DD.',
+    },
+    {
+      clave: 'orden-compra',
+      etiqueta: `Orden de compra (cliente) de la orden (${orden.orden_compra_numero ?? 'sin vínculo'})`,
+      entidad: 'mfg_orders',
+      campo: 'purchase_order_id',
+      entidadId: orden.id,
+      actual: orden.purchase_order_id ?? '',
+      actualTexto: orden.orden_compra_numero ?? 'Sin orden de compra',
+      eligeOrdenCompra: true,
+      ayuda: 'De ella sale el cliente de los informes de rechazos. Puede quitar el vínculo.',
     },
   ];
   for (const r of reportes) {
@@ -103,6 +130,36 @@ function datosDeProduccion(detalle: DetalleOrdenProduccion): DatoCorregible[] {
         ayuda: 'Marca como corregida una novedad rechazada. No se puede deshacer.',
       });
     }
+  }
+  return datos;
+}
+
+function datosDeColada(colada: Colada): DatoCorregible[] {
+  const kgDe = (clave: string, etiqueta: string, campo: string, valor: number): DatoCorregible => ({
+    clave,
+    etiqueta: `${etiqueta} (${String(valor)} kg)`,
+    entidad: 'heats',
+    campo,
+    entidadId: colada.id,
+    actual: String(valor),
+    decimal: true,
+    ayuda: 'Kilogramos, hasta 3 decimales (coma o punto). El neto no puede superar el bruto.',
+  });
+  const datos: DatoCorregible[] = [
+    kgDe('colada-chatarra', 'Chatarra de la colada', 'chatarra_kg', colada.chatarra_kg),
+    kgDe('colada-retorno', 'Retorno de la colada', 'retorno_kg', colada.retorno_kg),
+    kgDe('colada-aleaciones', 'Aleaciones de la colada', 'aleaciones_kg', colada.aleaciones_kg),
+  ];
+  for (const o of colada.ordenes) {
+    datos.push({
+      clave: `colada-piezas-${o.id}`,
+      etiqueta: `Piezas de la orden ${o.codigo} en la colada (${String(o.piezas)})`,
+      entidad: 'heat_orders',
+      campo: 'piezas',
+      entidadId: o.id,
+      actual: String(o.piezas),
+      ayuda: 'Piezas enteras, al menos 1. El neto no puede superar el bruto.',
+    });
   }
   return datos;
 }
@@ -161,7 +218,14 @@ export function CorreccionesPage() {
     retry: reintentarConsulta,
     queryKey: CLAVES_COMPRAS.lista(''),
     queryFn: () => apiCompras.listar(''),
-    enabled: enLinea && tipo === 'compra',
+    enabled: enLinea && (tipo === 'compra' || tipo === 'produccion'),
+  });
+  const coladas = useQuery({
+    retry: reintentarConsulta,
+    queryKey: ['correcciones', 'coladas'],
+    queryFn: () =>
+      apiInformes.coladas({ desde: DESDE_COLADAS, hasta: diaBogota(new Date().toISOString()) }),
+    enabled: enLinea && tipo === 'colada',
   });
   const detalleProduccion = useQuery({
     retry: reintentarConsulta,
@@ -185,15 +249,23 @@ export function CorreccionesPage() {
     enabled: enLinea,
   });
 
+  const coladaElegida = coladas.data?.coladas.find((c) => c.id === ordenId) ?? null;
   const datos = useMemo(() => {
     if (tipo === 'produccion') {
       return detalleProduccion.data === undefined ? [] : datosDeProduccion(detalleProduccion.data);
     }
+    if (tipo === 'colada') {
+      return coladaElegida === null ? [] : datosDeColada(coladaElegida);
+    }
     return detalleCompra.data === undefined ? [] : datosDeCompra(detalleCompra.data);
-  }, [tipo, detalleProduccion.data, detalleCompra.data]);
+  }, [tipo, detalleProduccion.data, detalleCompra.data, coladaElegida]);
   const dato = datos.find((d) => d.clave === claveDato) ?? null;
   const cerrada = tipo === 'produccion' && detalleProduccion.data?.orden.estado === 'cerrada';
   const detalle = tipo === 'produccion' ? detalleProduccion : detalleCompra;
+  const numeroDeOrdenCompra = (id: string) =>
+    id === ''
+      ? 'Sin orden de compra'
+      : (compras.data?.ordenes_compra.find((o) => o.id === id)?.numero ?? id);
 
   function limpiarFormulario() {
     setClaveDato('');
@@ -223,12 +295,22 @@ export function CorreccionesPage() {
     }
     setError(null);
     setHecha(false);
+    if (dato.eligeOrdenCompra === true && nuevo === '') {
+      setErrores({ valor_nuevo: 'Elija la orden de compra o «Sin orden de compra».' });
+      return;
+    }
+    let valorNuevo = nuevo.trim();
+    if (dato.eligeOrdenCompra === true && nuevo === SIN_VINCULO) {
+      valorNuevo = '';
+    } else if (dato.decimal === true) {
+      valorNuevo = valorNuevo.replace(',', '.');
+    }
     const candidato: CrearCorreccion = {
       entidad: dato.entidad,
       entidad_id: dato.entidadId,
       campo: dato.campo,
       valor_anterior: dato.actual,
-      valor_nuevo: nuevo.trim(),
+      valor_nuevo: valorNuevo,
       motivo: motivo.trim(),
     };
     const resultado = crearCorreccionSchema.safeParse(candidato);
@@ -275,14 +357,21 @@ export function CorreccionesPage() {
           valor: o.id,
           etiqueta: o.codigo,
         }))
-      : (compras.data?.ordenes_compra ?? []).map((o) => ({ valor: o.id, etiqueta: o.numero }));
-  const listaOrdenes = tipo === 'produccion' ? ordenes : compras;
+      : tipo === 'colada'
+        ? (coladas.data?.coladas ?? []).map((c) => ({
+            valor: c.id,
+            etiqueta: `${formatearFechaHora(c.fecha_hora)} · ${etiquetaDeFamilia(c.familia)} · ${String(c.bruto_kg)} kg`,
+          }))
+        : (compras.data?.ordenes_compra ?? []).map((o) => ({ valor: o.id, etiqueta: o.numero }));
+  const listaOrdenes = tipo === 'produccion' ? ordenes : tipo === 'colada' ? coladas : compras;
   const lista = correcciones.data?.pages.flatMap((p) => p.correcciones);
 
   let formulario;
   if (ordenId === '') {
     formulario = null;
-  } else if (detalle.data === undefined) {
+  } else if (tipo === 'colada' && coladaElegida === null) {
+    formulario = !enLinea ? <SinConexionAdmin /> : <Cargando texto="Cargando la colada…" />;
+  } else if (tipo !== 'colada' && detalle.data === undefined) {
     formulario = !enLinea ? (
       <SinConexionAdmin />
     ) : detalle.isError ? (
@@ -323,18 +412,36 @@ export function CorreccionesPage() {
             <Campo
               etiqueta="Valor actual"
               readOnly
-              value={dato.actual}
+              value={dato.actualTexto ?? dato.actual}
               ayuda="Es el valor vigente que leyó esta pantalla. Si cambia mientras corrige, el servidor lo rechaza."
             />
-            <Campo
-              etiqueta="Valor nuevo"
-              numerico={dato.campo !== 'fecha_entrega' && dato.campo !== 'estado'}
-              readOnly={dato.nuevoFijo !== undefined}
-              value={nuevo}
-              ayuda={dato.ayuda}
-              error={errores.valor_nuevo}
-              onChange={(e) => setNuevo(e.target.value)}
-            />
+            {dato.eligeOrdenCompra === true ? (
+              <SelectCorto
+                etiqueta="Valor nuevo"
+                textoVacio="Elija la orden de compra…"
+                value={nuevo}
+                ayuda={dato.ayuda}
+                error={errores.valor_nuevo}
+                opciones={[
+                  { valor: SIN_VINCULO, etiqueta: 'Sin orden de compra (quitar el vínculo)' },
+                  ...(compras.data?.ordenes_compra ?? []).map((o) => ({
+                    valor: o.id,
+                    etiqueta: `${o.numero} · ${o.cliente}`,
+                  })),
+                ]}
+                onChange={(e) => setNuevo(e.target.value)}
+              />
+            ) : (
+              <Campo
+                etiqueta="Valor nuevo"
+                numerico={dato.campo !== 'fecha_entrega' && dato.campo !== 'estado'}
+                readOnly={dato.nuevoFijo !== undefined}
+                value={nuevo}
+                ayuda={dato.ayuda}
+                error={errores.valor_nuevo}
+                onChange={(e) => setNuevo(e.target.value)}
+              />
+            )}
             <AreaTexto
               etiqueta="Motivo de la corrección"
               mostrarContador
@@ -371,6 +478,7 @@ export function CorreccionesPage() {
             opciones={[
               { valor: 'produccion', etiqueta: 'Orden de producción' },
               { valor: 'compra', etiqueta: 'Orden de compra' },
+              { valor: 'colada', etiqueta: 'Colada (carga al horno)' },
             ]}
             onChange={(e) => {
               setTipo(e.target.value as Tipo);
@@ -381,8 +489,10 @@ export function CorreccionesPage() {
             }}
           />
           <SelectCorto
-            etiqueta={tipo === 'produccion' ? 'Orden' : 'Orden de compra'}
-            textoVacio="Elija la orden…"
+            etiqueta={
+              tipo === 'produccion' ? 'Orden' : tipo === 'colada' ? 'Colada' : 'Orden de compra'
+            }
+            textoVacio={tipo === 'colada' ? 'Elija la colada…' : 'Elija la orden…'}
             value={ordenId}
             disabled={listaOrdenes.isPending}
             opciones={opcionesOrden}
@@ -441,7 +551,9 @@ export function CorreccionesPage() {
                     {nombreCampo(c.entidad, c.campo)}
                   </p>
                   <p className="cifras text-base text-ink-950">
-                    {c.valor_anterior} → {c.valor_nuevo}
+                    {c.campo === 'purchase_order_id'
+                      ? `${numeroDeOrdenCompra(c.valor_anterior)} → ${numeroDeOrdenCompra(c.valor_nuevo)}`
+                      : `${c.valor_anterior} → ${c.valor_nuevo}`}
                   </p>
                   <p className="text-base text-ink-700">{c.motivo}</p>
                   <p className="cifras text-[0.9375rem] text-ink-500">

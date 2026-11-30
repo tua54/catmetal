@@ -322,3 +322,94 @@ test.describe('v2.2: informes solo del administrador', () => {
     }
   });
 });
+
+test.describe('v2.2.1: correcciones del administrador con los campos de la v2.2', () => {
+  test('corrige los kg de una colada y el vínculo de la orden con la orden de compra por la pantalla guiada', async ({
+    browser,
+    request,
+  }) => {
+    test.setTimeout(180_000);
+    const { supervisor, coordinador, admin } = await crearActores(request, 'Correccion');
+    const { producto } = await productoYOrden(request, coordinador, 1, 'fundicion');
+    const oc1 = await crearOrdenCompraApi(request, coordinador, {
+      numero: codigoUnico('E2E-OCA'),
+      producto,
+      descripcion: 'Camisas A',
+      cantidad: 100,
+    });
+    const oc2 = await crearOrdenCompraApi(request, coordinador, {
+      numero: codigoUnico('E2E-OCB'),
+      producto,
+      descripcion: 'Camisas B',
+      cantidad: 100,
+    });
+    const orden = await llamarApiOk<OrdenProduccion>(request, coordinador, 'POST', '/mfg-orders', {
+      codigo: codigoUnico('E2E-OP'),
+      product_id: producto.id,
+      cantidad: 100,
+      fecha_entrega: '2027-12-31',
+      ruta: 'fundicion',
+      purchase_order_id: oc1.orden_compra.id,
+    });
+    const registrada = await llamarApiOk<{ colada: ColadaApi }>(
+      request,
+      supervisor,
+      'POST',
+      '/heats',
+      {
+        id: uuidV7(),
+        fecha_hora: new Date().toISOString(),
+        familia: 'acero',
+        chatarra_kg: 100,
+        retorno_kg: 50,
+        aleaciones_kg: 20,
+        ordenes: [{ id: uuidV7(), order_id: orden.id, piezas: 100 }],
+        client_created_at: new Date().toISOString(),
+      },
+    );
+    const colada = registrada.colada;
+
+    const adm = await paginaNueva(browser);
+    const { page } = adm;
+    await iniciarSesionPorUI(page, admin);
+    await page.getByRole('link', { name: 'Correcciones', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Corregir un dato' })).toBeVisible();
+
+    // 1. Colada: chatarra 100 → 105,5 kg (el bruto pasa de 170 a 175,5 kg).
+    await page.getByRole('combobox', { name: 'Tipo de orden' }).selectOption('colada');
+    const selectorColada = page.getByRole('combobox', { name: 'Colada', exact: true });
+    await expect(selectorColada.locator(`option[value="${colada.id}"]`)).toBeAttached();
+    await selectorColada.selectOption(colada.id);
+    await page
+      .getByRole('combobox', { name: 'Dato a corregir' })
+      .selectOption({ label: 'Chatarra de la colada (100 kg)' });
+    await expect(page.getByLabel('Valor actual')).toHaveValue('100');
+    await page.getByLabel('Valor nuevo').fill('105,5');
+    await page.getByLabel(/Motivo de la corrección/).fill('Error de báscula (E2E)');
+    await analizar(page, 'Admin · Correcciones · Colada');
+    await page.getByRole('button', { name: 'Registrar corrección' }).click();
+    await expect(page.getByText('Corrección registrada')).toBeVisible();
+    const corregida = (await coladasDe(request, admin, orden.id))[0]!;
+    expect(corregida.bruto_kg).toBe(175.5);
+
+    // 2. Orden de producción: cambia su orden de compra (cliente) de la A a la B.
+    await page.getByRole('combobox', { name: 'Tipo de orden' }).selectOption('produccion');
+    const selectorOrden = page.getByRole('combobox', { name: 'Orden', exact: true });
+    await expect(selectorOrden.locator(`option[value="${orden.id}"]`)).toBeAttached();
+    await selectorOrden.selectOption(orden.id);
+    await page.getByRole('combobox', { name: 'Dato a corregir' }).selectOption({
+      label: `Orden de compra (cliente) de la orden (${oc1.orden_compra.numero})`,
+    });
+    await expect(page.getByLabel('Valor actual')).toHaveValue(oc1.orden_compra.numero);
+    await page
+      .getByRole('combobox', { name: 'Valor nuevo' })
+      .selectOption({ value: oc2.orden_compra.id });
+    await page.getByLabel(/Motivo de la corrección/).fill('Cliente equivocado (E2E)');
+    await page.getByRole('button', { name: 'Registrar corrección' }).click();
+    await expect(page.getByText('Corrección registrada')).toBeVisible();
+    const detalle = await detalleOrdenApi(request, admin, orden.id);
+    expect(detalle.orden.purchase_order_id).toBe(oc2.orden_compra.id);
+    expect(detalle.correcciones.map((c) => c.campo)).toContain('purchase_order_id');
+    await adm.contexto.close();
+  });
+});

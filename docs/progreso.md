@@ -301,3 +301,4 @@ Base: v2.2 verificada en CI. C0 hecho (CLAUDE.md actualizado). Tareas K1 (E2E v2
 1. K1: E2E de colada offline, Ingeniería, informes y axe. 2. K2. 3. K3. 4. Informe v2.2.1 y tag v2.2.1-rc1.
 
 - K1 hecho: `e2e/v22-colada-ingenieria-informes.spec.ts` (colada offline, Ingeniería, informes admin con CSV y 403 a otros roles, axe de las 5 pantallas nuevas). Chromium, 3/3 en verde (workers=1). Autoauditoría: solo prueba y un tipo en el apoyo; sin cambios de producto; sin procesos colgados.
+- K2 hecho: `CorreccionesPage` ofrece el vínculo con la orden de compra (select de OC o quitar) y el tipo «Colada» (chatarra, retorno, aleaciones con coma decimal y piezas por orden). 8 pruebas de componente (`correcciones-v22.test.tsx`) y 1 E2E (más axe). Manual actualizado. Autoauditoría: sin cambios de servidor ni de permisos (solo admin, ya exigido por `/corrections`); cada corrección sigue auditada por el servidor; requiere conexión como antes.
