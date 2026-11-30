@@ -1,12 +1,7 @@
 // v2.2 · B3 (ADR 0048): etapa opcional de Ingeniería (plano, modelo y molde) por la API real y por
 // SQL directo. Primera etapa de la ruta; no cuenta piezas; al terminarla pasa la cantidad completa
 // de la orden a la siguiente etapa; una novedad sigue el ciclo normal; las subórdenes nunca la llevan.
-import type {
-  DetalleOrdenProduccion,
-  OrdenProduccion,
-  ReporteEtapa,
-  TableroPlanta,
-} from '@catmetal/shared';
+import type { OrdenProduccion, TableroPlanta } from '@catmetal/shared';
 import { ESTADO_HTTP_POR_CODIGO, uuidv7 } from '@catmetal/shared';
 import { env } from 'cloudflare:workers';
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -130,7 +125,7 @@ describe('registrar Ingeniería (el supervisor, también sin conexión por el ou
     });
     expect(saldos[1]).toMatchObject({ etapa: 'fundicion', entradas: 100, en_proceso: 100 });
     // Los elementos quedan guardados en cada reporte; el inicio no marca ninguno.
-    const reportes = (await detalle(a, o.id)).reportes as ReporteEtapa[];
+    const reportes = (await detalle(a, o.id)).reportes;
     expect(
       reportes
         .filter((r) => r.etapa === 'ingenieria')
