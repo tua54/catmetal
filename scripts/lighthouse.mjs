@@ -36,8 +36,6 @@ const CORRIDAS = Math.max(1, Number(process.env.LIGHTHOUSE_CORRIDAS ?? 3));
 const ESTADO_WINDOWS = process.platform === 'win32';
 const DIR_RESULTADOS = join(RAIZ, 'test-results', 'lighthouse');
 const DIR_EVIDENCIA = join(RAIZ, 'docs', 'evidencia', 'lighthouse');
-const ORDEN_0587 = '019a3000-0003-7000-8000-000000000001';
-const MATERIAL_ARENA = '019a3000-0002-7000-8000-000000000001';
 
 const VIEWPORT = { width: 1180, height: 820 };
 // Tablet Android (sin "Mobile" en el agente de usuario, como las tablets reales).
@@ -139,7 +137,7 @@ async function api(ruta, { metodo = 'GET', token, cuerpo } = {}) {
     headers: {
       Origin: ORIGEN_E2E,
       // El Worker exige la versión del cliente (ADR 0031); sin ella responde 426.
-      'X-Version-Cliente': '3',
+      'X-Version-Cliente': '4',
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...(cuerpo === undefined ? {} : { 'Content-Type': 'application/json' }),
     },
@@ -179,35 +177,48 @@ async function prepararUsuarios() {
   );
   const admin = await crear('admin', `Admin Lighthouse ${sufijo}`);
 
-  const orden = await api(`/orders/${ORDEN_0587}`, { token: tokenAdmin });
-  const ids = new Set(orden.supervisores.map((s) => s.user_id));
-  ids.add(supervisor.id);
-  await api(`/orders/${ORDEN_0587}/supervisors`, {
-    metodo: 'PUT',
-    token: tokenAdmin,
-    cuerpo: { supervisores: [...ids] },
-  });
-
-  // Dos consumos pendientes del supervisor: la cola de validación del admin se audita con contenido.
+  // El módulo de consumo está oculto desde la v2.1 (ADR 0044): se prepara contenido de la v2:
+  // un producto, una orden de producción con Ingeniería y una colada, para que las pantallas
+  // se auditen con datos.
+  const tokenCoordinador = await login(coordinador.email);
   const tokenSupervisor = await login(supervisor.email);
-  for (const [lote, cantidad] of [
-    [`LH-${sufijo}-A`, 10],
-    [`LH-${sufijo}-B`, 25],
-  ]) {
-    await api('/consumptions', {
-      metodo: 'POST',
-      token: tokenSupervisor,
-      cuerpo: {
-        id: uuidV7(),
-        order_id: ORDEN_0587,
-        material_id: MATERIAL_ARENA,
-        cantidad,
-        unidad: 'kg',
-        lote,
-        client_created_at: new Date().toISOString(),
-      },
-    });
-  }
+  const producto = await api('/products', {
+    metodo: 'POST',
+    token: tokenCoordinador,
+    cuerpo: {
+      codigo: `LH-${sufijo.toUpperCase()}`,
+      cliente: 'Cliente Lighthouse',
+      descripcion: 'Camisa de acero (Lighthouse)',
+      material: 'Acero al carbono',
+      familia: 'acero',
+      peso_kg: 1.5,
+    },
+  });
+  const orden = await api('/mfg-orders', {
+    metodo: 'POST',
+    token: tokenCoordinador,
+    cuerpo: {
+      codigo: `LH-OP-${sufijo.toUpperCase()}`,
+      product_id: producto.id,
+      cantidad: 100,
+      fecha_entrega: '2027-12-31',
+      ruta: 'fundicion,mecanizado',
+    },
+  });
+  await api('/heats', {
+    metodo: 'POST',
+    token: tokenSupervisor,
+    cuerpo: {
+      id: uuidV7(),
+      fecha_hora: new Date().toISOString(),
+      familia: 'acero',
+      chatarra_kg: 100,
+      retorno_kg: 50,
+      aleaciones_kg: 20,
+      ordenes: [{ id: uuidV7(), order_id: orden.id, piezas: 100 }],
+      client_created_at: new Date().toISOString(),
+    },
+  });
   return { supervisor, coordinador, admin };
 }
 
@@ -370,8 +381,8 @@ async function main() {
       inicio: '/supervisor',
       urls: [
         ['Supervisor · Tablero de planta', '/supervisor'],
+        ['Supervisor · Registrar colada (v2.2)', '/supervisor/coladas/nueva'],
         ['Supervisor · Tipos de novedad', '/supervisor/tipos-novedad'],
-        ['Supervisor · Registro de consumo', `/supervisor/consumo/ordenes/${ORDEN_0587}/registrar`],
         ['Estado de sincronización', '/sincronizacion'],
       ],
     },
@@ -385,7 +396,6 @@ async function main() {
         ['Coordinador · Tablero de etapas', '/coordinador/tablero'],
         ['Coordinador · Productos', '/coordinador/productos'],
         ['Coordinador · Órdenes de compra', '/coordinador/ordenes-compra'],
-        ['Coordinador · Indicadores', '/coordinador/indicadores'],
       ],
     },
     {
@@ -396,9 +406,12 @@ async function main() {
         ['Admin · Tablero general', '/admin'],
         ['Admin · Cola de aprobación', '/admin/novedades'],
         ['Admin · Correcciones', '/admin/correcciones'],
+        ['Admin · Informes · Eficiencia (v2.2)', '/admin/informes'],
+        ['Admin · Informes · Rechazos (v2.2)', '/admin/informes/rechazos'],
+        ['Admin · Informes · Coladas (v2.2)', '/admin/informes/coladas'],
+        ['Admin · Indicadores de etapas', '/coordinador/indicadores'],
         ['Admin · Historial', '/admin/historial'],
         ['Admin · Usuarios', '/admin/usuarios'],
-        ['Admin · Validación de consumos', '/admin/validacion'],
       ],
     },
   ];
