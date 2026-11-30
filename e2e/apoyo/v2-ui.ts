@@ -103,7 +103,8 @@ export async function crearProductoPorUI(
   await dialogo.getByLabel('Código').fill(datos.codigo);
   await dialogo.getByLabel('Cliente').fill(datos.cliente);
   await dialogo.getByLabel('Descripción').fill(datos.descripcion);
-  await dialogo.getByLabel('Material').fill(datos.material);
+  // Desde la v2.2 también existe "Familia de material": se apunta al campo de texto del material.
+  await dialogo.getByRole('textbox', { name: /^Material/ }).fill(datos.material);
   await dialogo.getByLabel('Peso (kg)').fill(datos.peso);
   await dialogo.getByRole('button', { name: 'Guardar' }).click();
   await expect(dialogo).toBeHidden();

@@ -146,7 +146,7 @@ test.describe('Accesibilidad v2 (axe, WCAG 2.1 AA)', () => {
     await adm.contexto.close();
   });
 
-  test('coordinador: órdenes de producción, nueva orden, detalle, importación, compras e indicadores', async ({
+  test('coordinador: órdenes de producción, nueva orden, detalle, importación y compras (sin indicadores)', async ({
     browser,
     request,
   }) => {
@@ -264,14 +264,9 @@ test.describe('Accesibilidad v2 (axe, WCAG 2.1 AA)', () => {
     await analizar(page, 'Coordinador · Diálogo Asignar piezas');
     await dialogo.getByRole('button', { name: 'Cancelar' }).click();
 
-    await page.getByRole('link', { name: 'Indicadores', exact: true }).click();
-    await expect(
-      page.getByRole('heading', { name: 'Indicadores de producción', level: 1 }),
-    ).toBeVisible();
-    await expect(
-      page.getByRole('heading', { name: 'Avance por orden de producción' }),
-    ).toBeVisible();
-    await analizar(page, 'Coordinador · Indicadores');
+    // v2.2 · B4 (ADR 0049): los informes e indicadores son solo del administrador; el coordinador
+    // ya no tiene el enlace.
+    await expect(page.getByRole('link', { name: 'Indicadores', exact: true })).toHaveCount(0);
     await coord.contexto.close();
   });
 });
