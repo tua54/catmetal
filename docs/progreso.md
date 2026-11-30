@@ -299,3 +299,5 @@ Base: v2.2 verificada en CI. C0 hecho (CLAUDE.md actualizado). Tareas K1 (E2E v2
 
 ## Siguiente paso
 1. K1: E2E de colada offline, Ingeniería, informes y axe. 2. K2. 3. K3. 4. Informe v2.2.1 y tag v2.2.1-rc1.
+
+- K1 hecho: `e2e/v22-colada-ingenieria-informes.spec.ts` (colada offline, Ingeniería, informes admin con CSV y 403 a otros roles, axe de las 5 pantallas nuevas). Chromium, 3/3 en verde (workers=1). Autoauditoría: solo prueba y un tipo en el apoyo; sin cambios de producto; sin procesos colgados.

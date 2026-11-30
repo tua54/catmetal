@@ -3,7 +3,7 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { RUTA_FOTO_CON_EXIF } from './consumos';
 
-export type EtapaUI = 'Fundición' | 'Mecanizado' | 'Alistamiento';
+export type EtapaUI = 'Ingeniería' | 'Fundición' | 'Mecanizado' | 'Alistamiento';
 
 // ---------------------------------------------------------------------------------------------
 // Supervisor
