@@ -291,3 +291,11 @@ Hecho sin verificar (suite web no terminó): pantallas web (supervisor: Ingenier
 1. Correr `pnpm --filter @catmetal/web test`, corregir fallos (pruebas de ordenes/productos/navegación, `Tarjeta` como `region`).
 2. UI pendiente: B5 en pantalla de órdenes de compra (falta_pdf = no subido), correcciones del admin con campos nuevos (colada, vínculo OC).
 3. E2E (coladas, ingeniería, informes, permisos), manual de usuario, despliegue (0015/0016, clasificar familias), desviaciones, preguntas P44+, ADR de VERSION_CLIENTE 4, evidencia, `docs/INFORME-V2.2.md`, tag `v2.2.0-rc1`. Lighthouse y 20 repeticiones: pendientes.
+
+
+## Sesión v2.2.1 (en curso)
+
+Base: v2.2 verificada en CI. C0 hecho (CLAUDE.md actualizado). Tareas K1 (E2E v2.2), K2 (correcciones del admin con campos v2.2), K3 (Lighthouse y 20 repeticiones). Restricción: una sola cosa a la vez, workers=1, sin suites completas.
+
+## Siguiente paso
+1. K1: E2E de colada offline, Ingeniería, informes y axe. 2. K2. 3. K3. 4. Informe v2.2.1 y tag v2.2.1-rc1.

@@ -1,21 +1,22 @@
 # CLAUDE.md — Catmetal S.A.S. · Seguimiento de producción por etapas (100% Cloudflare)
 
-## Misión de esta sesión: v2.2 (eficiencia de material, rechazos por cliente, ingeniería, informes solo admin)
+## Misión de esta sesión: v2.2.1 (ronda corta de cierre antes de producción)
 
-La misión completa está en `docs/referencia/v2/PROMPT-V2.2.md` (B1–B6). La v2.1 (tag `v2.1.0-rc1`, `docs/INFORME-V2.1.md`) ya está terminada; esta ronda sigue en la misma rama `feat/v2-produccion-etapas`.
+La misión completa está en `docs/referencia/v2/PROMPT-V2.2.1.md` (K1–K3). Sin funcionalidades nuevas. Base: v2.2 (tag `v2.2.0-rc1`, `docs/INFORME-V2.2.md`, CI #17 en verde); misma rama `feat/v2-produccion-etapas`.
 
-- **B1** coladas (carga al horno): chatarra + retorno + aleaciones = peso bruto; neto = piezas × peso del producto; eficiencia = neto ÷ bruto; muchos a muchos con órdenes; familias de material; la registra el supervisor (offline por outbox); correcciones auditadas.
-- **B2** la orden de producción se vincula (opcional) a una orden de compra = cliente; rechazos en kg y % por cliente, producto, familia y período ("rechazado" y "perdido").
-- **B3** etapa opcional "Ingeniería" (plano, modelo y molde marcados), primera de la ruta, antes de fundición.
-- **B4** informes e indicadores solo para el administrador (permiso en el servidor).
-- **B5** PDF realmente subido para asignar a una orden de compra.
-- **B6** pantallas de informes del administrador (eficiencia, rechazos, coladas, CSV seguro).
+- **K1** E2E propios de la v2.2 (Chromium): colada sin conexión, Ingeniería, informes solo admin (CSV, 403 para otros roles) y axe de las pantallas nuevas.
+- **K2** pantalla guiada de correcciones del administrador con los campos de la v2.2 (datos de colada y vínculo orden de producción ↔ orden de compra), con prueba de componente y E2E corta.
+- **K3** `pnpm test:lighthouse` ≥ 90 y 20 repeticiones de concurrencia (v2, v2.1, v2.2); números en `docs/evidencia/`.
 
-El foco es la eficiencia de material, no los costos. Sin metas ni eficiencia esperada.
+**Restricción de memoria del PC**: una sola cosa a la vez; `vitest --maxWorkers=1` o 2; `playwright --workers=1`; NO correr `pnpm test` ni `pnpm test:e2e` completos (los verifica el CI); solo los archivos tocados. Antes de cada corrida, comprobar que no hay procesos node/wrangler/workerd/vitest/playwright colgados.
 
-**Archivo final**: `docs/INFORME-V2.2.md`, commit `docs: informe de la v2.2` y tag anotado local `v2.2.0-rc1`. Sin push. Commits con `Fase: v2.2`. Migraciones desde la 0015. Lighthouse y las 20 repeticiones de concurrencia quedan como pendientes anotados.
+**Archivo final**: `docs/INFORME-V2.2.1.md`, commit `docs: informe de la v2.2.1` y tag anotado local `v2.2.1-rc1`. Sin push. Commits con `Fase: v2.2.1`.
 
-**Después de una compactación o reinicio**, lee `docs/progreso.md` (sección "Sesión v2.2") y retoma desde "Siguiente paso".
+**Después de una compactación o reinicio**, lee `docs/progreso.md` (sección "Sesión v2.2.1") y retoma desde "Siguiente paso".
+
+### Misión v2.2 (resumen conservado)
+
+B1 coladas y eficiencia de material · B2 rechazos por cliente (orden de producción ↔ orden de compra) · B3 etapa opcional Ingeniería · B4 informes solo admin · B5 PDF realmente subido · B6 pantallas de informes. Detalle en `docs/INFORME-V2.2.md`.
 
 ### Misión v2.1 (resumen conservado)
 
@@ -67,7 +68,7 @@ En este repositorio, las siguientes reglas del proyecto reemplazan a las de `~/.
 - **Sesión autónoma**: no pidas aclaraciones al usuario durante la sesión. Ante requisitos faltantes, aplica el supuesto más conservador, regístralo en `docs/preguntas-abiertas.md` o en un ADR y continúa.
 - **Migraciones**: aplicar migraciones y el seed **contra la D1 local** (`--local` o el estado de `wrangler dev`) está autorizado y es parte del trabajo. Nunca contra D1 remota.
 - **Operaciones destructivas**: borrar y recrear el estado local de desarrollo (`.wrangler/`, bases locales de prueba) está autorizado. Todo lo remoto y lo que reescriba el historial de git sigue prohibido.
-- **Marcador de cierre** `ESTADO: FINALIZADO`: úsalo solo en la respuesta final, después de crear `docs/INFORME-V2.2.md`. Nunca con `BLOQUEO.md` ni con `PAUSA.md`.
+- **Marcador de cierre** `ESTADO: FINALIZADO`: úsalo solo en la respuesta final, después de crear `docs/INFORME-V2.2.1.md`. Nunca con `BLOQUEO.md` ni con `PAUSA.md`.
 - **Idioma**: la comunicación, los documentos y los mensajes de commit van en español. Los identificadores del dominio siguen los nombres de la spec (`consumptions.estado`, `cantidad`, etc.). Los nombres técnicos genéricos pueden ir en inglés.
 
 Ante dudas sobre APIs o configuración de Cloudflare, Drizzle, Hono, Vite PWA, Dexie, Playwright o Claude Code, consulta la documentación oficial antes de suponer. Anota las particularidades de plataforma que descubras en `docs/notas-plataforma.md`.
@@ -125,7 +126,7 @@ Ante dudas sobre APIs o configuración de Cloudflare, Drizzle, Hono, Vite PWA, D
 
 ## Cuándo sí detenerse
 
-Un hook no te deja terminar la sesión mientras no exista uno de estos archivos: `docs/INFORME-V2.2.md`, `docs/BLOQUEO.md` o `docs/PAUSA.md`. Los informes de rondas anteriores no cuentan.
+Un hook no te deja terminar la sesión mientras no exista uno de estos archivos: `docs/INFORME-V2.2.1.md`, `docs/BLOQUEO.md` o `docs/PAUSA.md`. Los informes de rondas anteriores no cuentan.
 
 - **Terminaste F0–F8**: escribe `docs/INFORME-V2.md` (ver al final) y termina.
 - **Bloqueo total**: el siguiente paso requiere un recurso remoto, credenciales o una cuenta que no tienes, o el entorno impide continuar. Antes de rendirte, avanza todo lo que no dependa del bloqueo. Luego escribe `docs/BLOQUEO.md` con: qué intentaste, el error exacto, qué necesitas del equipo y el estado en que queda el repo. Haz commit y termina.
