@@ -37,3 +37,10 @@ Los de `docs/INFORME-V2.2.md` §6 que siguen vigentes: auditar, push y PR; stagi
 ## 6. Mapa de commits
 
 `git log --oneline v2.2.0-rc1..feat/v2-produccion-etapas`
+- `cdd5e3b` test: Lighthouse y 20 repeticiones de concurrencia de la v2.2.1
+- `19f9227` feat(web): correcciones del administrador con vínculo a orden de compra y datos de colada
+- `2442eda` test(e2e): E2E de colada sin conexión, Ingeniería e informes del administrador con axe
+- `586d89c` chore: iniciar cierre v2.2.1
+- `b7b6878` test(e2e): ajustar las E2E a la v2.2 (familia de material e informes solo admin)
+- `91b8abc` fix(test): quitar tipos sin uso en la prueba de Ingeniería
+- `(este)` docs: informe de la v2.2.1
