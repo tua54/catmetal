@@ -390,6 +390,7 @@ export const TABLAS_V3 = [
   'pours',
   'print_batches',
   'req_lines',
+  'stage_outputs',
   'stage_switches',
 ];
 

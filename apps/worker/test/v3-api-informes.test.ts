@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-return, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-argument -- las respuestas JSON de la API se leen sin tipar en esta prueba de contrato */
+/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-call -- las respuestas JSON de la API se leen sin tipar en esta prueba de contrato */
 // v3 · V1b/V3c/V5 (ADR 0056, 0058, 0060): indicador del día, informes del administrador (reparto por
 // clase del producto, eficiencias, reproceso con costo, rechazos) e indicador de devoluciones.
 import { uuidv7 } from '@catmetal/shared';

@@ -19,6 +19,7 @@ import {
   type ResultadoBackup,
 } from './backup';
 import { describirError } from './errores';
+import { cerrarVencidas } from '../dominio/pours';
 import { ejecutarMantenimiento } from './mantenimiento';
 import { Presupuesto } from './presupuesto';
 import { INCOMPLETAS_ADMITIDAS_RESTAURACION } from './tablas';
@@ -132,6 +133,18 @@ export async function ejecutarCron(
     } catch (error) {
       mantenimiento = 'error';
       registrar('error', 'mantenimiento_fallido', { error: describirError(error) });
+    }
+  }
+
+  // v3 (V4, ADR 0057): cierra las coladas abiertas de días anteriores (fin del día en hora de Bogotá).
+  if (modo !== 'continuacion') {
+    try {
+      const cerradas = await cerrarVencidas(env.DB, ahora.toISOString());
+      if (cerradas > 0) {
+        registrar('info', 'coladas_cerradas_por_dia', { cerradas });
+      }
+    } catch (error) {
+      registrar('error', 'cierre_de_coladas_fallido', { error: describirError(error) });
     }
   }
 

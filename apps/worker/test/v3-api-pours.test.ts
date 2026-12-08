@@ -254,3 +254,35 @@ describe('cierre y decisiones del coordinador', () => {
     );
   });
 });
+
+describe('cierre automático al terminar el día (V4)', () => {
+  it('cierra las coladas abiertas de días anteriores y deja su auditoría; las de hoy siguen abiertas', async () => {
+    const { cerrarVencidas } = await import('../src/dominio/pours');
+    const id = uuidv7();
+    const t = new Date().toISOString();
+    await env.DB.prepare(
+      `INSERT INTO pours (id, fecha, numero, cuba, familia, clase, sinterizacion, campana, estado, aprobacion, registrada_por,
+         client_created_at, server_received_at, version, created_at, updated_at)
+       VALUES (?, '2021-03-01', 1, 'hierro_300', 'gris', 'cl20', 0, 1, 'abierta', 'pendiente', ?, ?, ?, 1, ?, ?)`,
+    )
+      .bind(id, a.supervisor.usuario.id, t, t, t, t)
+      .run();
+    const hoy = await api('/pours', { token: a.supervisor.token, body: cuerpo() });
+    const hoyId = (await hoy.json<{ pour: { id: string } }>()).pour.id;
+    expect(await cerrarVencidas(env.DB, t)).toBeGreaterThanOrEqual(1);
+    const fila = await env.DB.prepare('SELECT estado, aprobacion FROM pours WHERE id = ?')
+      .bind(id)
+      .first<{ estado: string; aprobacion: string }>();
+    expect(fila).toEqual({ estado: 'cerrada', aprobacion: 'aprobada' }); // sin renglones: nada que aprobar
+    const abierta = await env.DB.prepare('SELECT estado FROM pours WHERE id = ?')
+      .bind(hoyId)
+      .first<{ estado: string }>();
+    expect(abierta?.estado).toBe('abierta');
+    const aud = await env.DB.prepare(
+      "SELECT count(*) AS n FROM audit_log WHERE entidad_id = ? AND accion = 'colada3.cerrar_auto'",
+    )
+      .bind(id)
+      .first<{ n: number }>();
+    expect(aud?.n).toBe(1);
+  });
+});

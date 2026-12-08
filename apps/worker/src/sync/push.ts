@@ -57,6 +57,7 @@ import {
   MAX_INTENTOS,
   registrarConsumo,
 } from '../dominio/consumos';
+import { cerrarPour, registrarPour } from '../dominio/pours';
 import { registrarColada } from '../dominio/coladas';
 import type { Actor, Contexto } from '../dominio/contexto';
 import { corregirNovedadEtapa, crearNovedadEtapa, registrarReporteEtapa } from '../dominio/etapas';
@@ -135,6 +136,8 @@ const TIPOS_MUTACION_PRODUCCION = [
   'novedad_etapa.corregir',
   // v2.2 (ADR 0045): la colada se registra sin conexión como un reporte de etapa.
   'colada.registrar',
+  'colada3.registrar',
+  'colada3.cerrar',
 ] as const;
 type MutacionProduccion = Extract<Mutacion, { tipo: (typeof TIPOS_MUTACION_PRODUCCION)[number] }>;
 
@@ -156,6 +159,8 @@ function consumoDelQueDepende(m: Mutacion): string | null {
     case 'novedad_etapa.crear':
     case 'novedad_etapa.corregir':
     case 'colada.registrar':
+    case 'colada3.registrar':
+    case 'colada3.cerrar':
       return null;
   }
 }
@@ -321,6 +326,10 @@ function planDe(ctx: Contexto, m: Mutacion): Promise<PlanDeEscritura<unknown>> {
     }
     case 'colada.registrar':
       return registrarColada(ctx, m.payload);
+    case 'colada3.registrar':
+      return registrarPour(ctx, m.payload);
+    case 'colada3.cerrar':
+      return cerrarPour(ctx, m.payload.id);
   }
 }
 
@@ -511,6 +520,8 @@ async function aplicadaPorClaveNatural(
     case 'consumo.editar':
     case 'etapa.reportar':
     case 'colada.registrar':
+    case 'colada3.registrar':
+    case 'colada3.cerrar':
       // Los comandos de `etapa.reportar` y `colada.registrar` ya reconocen por sí mismos el registro
       // repetido (mismo id y mismos datos).
       return null;

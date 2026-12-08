@@ -38,6 +38,11 @@ const TECNICAS = ['escritura_id'] as const;
 export const TABLAS_BACKUP: readonly TablaBackup[] = [
   // v3 (ADR 0051): colada, requerimiento, devoluciones y catálogos; hijos antes que padres.
   {
+    nombre: 'stage_outputs',
+    pk: ['id'],
+    columnas: ['id', 'etapa', 'product_id', 'piezas', 'registrada_por', 'created_at'],
+  },
+  {
     nombre: 'po_assignments',
     pk: ['id'],
     columnas: [

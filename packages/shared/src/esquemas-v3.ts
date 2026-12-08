@@ -2,8 +2,16 @@
 // e interruptores de etapa. Las cantidades de piezas son enteras; los kg, decimales.
 
 import { z } from 'zod';
-import { diaSchema } from './esquemas-produccion';
-import { isoFechaSchema, uuidV7Schema } from './esquemas';
+import { REGEX_UUID_V7 } from './uuid';
+
+// Primitivos propios: `esquemas.ts` importa este archivo (mutaciones del outbox) y no puede haber ciclo.
+const uuidV7Schema = z
+  .string({ error: 'El identificador es obligatorio.' })
+  .regex(REGEX_UUID_V7, { error: 'El identificador no es un UUID v7 válido.' });
+const isoFechaSchema = z.iso
+  .datetime({ error: 'La fecha debe estar en formato ISO-8601 UTC (terminada en Z).' })
+  .transform((valor) => new Date(valor).toISOString());
+const diaSchema = z.iso.date({ error: 'La fecha debe tener el formato AAAA-MM-DD.' });
 
 export const FAMILIAS_V3 = ['nodular', 'gris', 'aceros'] as const;
 export type FamiliaV3 = (typeof FAMILIAS_V3)[number];
@@ -192,3 +200,10 @@ export const costoProduccionSchema = z.object({
 });
 
 export const diaQuerySchema = z.object({ fecha: diaSchema.optional() });
+
+export const salidaEtapaSchema = z.object({
+  id: uuidV7Schema,
+  etapa: z.enum(['mecanizado', 'alistamiento']),
+  product_id: uuidV7Schema,
+  piezas: z.number().int().min(1).max(1_000_000),
+});

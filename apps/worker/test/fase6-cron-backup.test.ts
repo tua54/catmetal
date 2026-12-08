@@ -131,6 +131,7 @@ describe('tablas del backup', () => {
   it('exporta hijos antes que padres y audit_log al final (ADR 0014 y 0021)', () => {
     expect(TABLAS_BACKUP.map((t) => t.nombre)).toEqual([
       // v3 (ADR 0051): colada, requerimiento, devoluciones y catálogos.
+      'stage_outputs',
       'po_assignments',
       'req_lines',
       'customer_returns',

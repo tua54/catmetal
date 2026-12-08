@@ -3,11 +3,13 @@
 // (el coordinador). Consultar: `produccion.ver`.
 
 import {
+  decidirCorreccionPourSchema,
   decisionPourSchema,
   devolverPourSchema,
   editarRenglonesSchema,
   idParamSchema,
   registrarPourSchema,
+  solicitarCorreccionPourSchema,
 } from '@catmetal/shared';
 import { Hono } from 'hono';
 import { z } from 'zod';
@@ -21,6 +23,11 @@ import {
   listarPours,
   registrarPour,
 } from '../dominio/pours';
+import {
+  decidirCorreccion,
+  listarCorrecciones,
+  solicitarCorreccion,
+} from '../dominio/correcciones-pour';
 import { ejecutarReporteIdempotente } from '../dominio/etapas';
 import { ejecutarPlan } from '../dominio/plan';
 import { ErrorApi } from '../errores';
@@ -53,6 +60,36 @@ export function crearRutasPours(): Hono<AppEnv> {
 
   rutas.get('/', requierePermiso('produccion.ver'), validar('query', consultaSchema), async (c) =>
     c.json(await listarPours(c.env.DB, c.req.valid('query'))),
+  );
+
+  rutas.get('/corrections/list', requierePermiso('correcciones.registrar'), async (c) =>
+    c.json(await listarCorrecciones(c.env.DB, 'pendiente')),
+  );
+
+  rutas.post(
+    '/:id/corrections',
+    validar('param', idParamSchema),
+    validar('json', solicitarCorreccionPourSchema),
+    async (c) => {
+      const ctx = contextoDesdeHono(c);
+      const { id } = c.req.valid('param');
+      await ejecutarPlan(ctx.db, await solicitarCorreccion(ctx, id, c.req.valid('json')));
+      return c.json(await leerPour(ctx.db, id), 201);
+    },
+  );
+
+  rutas.post(
+    '/:id/corrections/decide',
+    requierePermiso('correcciones.registrar'),
+    validar('param', idParamSchema),
+    validar('json', decidirCorreccionPourSchema),
+    async (c) => {
+      const ctx = contextoDesdeHono(c);
+      const { id } = c.req.valid('param');
+      const cuerpo = c.req.valid('json');
+      await ejecutarPlan(ctx.db, await decidirCorreccion(ctx, id, cuerpo.aprobar, cuerpo.motivo));
+      return c.json(await leerPour(ctx.db, id));
+    },
   );
 
   rutas.get(

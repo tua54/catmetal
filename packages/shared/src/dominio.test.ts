@@ -51,6 +51,8 @@ describe('dominio', () => {
       'novedad_etapa.crear',
       'novedad_etapa.corregir',
       'colada.registrar',
+      'colada3.registrar',
+      'colada3.cerrar',
     ]);
     expect(MIMES_EVIDENCIA).toEqual(['image/jpeg', 'image/png', 'image/webp']);
   });

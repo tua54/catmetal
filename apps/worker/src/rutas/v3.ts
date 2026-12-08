@@ -16,6 +16,7 @@ import {
   imprimirLineasSchema,
   interruptorEtapaSchema,
   lineasQuerySchema,
+  salidaEtapaSchema,
   tienePermiso,
 } from '@catmetal/shared';
 import { Hono } from 'hono';
@@ -37,6 +38,7 @@ import {
 } from '../dominio/cliente';
 import { contextoDesdeHono } from '../dominio/contexto';
 import { indicadorDelDia, indicadorDevoluciones, informeV3 } from '../dominio/informes-v3';
+import { flujoDeEtapas, registrarSalidaEtapa } from '../dominio/etapas-v3';
 import { ejecutarPlan } from '../dominio/plan';
 import {
   ajustarLinea,
@@ -175,6 +177,23 @@ export function crearRutasV3(): Hono<AppEnv> {
         await indicadorDevoluciones(c.env.DB, q.desde ?? `${hoy.slice(0, 8)}01`, q.hasta ?? hoy),
       );
     },
+  );
+
+  // Etapas posteriores a la fundición (detrás de su interruptor).
+  r.use('/stage-outputs', autenticar);
+  r.use('/stage-flow', autenticar);
+  r.post(
+    '/stage-outputs',
+    requierePermiso('produccion.reportar'),
+    validar('json', salidaEtapaSchema),
+    async (c) => {
+      const ctx = contextoDesdeHono(c);
+      const res = await ejecutarPlan(ctx.db, await registrarSalidaEtapa(ctx, c.req.valid('json')));
+      return c.json(res, res.ya_registrada ? 200 : 201);
+    },
+  );
+  r.get('/stage-flow', requierePermiso('produccion.ver'), async (c) =>
+    c.json(await flujoDeEtapas(c.env.DB)),
   );
 
   // Inventario y entrega al cliente.

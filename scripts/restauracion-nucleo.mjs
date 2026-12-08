@@ -336,6 +336,12 @@ export const TABLAS = {
     booleanas: [],
   },
   // v3 (ADR 0051): colada, requerimiento, devoluciones y catálogos (auditoría por fila).
+  stage_outputs: {
+    clase: 'revertible',
+    pk: ['id'],
+    columnas: ['id', 'etapa', 'product_id', 'piezas', 'registrada_por', 'created_at'],
+    booleanas: [],
+  },
   po_assignments: {
     clase: 'revertible',
     pk: ['id'],
@@ -721,6 +727,7 @@ export const ORDEN_IMPORTACION = [
   'cost_catalog',
   'stage_switches',
   'print_batches',
+  'stage_outputs',
   'pours',
   'pour_charges',
   'pour_items',

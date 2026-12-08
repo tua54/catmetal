@@ -453,6 +453,7 @@ export const COLUMNAS_AUDITABLES = {
     'asignada_por',
     'created_at',
   ],
+  stage_outputs: ['id', 'etapa', 'product_id', 'piezas', 'registrada_por', 'created_at'],
   stage_switches: ['etapa', 'activa', 'updated_by', 'updated_at'],
   catalog_items: [
     'id',
@@ -513,6 +514,7 @@ export const COLUMNAS_BOOLEANAS: Readonly<Record<EntidadAuditada, readonly strin
   print_batches: [],
   customer_returns: [],
   po_assignments: ['reposicion'],
+  stage_outputs: [],
   stage_switches: ['activa'],
   catalog_items: ['activo'],
   cost_catalog: [],

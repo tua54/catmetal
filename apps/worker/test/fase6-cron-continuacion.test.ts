@@ -190,10 +190,11 @@ describe('presupuestos separados de D1 y R2', () => {
     expect(r.estado).toBe('pausado');
     expect(presupuesto.usadasR2).toBeLessThanOrEqual(12);
     // Se completa en continuaciones.
+    // v3: el backup exporta 13 tablas más; las continuaciones necesitan más operaciones de R2.
     for (let hora = 9; hora <= 13; hora += 1) {
       const c = await ejecutarBackup(env, a(fecha, hora), {
         modo: 'continuacion',
-        presupuesto: new Presupuesto({ maxOperacionesR2: 30 }),
+        presupuesto: new Presupuesto({ maxOperacionesR2: 60 }),
       });
       if (c.estado === 'completo') {
         break;

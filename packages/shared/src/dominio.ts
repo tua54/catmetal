@@ -46,6 +46,9 @@ export const TIPOS_MUTACION = [
   'novedad_etapa.corregir',
   // v2.2 (ADR 0045): la colada se registra sin conexión como los reportes de etapa.
   'colada.registrar',
+  // v3 (ADR 0051): colada del supervisor sin conexión.
+  'colada3.registrar',
+  'colada3.cerrar',
 ] as const;
 export type TipoMutacion = (typeof TIPOS_MUTACION)[number];
 

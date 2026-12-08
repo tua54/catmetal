@@ -79,9 +79,42 @@ export async function contablesPorProducto(
        GROUP BY i.product_id`,
     )
     .all<{ product_id: string; aprobadas: number; por_aprobar: number }>();
-  return new Map(
+  const mapa = new Map(
     results.map((r) => [r.product_id, { aprobadas: r.aprobadas, por_aprobar: r.por_aprobar }]),
   );
+  // Etapas posteriores encendidas por el administrador (ADR 0053): la línea solo se cumple con la
+  // salida de la última etapa activa; lo "por aprobar" ya no cuenta como cumplido.
+  const ultima = await ultimaEtapaActiva(db);
+  if (ultima !== 'fundicion') {
+    const { results: salidas } = await db
+      .prepare(
+        'SELECT product_id, SUM(piezas) AS n FROM stage_outputs WHERE etapa = ? GROUP BY product_id',
+      )
+      .bind(ultima)
+      .all<{ product_id: string; n: number }>();
+    const porProducto = new Map(salidas.map((x) => [x.product_id, x.n]));
+    for (const id of new Set([...mapa.keys(), ...porProducto.keys()])) {
+      mapa.set(id, { aprobadas: porProducto.get(id) ?? 0, por_aprobar: 0 });
+    }
+  }
+  return mapa;
+}
+
+/** Última etapa productiva encendida de la ruta fundición → mecanizado → alistamiento. */
+export async function ultimaEtapaActiva(
+  db: D1Database,
+): Promise<'fundicion' | 'mecanizado' | 'alistamiento'> {
+  const { results } = await db
+    .prepare(
+      "SELECT etapa FROM stage_switches WHERE activa = 1 AND etapa IN ('mecanizado', 'alistamiento')",
+    )
+    .all<{ etapa: string }>();
+  const activas = new Set(results.map((r) => r.etapa));
+  return activas.has('alistamiento')
+    ? 'alistamiento'
+    : activas.has('mecanizado')
+      ? 'mecanizado'
+      : 'fundicion';
 }
 
 /** Líneas con su cumplimiento derivado. `hoy` es el día de Bogotá del semáforo. */
