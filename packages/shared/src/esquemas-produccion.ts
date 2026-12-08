@@ -469,6 +469,9 @@ export const lineaOrdenCompraEntradaSchema = z.object({
     .max(1e12, { error: 'El precio es demasiado grande.' })
     .nullable()
     .default(null),
+  /** v3 (V1): fecha de entrega y prioridad de la línea del requerimiento que nace de esta línea. */
+  fecha_entrega: diaSchema.optional(),
+  prioridad: z.number().int().min(1).max(3).optional(),
 });
 
 /** Metadatos del PDF declarados al crear la orden de compra (se sube después con `PUT …/pdf`). */

@@ -1,0 +1,227 @@
+// Rutas de la v3 montadas en la raíz de `/api/v1` (ADR 0051–0060): requerimiento, consolidado,
+// inventario, asignación al cliente, devoluciones, catálogos, costos e interruptores de etapa.
+
+import {
+  ajustarLineaSchema,
+  anularDevolucionSchema,
+  anularLineaSchema,
+  asignarClienteSchema,
+  catalogoItemSchema,
+  costoProduccionSchema,
+  crearDevolucionSchema,
+  crearLineasSchema,
+  idParamSchema,
+  imprimirLineasSchema,
+  interruptorEtapaSchema,
+  lineasQuerySchema,
+  tienePermiso,
+} from '@catmetal/shared';
+import { Hono } from 'hono';
+import { z } from 'zod';
+import {
+  cambiarInterruptor,
+  crearCosto,
+  guardarItemCatalogo,
+  listarCatalogos,
+  listarCostos,
+  listarInterruptores,
+} from '../dominio/catalogos-v3';
+import {
+  anularDevolucion,
+  asignarCliente,
+  crearDevolucion,
+  inventario,
+  listarDevoluciones,
+} from '../dominio/cliente';
+import { contextoDesdeHono } from '../dominio/contexto';
+import { ejecutarPlan } from '../dominio/plan';
+import {
+  ajustarLinea,
+  anularLinea,
+  consolidado,
+  crearLineas,
+  imprimirLineas,
+  listarLineas,
+} from '../dominio/requerimiento';
+import { autenticar, requierePermiso } from '../middleware/autenticar';
+import type { AppEnv } from '../tipos';
+import { validar } from '../validacion';
+
+const etapaParam = z.object({
+  etapa: z.enum(['ingenieria', 'fundicion', 'mecanizado', 'alistamiento']),
+});
+const consolidadoQuery = z.object({
+  familia: z.enum(['nodular', 'gris', 'aceros']).optional(),
+  clase: z.string().max(60).optional(),
+});
+
+export function crearRutasV3(): Hono<AppEnv> {
+  const r = new Hono<AppEnv>();
+  // Montada en la raíz: la autenticación va por prefijo para no tocar las rutas de otros módulos.
+  for (const prefijo of ['req-lines', 'returns', 'stage-switches']) {
+    r.use(`/${prefijo}`, autenticar);
+    r.use(`/${prefijo}/*`, autenticar);
+  }
+  for (const ruta of ['/consolidated', '/inventory', '/po-assignments', '/catalogs', '/costs']) {
+    r.use(ruta, autenticar);
+  }
+
+  // Requerimiento (coordinador; el administrador lo lee).
+  r.post(
+    '/req-lines',
+    requierePermiso('ordenes_produccion.gestionar'),
+    validar('json', crearLineasSchema),
+    async (c) => {
+      const ctx = contextoDesdeHono(c);
+      const res = await ejecutarPlan(ctx.db, await crearLineas(ctx, c.req.valid('json').lineas));
+      return c.json(res, res.ya_registradas ? 200 : 201);
+    },
+  );
+  r.get(
+    '/req-lines',
+    requierePermiso('ordenes_compra.ver'),
+    validar('query', lineasQuerySchema),
+    async (c) =>
+      c.json(await listarLineas(c.env.DB, contextoDesdeHono(c).ahora, c.req.valid('query'))),
+  );
+  r.patch(
+    '/req-lines/:id',
+    requierePermiso('ordenes_produccion.gestionar'),
+    validar('param', idParamSchema),
+    validar('json', ajustarLineaSchema),
+    async (c) => {
+      const ctx = contextoDesdeHono(c);
+      await ejecutarPlan(
+        ctx.db,
+        await ajustarLinea(ctx, c.req.valid('param').id, c.req.valid('json')),
+      );
+      return c.json({ ok: true });
+    },
+  );
+  r.post(
+    '/req-lines/:id/cancel',
+    requierePermiso('ordenes_produccion.gestionar'),
+    validar('param', idParamSchema),
+    validar('json', anularLineaSchema),
+    async (c) => {
+      const ctx = contextoDesdeHono(c);
+      await ejecutarPlan(
+        ctx.db,
+        await anularLinea(ctx, c.req.valid('param').id, c.req.valid('json').motivo),
+      );
+      return c.json({ ok: true });
+    },
+  );
+  r.post(
+    '/req-lines/print',
+    requierePermiso('ordenes_produccion.gestionar'),
+    validar('json', imprimirLineasSchema),
+    async (c) => {
+      const ctx = contextoDesdeHono(c);
+      const cuerpo = c.req.valid('json');
+      return c.json(await imprimirLineas(ctx, cuerpo.formato, cuerpo.copia_de_lote));
+    },
+  );
+
+  // Consolidado: el supervisor lo recibe sin órdenes ni clientes.
+  r.get(
+    '/consolidated',
+    requierePermiso('produccion.ver'),
+    validar('query', consolidadoQuery),
+    async (c) => {
+      const rol = c.get('sesion').rol;
+      const conLineas = tienePermiso(rol, 'ordenes_compra.ver');
+      return c.json(
+        await consolidado(c.env.DB, contextoDesdeHono(c).ahora, conLineas, c.req.valid('query')),
+      );
+    },
+  );
+
+  // Inventario y entrega al cliente.
+  r.get('/inventory', requierePermiso('ordenes_compra.ver'), async (c) =>
+    c.json(await inventario(c.env.DB)),
+  );
+  r.post(
+    '/po-assignments',
+    requierePermiso('ordenes_compra.gestionar'),
+    validar('json', asignarClienteSchema),
+    async (c) => {
+      const ctx = contextoDesdeHono(c);
+      const res = await ejecutarPlan(ctx.db, await asignarCliente(ctx, c.req.valid('json')));
+      return c.json(res, res.ya_registrada ? 200 : 201);
+    },
+  );
+
+  // Devoluciones.
+  r.get('/returns', requierePermiso('ordenes_compra.ver'), async (c) =>
+    c.json(await listarDevoluciones(c.env.DB)),
+  );
+  r.post(
+    '/returns',
+    requierePermiso('ordenes_compra.gestionar'),
+    validar('json', crearDevolucionSchema),
+    async (c) => {
+      const ctx = contextoDesdeHono(c);
+      const res = await ejecutarPlan(ctx.db, await crearDevolucion(ctx, c.req.valid('json')));
+      return c.json(res, res.ya_registrada ? 200 : 201);
+    },
+  );
+  r.post(
+    '/returns/:id/cancel',
+    requierePermiso('ordenes_compra.gestionar'),
+    validar('param', idParamSchema),
+    validar('json', anularDevolucionSchema),
+    async (c) => {
+      const ctx = contextoDesdeHono(c);
+      await ejecutarPlan(
+        ctx.db,
+        await anularDevolucion(ctx, c.req.valid('param').id, c.req.valid('json').motivo),
+      );
+      return c.json({ ok: true });
+    },
+  );
+
+  // Catálogos, costos e interruptores (lee cualquier rol; edita el administrador).
+  r.get('/catalogs', async (c) => c.json(await listarCatalogos(c.env.DB)));
+  r.post(
+    '/catalogs',
+    requierePermiso('admin.gestionar'),
+    validar('json', catalogoItemSchema),
+    async (c) => {
+      const ctx = contextoDesdeHono(c);
+      return c.json(
+        await ejecutarPlan(ctx.db, await guardarItemCatalogo(ctx, c.req.valid('json'))),
+        201,
+      );
+    },
+  );
+  r.get('/costs', requierePermiso('produccion.ver'), async (c) =>
+    c.json(await listarCostos(c.env.DB)),
+  );
+  r.post(
+    '/costs',
+    requierePermiso('admin.gestionar'),
+    validar('json', costoProduccionSchema),
+    async (c) => {
+      const ctx = contextoDesdeHono(c);
+      await ejecutarPlan(ctx.db, await crearCosto(ctx, c.req.valid('json')));
+      return c.json({ ok: true }, 201);
+    },
+  );
+  r.get('/stage-switches', async (c) => c.json(await listarInterruptores(c.env.DB)));
+  r.put(
+    '/stage-switches/:etapa',
+    requierePermiso('admin.gestionar'),
+    validar('param', etapaParam),
+    validar('json', interruptorEtapaSchema),
+    async (c) => {
+      const ctx = contextoDesdeHono(c);
+      await ejecutarPlan(
+        ctx.db,
+        await cambiarInterruptor(ctx, c.req.valid('param').etapa, c.req.valid('json').activa),
+      );
+      return c.json(await listarInterruptores(ctx.db));
+    },
+  );
+  return r;
+}

@@ -33,8 +33,7 @@ import { escaparLike } from './productos';
  * se cierra; `abierta` si no tiene ninguna. Solo `abierta` y `cerrada` se guardan.
  */
 const ESTADO_VISIBLE = `CASE WHEN po.estado = 'cerrada' THEN 'cerrada'
-  WHEN EXISTS (SELECT 1 FROM po_allocations AS a JOIN purchase_order_lines AS l ON l.id = a.line_id
-               WHERE l.purchase_order_id = po.id AND a.cantidad > 0) THEN 'parcial'
+  WHEN EXISTS (SELECT 1 FROM po_line_entregado AS e WHERE e.purchase_order_id = po.id AND e.entregado > 0) THEN 'parcial'
   ELSE 'abierta' END`;
 
 export const COLUMNAS_ORDEN_COMPRA = `po.id, po.numero, po.cliente, po.fecha, po.fecha_envio, po.observaciones, po.creada_por, po.pdf_tamano_bytes, po.pdf_sha256, po.pdf_subido, po.pdf_subido_at, po.cerrada_at, po.created_at, po.updated_at, ${ESTADO_VISIBLE} AS estado`;
@@ -47,11 +46,7 @@ export function ordenCompraDe(fila: FilaOrdenCompra): OrdenCompra {
 
 /** Condición SQL: todas las líneas de la orden de compra `?1` tienen asignada la cantidad pedida. */
 const COMPLETA = `EXISTS (SELECT 1 FROM purchase_order_lines AS l WHERE l.purchase_order_id = ?1)
-  AND NOT EXISTS (
-    SELECT 1 FROM purchase_order_lines AS l
-    WHERE l.purchase_order_id = ?1
-      AND COALESCE((SELECT sum(a.cantidad) FROM po_allocations AS a WHERE a.line_id = l.id), 0)
-          <> l.cantidad)`;
+  AND NOT EXISTS (SELECT 1 FROM po_line_entregado AS e WHERE e.purchase_order_id = ?1 AND e.entregado <> e.cantidad)`;
 
 /**
  * Sentencias que cierran la orden de compra si quedó completa y la reabren si volvió a faltar
@@ -239,6 +234,70 @@ export async function crearOrdenCompra(
       ),
     );
   }
+  // v3 (V1, ADR 0052): cada línea de la orden de compra genera su línea del requerimiento, ligada a ella,
+  // con código automático. Sin fecha de entrega en la línea se usa la de envío o fecha + 30 días
+  // (docs/preguntas-abiertas.md); sin prioridad, 2.
+  const porDefecto = new Date(Date.parse(`${entrada.fecha}T00:00:00Z`) + 30 * 86_400_000)
+    .toISOString()
+    .slice(0, 10);
+  lineas.forEach((linea, i) => {
+    const extra = entrada.lineas[i];
+    const reqId = uuidv7();
+    const entrega = extra?.fecha_entrega ?? entrada.fecha_envio ?? porDefecto;
+    const prioridad = extra?.prioridad ?? 2;
+    sentencias.push(
+      sentenciaDependiente(
+        ctx.db,
+        `INSERT INTO req_lines (id, codigo, prioridad, cliente, product_id, unidades, fecha_entrega, estado, tipo,
+           purchase_order_id, purchase_order_line_id, creada_por, version, created_at, updated_at)
+         SELECT ?, 'OP-' || printf('%05d', (SELECT COALESCE(MAX(CAST(substr(codigo, 4) AS INTEGER)), 0) + 1
+           FROM req_lines WHERE codigo GLOB 'OP-[0-9]*')), ?, ?, ?, ?, ?, 'nueva', 'normal', ?, ?, ?, 1, ?, ?
+         WHERE ${MARCADOR_CONDICION}`,
+        [
+          reqId,
+          prioridad,
+          entrada.cliente,
+          linea.product_id,
+          linea.cantidad,
+          entrega,
+          id,
+          linea.id,
+          ctx.actor.id,
+          ctx.ahora,
+          ctx.ahora,
+        ],
+        aplicada,
+      ),
+      sentenciaAuditoriaCondicional(
+        ctx.db,
+        {
+          entidad: 'req_lines',
+          entidad_id: reqId,
+          accion: 'requerimiento.crear_desde_oc',
+          actor_id: ctx.actor.id,
+          device_id: ctx.deviceId,
+          despues: {
+            id: reqId,
+            prioridad,
+            cliente: entrada.cliente,
+            product_id: linea.product_id,
+            unidades: linea.cantidad,
+            fecha_entrega: entrega,
+            estado: 'nueva',
+            tipo: 'normal',
+            purchase_order_id: id,
+            purchase_order_line_id: linea.id,
+            creada_por: ctx.actor.id,
+            version: 1,
+            created_at: ctx.ahora,
+          },
+          server_at: ctx.ahora,
+          alerta_reloj: ctx.alertaReloj,
+        },
+        aplicada,
+      ),
+    );
+  });
   return {
     sentencias,
     principal: { indice: 0, cambiosEsperados: 1 },

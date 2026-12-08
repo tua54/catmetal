@@ -269,6 +269,8 @@ describe('órdenes de compra', () => {
     expect((await auditoriaDesde(seq)).map((f) => f.accion)).toEqual([
       'orden_compra.crear',
       'orden_compra.linea_crear',
+      // v3 (V1): la línea de la orden de compra genera su línea del requerimiento.
+      'requerimiento.crear_desde_oc',
     ]);
     const vista = await (
       await api(`/purchase-orders/${creada.orden_compra.id}`, { token: admin.token })
