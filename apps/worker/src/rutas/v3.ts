@@ -10,6 +10,8 @@ import {
   costoProduccionSchema,
   crearDevolucionSchema,
   crearLineasSchema,
+  diaBogota,
+  diaQuerySchema,
   idParamSchema,
   imprimirLineasSchema,
   interruptorEtapaSchema,
@@ -34,6 +36,7 @@ import {
   listarDevoluciones,
 } from '../dominio/cliente';
 import { contextoDesdeHono } from '../dominio/contexto';
+import { indicadorDelDia, indicadorDevoluciones, informeV3 } from '../dominio/informes-v3';
 import { ejecutarPlan } from '../dominio/plan';
 import {
   ajustarLinea,
@@ -47,6 +50,7 @@ import { autenticar, requierePermiso } from '../middleware/autenticar';
 import type { AppEnv } from '../tipos';
 import { validar } from '../validacion';
 
+const rangoQuery = z.object({ desde: z.iso.date().optional(), hasta: z.iso.date().optional() });
 const etapaParam = z.object({
   etapa: z.enum(['ingenieria', 'fundicion', 'mecanizado', 'alistamiento']),
 });
@@ -133,6 +137,42 @@ export function crearRutasV3(): Hono<AppEnv> {
       const conLineas = tienePermiso(rol, 'ordenes_compra.ver');
       return c.json(
         await consolidado(c.env.DB, contextoDesdeHono(c).ahora, conLineas, c.req.valid('query')),
+      );
+    },
+  );
+
+  // Indicador del día (coordinador y administrador; el supervisor no lo ve).
+  r.use('/day-indicator', autenticar);
+  r.use('/reports/*', autenticar);
+  r.get(
+    '/day-indicator',
+    requierePermiso('ordenes_compra.ver'),
+    validar('query', diaQuerySchema),
+    async (c) =>
+      c.json(
+        await indicadorDelDia(c.env.DB, contextoDesdeHono(c).ahora, c.req.valid('query').fecha),
+      ),
+  );
+  // Informes (solo el administrador, ADR 0049) e indicador de devoluciones.
+  r.get(
+    '/reports/v3',
+    requierePermiso('indicadores.ver'),
+    validar('query', rangoQuery),
+    async (c) => {
+      const hoy = diaBogota(contextoDesdeHono(c).ahora);
+      const q = c.req.valid('query');
+      return c.json(await informeV3(c.env.DB, q.desde ?? `${hoy.slice(0, 8)}01`, q.hasta ?? hoy));
+    },
+  );
+  r.get(
+    '/reports/returns',
+    requierePermiso('ordenes_compra.ver'),
+    validar('query', rangoQuery),
+    async (c) => {
+      const hoy = diaBogota(contextoDesdeHono(c).ahora);
+      const q = c.req.valid('query');
+      return c.json(
+        await indicadorDevoluciones(c.env.DB, q.desde ?? `${hoy.slice(0, 8)}01`, q.hasta ?? hoy),
       );
     },
   );
