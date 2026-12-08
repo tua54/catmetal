@@ -67,3 +67,7 @@ Los requisitos v2 (`docs/referencia/v2/PROMPT-V2.md` §1) prevalecen sobre `docs
 ## v3.1 · D2 — devoluciones (ADR 0063)
 - Evidencia de la devolución: una sola vez; para reemplazarla hay que anular la devolución y registrar otra.
 - Filtros de la lista en el cliente (máximo 500 devoluciones).
+
+## v3.1 · D4 — informes con formato (ADR 0064)
+- Filtro por producto: coladas que lo incluyen (el reparto del bruto cuenta todos los productos de la colada).
+- Filtro de cliente solo en devoluciones; el filtro de clase es el de la colada.

@@ -44,15 +44,35 @@ interface FilaCarga {
   unidad: string;
 }
 
-async function cargar(db: D1Database, desde: string, hasta: string, soloAprobadas: boolean) {
-  const { results: pours } = await db
+export interface FiltrosInforme {
+  familia?: string | undefined;
+  clase?: string | undefined;
+  cuba?: string | undefined;
+  /** Código de producto: se conservan las coladas que lo incluyen y la tabla de productos muestra solo ese. */
+  producto?: string | undefined;
+}
+
+async function cargar(
+  db: D1Database,
+  desde: string,
+  hasta: string,
+  soloAprobadas: boolean,
+  filtros: FiltrosInforme = {},
+) {
+  const { results: poursTodas } = await db
     .prepare(
       `SELECT id, fecha, numero, cuba, familia, clase, sinterizacion, campana, estado, aprobacion, correccion_pendiente
        FROM pours WHERE fecha BETWEEN ? AND ? ${soloAprobadas ? "AND aprobacion = 'aprobada'" : ''} ORDER BY fecha, numero`,
     )
     .bind(desde, hasta)
     .all<FilaPourInf>();
-  const { results: items } = await db
+  const pours = poursTodas.filter(
+    (o) =>
+      (filtros.familia === undefined || o.familia === filtros.familia) &&
+      (filtros.clase === undefined || o.clase === filtros.clase) &&
+      (filtros.cuba === undefined || o.cuba === filtros.cuba),
+  );
+  const { results: itemsTodos } = await db
     .prepare(
       `SELECT i.id, i.pour_id, i.product_id, p.codigo, i.clase_producto, i.peso_kg, i.buenas, i.malas,
          COALESCE(SUM(CASE WHEN d.tipo = 'aprobar' THEN d.piezas END), 0) AS aprobar,
@@ -68,18 +88,31 @@ async function cargar(db: D1Database, desde: string, hasta: string, soloAprobada
     )
     .bind(desde, hasta)
     .all<FilaItemInf>();
-  const { results: cargas } = await db
+  const conProducto =
+    filtros.producto === undefined
+      ? null
+      : new Set(
+          itemsTodos
+            .filter((i) => i.codigo.toLowerCase() === (filtros.producto ?? '').toLowerCase())
+            .map((i) => i.pour_id),
+        );
+  const idsPours = new Set(
+    pours.filter((o) => conProducto === null || conProducto.has(o.id)).map((o) => o.id),
+  );
+  const items = itemsTodos.filter((i) => idsPours.has(i.pour_id));
+  const { results: cargasTodas } = await db
     .prepare(
       `SELECT c.pour_id, c.tipo, c.clave, c.nombre, c.cantidad, c.unidad FROM pour_charges c JOIN pours o ON o.id = c.pour_id
        WHERE o.fecha BETWEEN ? AND ? ${soloAprobadas ? "AND o.aprobacion = 'aprobada'" : ''}`,
     )
     .bind(desde, hasta)
     .all<FilaCarga>();
+  const cargas = cargasTodas.filter((c) => idsPours.has(c.pour_id));
   const { results: clases } = await db
     .prepare("SELECT clave, familia FROM catalog_items WHERE tipo = 'clase'")
     .all<{ clave: string; familia: string }>();
   return {
-    pours,
+    pours: pours.filter((o) => idsPours.has(o.id)),
     items,
     cargas,
     familiaDe: new Map(clases.map((c) => [c.clave, c.familia])),
@@ -115,8 +148,15 @@ export async function producidoPorClase(
   desde: string,
   hasta: string,
   soloAprobadas = false,
+  filtros: FiltrosInforme = {},
 ) {
-  const { pours, items, cargas, familiaDe } = await cargar(db, desde, hasta, soloAprobadas);
+  const { pours, items, cargas, familiaDe } = await cargar(
+    db,
+    desde,
+    hasta,
+    soloAprobadas,
+    filtros,
+  );
   const acum = new Map<string, Acum>();
   const tomar = (clase: string, fallback: string): Acum => {
     let a = acum.get(clase);
@@ -273,9 +313,14 @@ export async function indicadorDelDia(db: D1Database, ahora: string, fecha?: str
 }
 
 /** Informe del administrador (V5): coladas aprobadas del período y todos sus indicadores. */
-export async function informeV3(db: D1Database, desde: string, hasta: string) {
-  const { pours, items, cargas } = await cargar(db, desde, hasta, true);
-  const porClase = await producidoPorClase(db, desde, hasta, true);
+export async function informeV3(
+  db: D1Database,
+  desde: string,
+  hasta: string,
+  filtros: FiltrosInforme = {},
+) {
+  const { pours, items, cargas } = await cargar(db, desde, hasta, true, filtros);
+  const porClase = await producidoPorClase(db, desde, hasta, true, filtros);
   const productos = new Map<string, string>();
   const porColada = pours.map((p) => {
     const its = items.filter((i) => i.pour_id === p.id);
@@ -350,6 +395,12 @@ export async function informeV3(db: D1Database, desde: string, hasta: string) {
     { codigo: string; buenas: number; malas: number; kg_buenos: number }
   >();
   for (const i of items) {
+    if (
+      filtros.producto !== undefined &&
+      i.codigo.toLowerCase() !== filtros.producto.toLowerCase()
+    ) {
+      continue;
+    }
     productos.set(i.product_id, i.codigo);
     const x = porProducto.get(i.product_id) ?? {
       codigo: i.codigo,
@@ -408,9 +459,30 @@ export async function informeV3(db: D1Database, desde: string, hasta: string) {
     };
   });
   const sinterizacion = porColada.filter((c) => c.sinterizacion).length;
+  const meses = new Map<
+    string,
+    { mes: string; coladas: number; bruto_kg: number; neto_bueno_kg: number }
+  >();
+  for (const c of porColada) {
+    const m = meses.get(c.fecha.slice(0, 7)) ?? {
+      mes: c.fecha.slice(0, 7),
+      coladas: 0,
+      bruto_kg: 0,
+      neto_bueno_kg: 0,
+    };
+    m.coladas += 1;
+    m.bruto_kg = redondear(m.bruto_kg + c.bruto_kg, 3);
+    m.neto_bueno_kg = redondear(m.neto_bueno_kg + c.neto_bueno_kg, 3);
+    meses.set(m.mes, m);
+  }
   return {
     desde,
     hasta,
+    por_mes: [...meses.values()].map((m) => ({
+      ...m,
+      eficiencia_buenas_pct:
+        m.bruto_kg > 0 ? redondear((m.neto_bueno_kg / m.bruto_kg) * 100, 2) : null,
+    })),
     por_colada: porColada,
     por_clase: porClase,
     total: totalizar(porClase),
@@ -431,16 +503,21 @@ export async function informeV3(db: D1Database, desde: string, hasta: string) {
 }
 
 /** Indicador de devoluciones (coordinador y administrador). */
-export async function indicadorDevoluciones(db: D1Database, desde: string, hasta: string) {
+export async function indicadorDevoluciones(
+  db: D1Database,
+  desde: string,
+  hasta: string,
+  cliente?: string,
+) {
   const { results: devs } = await db
     .prepare(
       `SELECT r.id, po.cliente, p.codigo, p.familia3 AS familia, p.clase, p.peso_kg, r.cantidad, r.motivo,
          (SELECT l.id FROM req_lines l WHERE l.return_id = r.id) AS req_id
        FROM customer_returns r JOIN purchase_orders po ON po.id = r.purchase_order_id
        JOIN products p ON p.id = r.product_id
-       WHERE r.estado = 'registrada' AND r.fecha BETWEEN ? AND ?`,
+       WHERE r.estado = 'registrada' AND r.fecha BETWEEN ? AND ? AND (? IS NULL OR lower(po.cliente) = lower(?))`,
     )
-    .bind(desde, hasta)
+    .bind(desde, hasta, cliente ?? null, cliente ?? null)
     .all<{
       id: string;
       cliente: string;

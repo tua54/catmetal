@@ -327,4 +327,4 @@ Base: v3 (`v3.0.0-rc1`) con 3 fallas del CI (`docs/evidencia/ci-v3.md`). Misión
 - D0 hecho: auditoría de la impresión del requerimiento movida a `auditar.ts` (`auditoriaDeImpresionDeRequerimiento`, misma fila, condicionada a la marca); 34 filas v3 en la matriz de permisos (sondeo, `filasV3`), CSRF 19 → 38 escrituras, y lista de JSON mal formado ampliada. Las tres pruebas guardianas pasan sin debilitar nada; el selector de actor del CSRF y del JSON mal formado ahora prefiere a quien sí tiene el permiso (más estricto). Autoauditoría: sin cambios de negocio; la auditoría sigue en el mismo `db.batch()`.
 
 ## Siguiente paso
-D1, D2 y D3 hechos (ADR 0062, 0063; D3 sin ADR: usa la API de la v3, ADR 0057). Siguiente: D4 → D3 → D4 → D5 → manual, desviaciones, informe `docs/INFORME-V3.1.md`, tag `v3.1.0-rc1`.
+D1–D4 hechos (ADR 0062–0064). Siguiente: D5 → D3 → D4 → D5 → manual, desviaciones, informe `docs/INFORME-V3.1.md`, tag `v3.1.0-rc1`.

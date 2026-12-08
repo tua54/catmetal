@@ -88,7 +88,81 @@ export interface DisponibleDevolucion {
   devuelto: number;
   disponible: number;
 }
+export interface InformeV3 {
+  desde: string;
+  hasta: string;
+  por_mes: {
+    mes: string;
+    coladas: number;
+    bruto_kg: number;
+    neto_bueno_kg: number;
+    eficiencia_buenas_pct: number | null;
+  }[];
+  por_colada: {
+    id: string;
+    fecha: string;
+    numero: number;
+    cuba: string;
+    familia: string;
+    clase: string;
+    sinterizacion: boolean;
+    campana: number;
+    cambios_pendientes: boolean;
+    bruto_kg: number;
+    neto_bueno_kg: number;
+    neto_malo_kg: number;
+    eficiencia_buenas_pct: number | null;
+    eficiencia_total_pct: number | null;
+  }[];
+  por_clase: {
+    familia: string;
+    clase: string;
+    coladas: number;
+    buenas: number;
+    malas: number;
+    rechazadas: number;
+    kg_buenos: number;
+    kg_malos: number;
+    kg_bruto: number;
+    eficiencia_buenas_pct: number | null;
+  }[];
+  total: {
+    coladas: number;
+    buenas: number;
+    malas: number;
+    rechazadas: number;
+    kg_buenos: number;
+    kg_malos: number;
+    kg_bruto: number;
+    eficiencia_buenas_pct: number | null;
+  };
+  consumo: {
+    clave: string;
+    nombre: string | null;
+    unidad: string;
+    cantidad: number;
+    coladas: number;
+    piezas: number;
+    kg_netos: number;
+  }[];
+  por_cuba: { cuba: string; coladas: number; bruto_kg: number }[];
+  por_producto: { codigo: string; buenas: number; malas: number; kg_buenos: number }[];
+  coladas_de_sinterizacion: number;
+  campanas: { cuba: string; campana: number; coladas: number }[];
+  reproceso: {
+    piezas_en_reproceso: number;
+    kg_en_reproceso: number;
+    piezas_recuperadas: number;
+    kg_recuperados: number;
+    piezas_a_rechazo: number;
+    kg_a_rechazo: number;
+    costo_total: number;
+  };
+  rechazos: { codigo: string; piezas: number; kg: number; pct_sobre_producido: number | null }[];
+}
 export interface IndicadorDevoluciones {
+  por_cliente?: { clave: string; piezas: number; kg: number }[];
+  por_motivo?: { clave: string; piezas: number; kg: number }[];
   piezas_devueltas: number;
   kg_devueltos: number;
   pct_sobre_entregado: number | null;
@@ -160,8 +234,10 @@ export function crearApiV3(api: ClienteApi = clienteApi) {
     anularDevolucion: (id: string, motivo: string) => enviar(`/returns/${id}/cancel`, { motivo }),
     subirEvidencia: (id: string, datos: ArrayBuffer, tipo: string) =>
       api.peticion(`/returns/${id}/evidence`, { metodo: 'PUT', binario: { datos, tipo } }),
-    indicadorDevoluciones: (desde: string, hasta: string) =>
-      get<IndicadorDevoluciones>(`/reports/returns?desde=${desde}&hasta=${hasta}`),
+    indicadorDevoluciones: (desde: string, hasta: string, cliente = '') =>
+      get<IndicadorDevoluciones>(
+        `/reports/returns?${new URLSearchParams({ desde, hasta, ...(cliente === '' ? {} : { cliente }) }).toString()}`,
+      ),
     poursCerradas: () => get<PourDetalle[]>('/pours?estado=cerrada'),
     correccionesPendientes: () => get<CorreccionPour[]>('/pours/corrections/list'),
     solicitarCorreccion: (pourId: string, motivo: string, renglones: RenglonCorreccion[]) =>
@@ -179,8 +255,10 @@ export function crearApiV3(api: ClienteApi = clienteApi) {
     interruptores: () => get<{ etapa: string; activa: number }[]>('/stage-switches'),
     fijarInterruptor: (etapa: string, activa: boolean) =>
       enviar(`/stage-switches/${etapa}`, { activa }, 'PUT'),
-    informe: (desde: string, hasta: string) =>
-      get<Record<string, unknown>>(`/reports/v3?desde=${desde}&hasta=${hasta}`),
+    informe: (desde: string, hasta: string, filtros: Record<string, string> = {}) =>
+      get<InformeV3>(
+        `/reports/v3?${new URLSearchParams({ desde, hasta, ...Object.fromEntries(Object.entries(filtros).filter(([, v]) => v !== '')) }).toString()}`,
+      ),
     indicadorDia: () => get<Record<string, unknown>>('/day-indicator'),
   };
 }

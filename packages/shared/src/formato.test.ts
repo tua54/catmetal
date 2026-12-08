@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   diaBogota,
   formatearCantidad,
+  formatearMasa,
+  formatearPorcentaje,
   formatearCOP,
   formatearFechaHora,
   formatearHora,
@@ -134,5 +136,28 @@ describe('parsearCantidad', () => {
     ]) {
       expect(parsearCantidad(texto), texto).toBeNull();
     }
+  });
+});
+
+describe('formatearMasa (v3.1 · D4)', () => {
+  it('kg por debajo de 1000 y toneladas desde 1000, con coma decimal y punto de miles', () => {
+    expect(formatearMasa(0)).toBe('0 kg');
+    expect(formatearMasa(950.5)).toBe('950,5 kg');
+    expect(formatearMasa(999.96)).toBe('1.000 kg');
+    expect(formatearMasa(21000)).toBe('21 t');
+    expect(formatearMasa(21345.678)).toBe('21,35 t');
+    expect(formatearMasa(1234567)).toBe('1.234,57 t');
+  });
+  it('negativos conservan el signo', () => {
+    expect(formatearMasa(-1500)).toBe('-1,5 t');
+  });
+});
+
+describe('formatearPorcentaje (v3.1 · D4)', () => {
+  it('un decimal con coma, o guion si no hay dato', () => {
+    expect(formatearPorcentaje(76)).toBe('76,0 %');
+    expect(formatearPorcentaje(76.04)).toBe('76,0 %');
+    expect(formatearPorcentaje(76.06)).toBe('76,1 %');
+    expect(formatearPorcentaje(null)).toBe('—');
   });
 });

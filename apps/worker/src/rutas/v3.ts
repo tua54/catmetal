@@ -65,6 +65,15 @@ import type { AppEnv } from '../tipos';
 import { validar } from '../validacion';
 
 const rangoQuery = z.object({ desde: z.iso.date().optional(), hasta: z.iso.date().optional() });
+const informeQuery = rangoQuery.extend({
+  familia: z.enum(['nodular', 'gris', 'aceros']).optional(),
+  clase: z.string().trim().min(1).max(60).optional(),
+  cuba: z.string().trim().min(1).max(60).optional(),
+  producto: z.string().trim().min(1).max(80).optional(),
+});
+const devolucionesQuery = rangoQuery.extend({
+  cliente: z.string().trim().min(1).max(120).optional(),
+});
 const etapaParam = z.object({
   etapa: z.enum(['ingenieria', 'fundicion', 'mecanizado', 'alistamiento']),
 });
@@ -199,22 +208,29 @@ export function crearRutasV3(): Hono<AppEnv> {
   r.get(
     '/reports/v3',
     requierePermiso('indicadores.ver'),
-    validar('query', rangoQuery),
+    validar('query', informeQuery),
     async (c) => {
       const hoy = diaBogota(contextoDesdeHono(c).ahora);
-      const q = c.req.valid('query');
-      return c.json(await informeV3(c.env.DB, q.desde ?? `${hoy.slice(0, 8)}01`, q.hasta ?? hoy));
+      const { desde, hasta, ...filtros } = c.req.valid('query');
+      return c.json(
+        await informeV3(c.env.DB, desde ?? `${hoy.slice(0, 8)}01`, hasta ?? hoy, filtros),
+      );
     },
   );
   r.get(
     '/reports/returns',
     requierePermiso('ordenes_compra.ver'),
-    validar('query', rangoQuery),
+    validar('query', devolucionesQuery),
     async (c) => {
       const hoy = diaBogota(contextoDesdeHono(c).ahora);
       const q = c.req.valid('query');
       return c.json(
-        await indicadorDevoluciones(c.env.DB, q.desde ?? `${hoy.slice(0, 8)}01`, q.hasta ?? hoy),
+        await indicadorDevoluciones(
+          c.env.DB,
+          q.desde ?? `${hoy.slice(0, 8)}01`,
+          q.hasta ?? hoy,
+          q.cliente,
+        ),
       );
     },
   );

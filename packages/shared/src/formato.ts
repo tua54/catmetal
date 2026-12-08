@@ -23,6 +23,21 @@ const formatoCantidad = new Intl.NumberFormat(LOCALE, {
   maximumFractionDigits: 3,
 });
 
+// `useGrouping: 'always'` (miles con punto también en 4 cifras, como en Colombia) existe en ECMA-402 pero
+// la definición de tipos de TypeScript de este proyecto solo admite booleano: se tipa a mano.
+const siempreAgrupar = (decimales: number): Intl.NumberFormatOptions =>
+  ({
+    minimumFractionDigits: 0,
+    maximumFractionDigits: decimales,
+    useGrouping: 'always',
+  }) as unknown as Intl.NumberFormatOptions;
+const formatoKg = new Intl.NumberFormat(LOCALE, siempreAgrupar(1));
+const formatoToneladas = new Intl.NumberFormat(LOCALE, siempreAgrupar(2));
+const formatoPorcentaje = new Intl.NumberFormat(LOCALE, {
+  minimumFractionDigits: 1,
+  maximumFractionDigits: 1,
+});
+
 const formatoHora = new Intl.DateTimeFormat(LOCALE, {
   timeZone: ZONA_HORARIA,
   hour: 'numeric',
@@ -78,6 +93,18 @@ export function formatearFechaHora(iso: string): string {
 /** Cantidad con hasta 3 decimales, coma decimal y punto de miles: `1234.5` → `"1.234,5"`. */
 export function formatearCantidad(valor: number): string {
   return normalizarEspacios(formatoCantidad.format(valor));
+}
+
+/** Masa en kg (menos de 1000) o en toneladas (desde 1000): `950.5` → `"950,5 kg"`, `21345` → `"21,35 t"`. */
+export function formatearMasa(kg: number): string {
+  return normalizarEspacios(
+    Math.abs(kg) >= 1000 ? `${formatoToneladas.format(kg / 1000)} t` : `${formatoKg.format(kg)} kg`,
+  );
+}
+
+/** Porcentaje con un decimal y coma: `76` → `"76,0 %"`; sin dato (`null`), `"—"`. */
+export function formatearPorcentaje(valor: number | null): string {
+  return valor === null ? '—' : normalizarEspacios(`${formatoPorcentaje.format(valor)} %`);
 }
 
 /**
