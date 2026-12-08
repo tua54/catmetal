@@ -11,7 +11,12 @@ import {
   tienePermiso,
   type Semaforo,
 } from '@catmetal/shared';
-import { nuevaMarca, porMarca, sentenciaAuditoriaCondicional } from '../auditoria/auditar';
+import {
+  auditoriaDeImpresionDeRequerimiento,
+  nuevaMarca,
+  porMarca,
+  sentenciaAuditoriaCondicional,
+} from '../auditoria/auditar';
 import { ErrorApi } from '../errores';
 import type { Contexto } from './contexto';
 import { planSinCambios, type PlanDeEscritura } from './plan';
@@ -528,9 +533,6 @@ export async function anularLinea(
   };
 }
 
-const UUID_SQL = `lower(substr(hex(randomblob(4)),1,8) || '-' || substr(hex(randomblob(2)),1,4) || '-4' ||
-  substr(hex(randomblob(2)),2,3) || '-a' || substr(hex(randomblob(2)),2,3) || '-' || hex(randomblob(6)))`;
-
 export interface ResultadoImpresion {
   lote: { id: string; numero: number; formato: string } | null;
   copia: boolean;
@@ -595,27 +597,7 @@ export async function imprimirLineas(
         'UPDATE print_batches SET cantidad = (SELECT count(*) FROM req_lines WHERE lote_id = ?) WHERE id = ?',
       )
       .bind(loteId, loteId),
-    ctx.db
-      .prepare(
-        `INSERT INTO audit_log (id, entidad, entidad_id, accion, order_id, actor_id, device_id, datos_antes,
-           datos_despues, client_at, server_at, alerta_reloj, created_at, updated_at)
-         SELECT ${UUID_SQL}, 'req_lines', l.id, 'requerimiento.imprimir', NULL, ?, ?,
-           json_object('estado', 'nueva', 'version', l.version - 1),
-           json_object('estado', 'activa', 'lote_id', l.lote_id, 'lote_at', l.lote_at, 'lote_por', l.lote_por,
-             'version', l.version, 'updated_at', l.updated_at),
-           NULL, ?, ?, ?, ?
-         FROM req_lines AS l WHERE l.escritura_id = ? AND l.lote_id = ?`,
-      )
-      .bind(
-        ctx.actor.id,
-        ctx.deviceId,
-        ctx.ahora,
-        ctx.alertaReloj ? 1 : 0,
-        ctx.ahora,
-        ctx.ahora,
-        marca,
-        loteId,
-      ),
+    auditoriaDeImpresionDeRequerimiento(ctx, { loteId, marca }),
   ]);
   const lote = await ctx.db
     .prepare('SELECT id, numero, formato FROM print_batches WHERE id = ?')

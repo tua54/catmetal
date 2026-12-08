@@ -6,7 +6,7 @@ Eres el arquitecto y orquestador. Trabajas de forma autónoma hasta terminar, si
 1. Sigue en la rama feat/v3-coladas (no crees otra). Nada de commits en main.
 2. Lee: este archivo, docs/referencia/v3/PROMPT-V3.md (requisitos completos de la v3), docs/INFORME-V3.md, CLAUDE.md (modo eficiente) y docs/progreso.md.
 3. Actualiza la misión de CLAUDE.md a la v3.1 (archivo final docs/INFORME-V3.1.md); conserva reglas, gates y modo eficiente.
-4. Si el CI de GitHub de la v3 reportó fallas (el humano las deja en docs/evidencia/ci-v3.md si existen), corrígelas primero (tarea D0).
+4. Tarea D0 (primero): corrige las 3 fallas del CI de la v3 descritas en docs/evidencia/ci-v3.md (auditoría fuera de auditar.ts en dominio/requerimiento.ts; rutas nuevas faltantes en la lista CSRF y en la matriz de permisos). Son pruebas guardianas: se completan, nunca se debilitan. Verifica corriendo solo esos tres archivos de prueba con --maxWorkers=1 y haz commit antes de seguir con D1.
 5. Commit: chore: iniciar v3.1 (Fase: v3.1 · Tarea: D0 · Agente: orquestador). Incluye este archivo.
 
 ## 1. Restricción de memoria del PC

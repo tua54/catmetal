@@ -1,18 +1,17 @@
 # CLAUDE.md — Catmetal S.A.S. · Seguimiento de producción por etapas (100% Cloudflare)
 
-## Misión de esta sesión: v3 — el software gira alrededor de la colada
+## Misión de esta sesión: v3.1 — completar lo pendiente de la v3
 
-La misión completa está en `docs/referencia/v3/PROMPT-V3.md` (V1, V1b, V2, V3, V3b, V3c, V4, V5, datos de productos). Base: v2.2.1 (tag `v2.2.1-rc1`). **Rama de la v3: `feat/v3-coladas`**, creada desde `feat/v2-produccion-etapas`; trabaja solo ahí (reemplaza la regla de rama de la v2 para la v3). Nada de commits en `main`.
+La misión completa está en `docs/referencia/v3/PROMPT-V3.1.md` (D0 fallas del CI, D1 Excel del requerimiento, D2 devoluciones, D3 correcciones de coladas, D4 informes con formato, D5 pruebas faltantes). Todo lo de `docs/referencia/v3/PROMPT-V3.md` sigue vigente. **Rama: `feat/v3-coladas`** (no crear otra; nada en `main`).
 
-- La colada (fundición) es el centro: las piezas buenas aprobadas cumplen automáticamente las líneas del requerimiento (prioridad, fecha, antigüedad). Las demás etapas quedan detrás de un interruptor por etapa del administrador (sin borrar código, datos ni pruebas).
-- Unidades en kg, salvo termocuplas y cápsulas (unidades).
-- Migraciones nuevas hacia adelante, triggers, auditoría en el mismo `db.batch()`, ADR breve por decisión (0051+), prueba de regresión primero.
+- La colada es el centro (v3): las piezas buenas aprobadas cumplen las líneas del requerimiento; las demás etapas van tras un interruptor. Detalle en `docs/INFORME-V3.md`.
+- Unidades en kg, salvo termocuplas y cápsulas (unidades). Migraciones nuevas hacia adelante, auditoría en el mismo `db.batch()`, ADR breve solo por decisión nueva, prueba de regresión primero. Las pruebas guardianas se completan, nunca se debilitan.
 
-**Restricción de memoria del PC**: una sola cosa a la vez; `vitest --maxWorkers=1` o 2; `playwright --workers=1`; NO correr `pnpm test` ni `pnpm test:e2e` completos (los verifica el CI); solo los archivos tocados. Antes de cada corrida, comprobar que no hay procesos node/wrangler/workerd/vitest/playwright colgados.
+**Restricción de memoria del PC**: una sola cosa a la vez; `vitest --maxWorkers=1`; `playwright --workers=1`; NO correr `pnpm test` ni `pnpm test:e2e` completos (los verifica el CI); solo los archivos tocados. Antes de cada corrida, comprobar que no hay procesos node/wrangler/workerd/vitest/playwright colgados.
 
-**Archivo final**: `docs/INFORME-V3.md`, commit `docs: informe de la v3` y tag anotado local `v3.0.0-rc1`. Sin push. Commits con `Fase: v3`.
+**Archivo final**: `docs/INFORME-V3.1.md`, commit `docs: informe de la v3.1` y tag anotado local `v3.1.0-rc1`. Sin push. Commits con `Fase: v3.1`.
 
-**Después de una compactación o reinicio**, lee `docs/progreso.md` (sección "Sesión v3") y retoma desde "Siguiente paso".
+**Después de una compactación o reinicio**, lee `docs/progreso.md` (sección "Sesión v3.1") y retoma desde "Siguiente paso".
 
 ### Misión v2.2.1 (resumen conservado)
 
@@ -72,7 +71,7 @@ En este repositorio, las siguientes reglas del proyecto reemplazan a las de `~/.
 - **Sesión autónoma**: no pidas aclaraciones al usuario durante la sesión. Ante requisitos faltantes, aplica el supuesto más conservador, regístralo en `docs/preguntas-abiertas.md` o en un ADR y continúa.
 - **Migraciones**: aplicar migraciones y el seed **contra la D1 local** (`--local` o el estado de `wrangler dev`) está autorizado y es parte del trabajo. Nunca contra D1 remota.
 - **Operaciones destructivas**: borrar y recrear el estado local de desarrollo (`.wrangler/`, bases locales de prueba) está autorizado. Todo lo remoto y lo que reescriba el historial de git sigue prohibido.
-- **Marcador de cierre** `ESTADO: FINALIZADO`: úsalo solo en la respuesta final, después de crear `docs/INFORME-V3.md`. Nunca con `BLOQUEO.md` ni con `PAUSA.md`.
+- **Marcador de cierre** `ESTADO: FINALIZADO`: úsalo solo en la respuesta final, después de crear `docs/INFORME-V3.1.md`. Nunca con `BLOQUEO.md` ni con `PAUSA.md`.
 - **Idioma**: la comunicación, los documentos y los mensajes de commit van en español. Los identificadores del dominio siguen los nombres de la spec (`consumptions.estado`, `cantidad`, etc.). Los nombres técnicos genéricos pueden ir en inglés.
 
 Ante dudas sobre APIs o configuración de Cloudflare, Drizzle, Hono, Vite PWA, Dexie, Playwright o Claude Code, consulta la documentación oficial antes de suponer. Anota las particularidades de plataforma que descubras en `docs/notas-plataforma.md`.
@@ -130,7 +129,7 @@ Ante dudas sobre APIs o configuración de Cloudflare, Drizzle, Hono, Vite PWA, D
 
 ## Cuándo sí detenerse
 
-Un hook no te deja terminar la sesión mientras no exista uno de estos archivos: `docs/INFORME-V3.md`, `docs/BLOQUEO.md` o `docs/PAUSA.md`. Los informes de rondas anteriores no cuentan.
+Un hook no te deja terminar la sesión mientras no exista uno de estos archivos: `docs/INFORME-V3.1.md`, `docs/BLOQUEO.md` o `docs/PAUSA.md`. Los informes de rondas anteriores no cuentan.
 
 - **Terminaste F0–F8**: escribe `docs/INFORME-V2.md` (ver al final) y termina.
 - **Bloqueo total**: el siguiente paso requiere un recurso remoto, credenciales o una cuenta que no tienes, o el entorno impide continuar. Antes de rendirte, avanza todo lo que no dependa del bloqueo. Luego escribe `docs/BLOQUEO.md` con: qué intentaste, el error exacto, qué necesitas del equipo y el estado en que queda el repo. Haz commit y termina.

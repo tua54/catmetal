@@ -939,3 +939,41 @@ export function auditoriaDeProductosImportados(
     condicion,
   );
 }
+
+/**
+ * Auditoría POR CONJUNTOS de la impresión del requerimiento: una fila `audit_log` por cada línea que
+ * pasó de `nueva` a `activa` en el lote (la principal las marcó con `escritura_id = marca`),
+ * condicionada a esa marca. Sale de aquí porque todo `INSERT INTO audit_log` vive en este archivo.
+ */
+export function auditoriaDeImpresionDeRequerimiento(
+  ctx: {
+    db: D1Database;
+    actor: { id: string };
+    deviceId: string | null;
+    ahora: string;
+    alertaReloj: boolean;
+  },
+  opciones: { loteId: string; marca: string },
+): D1PreparedStatement {
+  return sentenciaDependiente(
+    ctx.db,
+    `INSERT INTO audit_log (${COLUMNAS_INSERT})
+     SELECT ${UUID_SQL}, 'req_lines', l.id, 'requerimiento.imprimir', NULL, ?, ?,
+       json_object('estado', 'nueva', 'version', l.version - 1),
+       json_object('estado', 'activa', 'lote_id', l.lote_id, 'lote_at', l.lote_at, 'lote_por', l.lote_por,
+         'version', l.version, 'updated_at', l.updated_at),
+       NULL, ?, ?, ?, ?
+     FROM req_lines AS l WHERE l.escritura_id = ? AND l.lote_id = ? AND ${MARCADOR_CONDICION}`,
+    [
+      ctx.actor.id,
+      ctx.deviceId,
+      ctx.ahora,
+      ctx.alertaReloj ? 1 : 0,
+      ctx.ahora,
+      ctx.ahora,
+      opciones.marca,
+      opciones.loteId,
+    ],
+    porMarca('req_lines', { lote_id: opciones.loteId }, opciones.marca),
+  );
+}

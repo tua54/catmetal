@@ -614,6 +614,45 @@ function codigoMaterial(): string {
   return `MP-${uuidv7().slice(-16)}`;
 }
 
+/**
+ * Fila de sondeo de una ruta de la v3. `roles` = [supervisor, coordinador, admin]: estado esperado
+ * con un token válido (el supervisor ajeno repite el del supervisor). El recurso del camino es un
+ * UUID inexistente y el cuerpo, el indicado (vacío → validación 400 para quien sí tiene el permiso).
+ */
+function filasV3(
+  metodo: FilaDeRuta['metodo'],
+  ruta: string,
+  regla: string,
+  roles: readonly [number, number, number],
+  json?: Record<string, unknown>,
+): FilaDeRuta[] {
+  const celda = (estado: number): Celda =>
+    estado === 400 ? { estado, code: 'VALIDACION' } : estado;
+  const supervisor = celda(roles[0]);
+  const coordinador = celda(roles[1]);
+  const admin = celda(roles[2]);
+  return [
+    {
+      metodo,
+      ruta,
+      regla,
+      esperado: {
+        sin_token: SIN_TOKEN,
+        supervisor,
+        supervisor_ajeno: supervisor,
+        coordinador,
+        admin,
+      },
+      preparar: () =>
+        Promise.resolve({
+          metodo,
+          ruta: ruta.replace(':id', uuidv7()).replace(':etapa', 'mecanizado'),
+          ...(json === undefined ? {} : { json }),
+        }),
+    },
+  ];
+}
+
 export const FILAS: readonly FilaDeRuta[] = [
   // --- Públicas ---------------------------------------------------------------------------------
   {
@@ -1257,6 +1296,208 @@ export const FILAS: readonly FilaDeRuta[] = [
       };
     },
   },
+  // --- v3: la colada como centro (ADR 0051–0060) -------------------------------------------------
+  // Sondeo: el permiso se evalúa ANTES de validar. Quien SÍ lo tiene envía un cuerpo vacío o un
+  // recurso inexistente y recibe 400 (validación) o 404, nunca 401 ni 403; quien no, 403.
+  // Requerimiento (el coordinador lo gestiona; el administrador lo lee; el supervisor, nada).
+  ...filasV3(
+    'POST',
+    '/req-lines',
+    'V3 requerimiento: crear líneas es del coordinador',
+    [403, 400, 403],
+    {},
+  ),
+  ...filasV3(
+    'GET',
+    '/req-lines',
+    'V3 requerimiento: lo leen coordinador y administrador',
+    [403, 200, 200],
+  ),
+  ...filasV3(
+    'PATCH',
+    '/req-lines/:id',
+    'V3 requerimiento: ajustar una línea es del coordinador',
+    [403, 400, 403],
+    {},
+  ),
+  ...filasV3(
+    'POST',
+    '/req-lines/:id/cancel',
+    'V3 requerimiento: anular una línea es del coordinador',
+    [403, 400, 403],
+    {},
+  ),
+  ...filasV3(
+    'POST',
+    '/req-lines/print',
+    'V3 impresión sin duplicados: la pide el coordinador',
+    [403, 400, 403],
+    {},
+  ),
+  // Consolidado, indicadores e informes.
+  ...filasV3(
+    'GET',
+    '/consolidated',
+    'V3 consolidado: todos los roles (el supervisor sin órdenes)',
+    [200, 200, 200],
+  ),
+  ...filasV3(
+    'GET',
+    '/day-indicator',
+    'V3 indicador del día: coordinador y administrador',
+    [403, 200, 200],
+  ),
+  ...filasV3(
+    'GET',
+    '/reports/v3',
+    'V3 informes: solo el administrador (ADR 0049)',
+    [403, 403, 200],
+  ),
+  ...filasV3(
+    'GET',
+    '/reports/returns',
+    'V3 indicador de devoluciones: coordinador y administrador',
+    [403, 200, 200],
+  ),
+  // Colada y etapas posteriores.
+  ...filasV3('POST', '/pours', 'V3 colada: la registra el supervisor', [400, 403, 403], {}),
+  ...filasV3(
+    'GET',
+    '/pours',
+    'V3 coladas: las ven todos los roles con producción.ver',
+    [200, 200, 200],
+  ),
+  ...filasV3(
+    'GET',
+    '/pours/corrections/list',
+    'V3 correcciones de coladas: bandeja del administrador',
+    [403, 403, 200],
+  ),
+  ...filasV3(
+    'GET',
+    '/pours/:id',
+    'V3 colada: detalle para todos los roles (inexistente → 404)',
+    [404, 404, 404],
+  ),
+  ...filasV3(
+    'POST',
+    '/pours/:id/close',
+    'V3 colada: la cierra el supervisor (inexistente → 404)',
+    [404, 403, 403],
+  ),
+  ...filasV3(
+    'PUT',
+    '/pours/:id/items',
+    'V3 colada: edita renglones el supervisor',
+    [400, 403, 403],
+    {},
+  ),
+  ...filasV3(
+    'POST',
+    '/pours/:id/return',
+    'V3 colada: devolver a reproceso es del coordinador',
+    [403, 400, 403],
+    {},
+  ),
+  ...filasV3(
+    'POST',
+    '/pours/:id/decisions',
+    'V3 colada: aprobación del coordinador',
+    [403, 400, 403],
+    {},
+  ),
+  ...filasV3(
+    'POST',
+    '/pours/:id/corrections',
+    'V3 corrección: solicita el supervisor (cuerpo inválido → 400)',
+    [400, 400, 400],
+    {},
+  ),
+  ...filasV3(
+    'POST',
+    '/pours/:id/corrections/decide',
+    'V3 corrección: decide solo el administrador',
+    [403, 403, 400],
+    {},
+  ),
+  ...filasV3(
+    'POST',
+    '/stage-outputs',
+    'V3 salida de etapa: la reporta el supervisor',
+    [400, 403, 403],
+    {},
+  ),
+  ...filasV3(
+    'GET',
+    '/stage-flow',
+    'V3 flujo de etapas: todos los roles con producción.ver',
+    [200, 200, 200],
+  ),
+  // Productos, inventario y entrega al cliente.
+  ...filasV3(
+    'GET',
+    '/product-classes/missing',
+    'V3 clase de productos: la gestiona el coordinador',
+    [403, 200, 403],
+  ),
+  ...filasV3(
+    'PUT',
+    '/product-classes/:id',
+    'V3 clase de productos: la gestiona el coordinador',
+    [403, 400, 403],
+    {},
+  ),
+  ...filasV3('GET', '/inventory', 'V3 inventario: coordinador y administrador', [403, 200, 200]),
+  ...filasV3(
+    'POST',
+    '/po-assignments',
+    'V3 entrega al cliente: la asigna el coordinador',
+    [403, 400, 403],
+    {},
+  ),
+  ...filasV3(
+    'GET',
+    '/returns',
+    'V3 devoluciones: las ven coordinador y administrador',
+    [403, 200, 200],
+  ),
+  ...filasV3(
+    'POST',
+    '/returns',
+    'V3 devoluciones: las registra el coordinador',
+    [403, 400, 403],
+    {},
+  ),
+  ...filasV3(
+    'POST',
+    '/returns/:id/cancel',
+    'V3 devoluciones: las anula el coordinador',
+    [403, 400, 403],
+    {},
+  ),
+  // Catálogos, costos e interruptores (lee cualquier rol; edita el administrador).
+  ...filasV3('GET', '/catalogs', 'V3 catálogos: los lee cualquier rol', [200, 200, 200]),
+  ...filasV3('POST', '/catalogs', 'V3 catálogos: solo el administrador', [403, 403, 400], {}),
+  ...filasV3(
+    'GET',
+    '/costs',
+    'V3 costos: los lee cualquier rol con producción.ver',
+    [200, 200, 200],
+  ),
+  ...filasV3('POST', '/costs', 'V3 costos: solo el administrador', [403, 403, 400], {}),
+  ...filasV3(
+    'GET',
+    '/stage-switches',
+    'V3 interruptores de etapa: los lee cualquier rol',
+    [200, 200, 200],
+  ),
+  ...filasV3(
+    'PUT',
+    '/stage-switches/:etapa',
+    'V3 interruptores de etapa: solo el administrador',
+    [403, 403, 400],
+    {},
+  ),
 ];
 
 /** Clave `METODO /ruta` de una fila (sin la variante). */

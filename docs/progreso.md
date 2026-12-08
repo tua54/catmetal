@@ -318,3 +318,13 @@ Base: v2.2.1. Rama `feat/v3-coladas`. Misión: `docs/referencia/v3/PROMPT-V3.md`
 
 ## Siguiente paso
 Equipo humano: auditar la rama, correr en CI la suite completa, los E2E completos, Lighthouse y las 20 repeticiones de concurrencia; push y PR; staging → prueba en tablet → producción. Ver `docs/INFORME-V3.md`.
+
+
+## Sesión v3.1 (en curso)
+
+Base: v3 (`v3.0.0-rc1`) con 3 fallas del CI (`docs/evidencia/ci-v3.md`). Misión: `docs/referencia/v3/PROMPT-V3.1.md`. Restricción: una cosa a la vez, workers=1, sin suites completas.
+
+- D0 hecho: auditoría de la impresión del requerimiento movida a `auditar.ts` (`auditoriaDeImpresionDeRequerimiento`, misma fila, condicionada a la marca); 34 filas v3 en la matriz de permisos (sondeo, `filasV3`), CSRF 19 → 38 escrituras, y lista de JSON mal formado ampliada. Las tres pruebas guardianas pasan sin debilitar nada; el selector de actor del CSRF y del JSON mal formado ahora prefiere a quien sí tiene el permiso (más estricto). Autoauditoría: sin cambios de negocio; la auditoría sigue en el mismo `db.batch()`.
+
+## Siguiente paso
+D1 (Excel del requerimiento) → D2 → D3 → D4 → D5 → manual, desviaciones, informe `docs/INFORME-V3.1.md`, tag `v3.1.0-rc1`.

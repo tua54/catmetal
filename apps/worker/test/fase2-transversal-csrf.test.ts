@@ -49,11 +49,12 @@ function actorValido(fila: FilaDeRuta): ActorConSesion {
   const candidatos = (['coordinador', 'admin', 'supervisor'] as const).filter(
     (a) => fila.esperado[a] !== undefined,
   );
-  const exitoso = candidatos.find((a) => {
-    const celda = fila.esperado[a];
-    return celda !== undefined && normalizar(celda).estado < 300;
-  });
-  return exitoso ?? candidatos[0] ?? 'admin';
+  const estadoDe = (a: ActorConSesion): number => normalizar(fila.esperado[a] ?? 0).estado;
+  // Preferencia: un 2xx; si no, quien SÍ tiene el permiso (la respuesta no es 401 ni 403: llega a
+  // validar el cuerpo); si no, el primero.
+  const exitoso = candidatos.find((a) => estadoDe(a) < 300);
+  const conPermiso = candidatos.find((a) => estadoDe(a) !== 401 && estadoDe(a) !== 403);
+  return exitoso ?? conPermiso ?? candidatos[0] ?? 'admin';
 }
 
 async function tokenValido(fila: FilaDeRuta, actor: ActorConSesion): Promise<string> {
@@ -66,7 +67,7 @@ describe('la lista de rutas que cambian estado', () => {
   it('coincide con las rutas no-GET que Hono tiene registradas bajo /api/v1', () => {
     const registradas = rutasRegistradas().filter((r) => !r.startsWith('GET '));
     expect(ESCRITURAS.map((f) => `${f.metodo} ${f.ruta}`).sort()).toEqual(registradas);
-    expect(ESCRITURAS.length).toBe(19);
+    expect(ESCRITURAS.length).toBe(38);
   });
 });
 

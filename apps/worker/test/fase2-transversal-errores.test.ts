@@ -595,12 +595,32 @@ describe('JSON mal formado: 400 VALIDACION en cada ruta que recibe un cuerpo JSO
     'POST /consumptions/:id/approve',
     'POST /consumptions/:id/reject',
     'POST /sync/push',
+    // v3
+    'POST /req-lines',
+    'PATCH /req-lines/:id',
+    'POST /req-lines/:id/cancel',
+    'POST /req-lines/print',
+    'POST /pours',
+    'PUT /pours/:id/items',
+    'POST /pours/:id/return',
+    'POST /pours/:id/decisions',
+    'POST /pours/:id/corrections',
+    'POST /pours/:id/corrections/decide',
+    'POST /stage-outputs',
+    'PUT /product-classes/:id',
+    'POST /po-assignments',
+    'POST /returns',
+    'POST /returns/:id/cancel',
+    'POST /catalogs',
+    'POST /costs',
+    'PUT /stage-switches/:etapa',
   ];
   const SIN_JSON = [
     'POST /auth/refresh',
     'POST /auth/logout',
     'POST /orders/:id/start',
     'PUT /evidences/:id',
+    'POST /pours/:id/close',
   ];
 
   const filas = FILAS.filter((f) => f.variante === undefined && f.metodo !== 'GET');
@@ -613,11 +633,14 @@ describe('JSON mal formado: 400 VALIDACION en cada ruta que recibe un cuerpo JSO
 
   /** Primer actor con token para el que la petición es válida. */
   function actorDe(fila: FilaDeRuta): ActorConSesion {
-    const candidatos = (['coordinador', 'admin', 'supervisor'] as const).filter((a) => {
-      const celda = fila.esperado[a];
-      return celda !== undefined && normalizar(celda).estado < 300;
-    });
-    return candidatos[0] ?? 'admin';
+    const estados = (['coordinador', 'admin', 'supervisor'] as const).map(
+      (a) => [a, normalizar(fila.esperado[a] ?? 0).estado] as const,
+    );
+    // Un 2xx; si no, quien tiene el permiso (la respuesta no es 401 ni 403: valida el cuerpo).
+    const elegido =
+      estados.find(([, e]) => e > 0 && e < 300) ??
+      estados.find(([, e]) => e > 0 && e !== 401 && e !== 403);
+    return elegido?.[0] ?? 'admin';
   }
 
   it.each(CON_JSON)('%s con "{\\"a\\":" responde 400 VALIDACION y no escribe', async (clave) => {
