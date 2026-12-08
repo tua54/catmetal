@@ -307,11 +307,11 @@ Base: v2.2 verificada en CI. C0 hecho (CLAUDE.md actualizado). Tareas K1 (E2E v2
 
 ## Sesión v3 (en curso)
 
-Base: v2.2.1. Rama . Misión: . Plan: . Restricción: una cosa a la vez, workers=1, sin suites completas.
+Base: v2.2.1. Rama `feat/v3-coladas`. Misión: `docs/referencia/v3/PROMPT-V3.md`. Plan: `docs/plan-v3.md`. Restricción: una cosa a la vez, workers=1, sin suites completas.
 
-- P1 hecho: cálculos puros ().
-- P2 hecho: migración 0017 (catálogos con semilla, interruptores, costos, pours/cargas/renglones/decisiones/correcciones, requerimiento, devoluciones, asignaciones al cliente, triggers). Tablas v3 son SQL sin Drizzle;  gana  y . Auditoría, backup y restauración actualizados (los catálogos sembrados no exigen auditoría).
-- P3 parcial:  (registrar idempotente, cerrar, editar renglones, devolver, decidir) con 8 pruebas de API. Autoauditoría: cada escritura con auditoría en el mismo batch; permisos supervisor/coordinador probados; falta sync offline () y cierre automático por cron.
+- P1 hecho: cálculos puros (`packages/shared/src/coladas-v3.ts`).
+- P2 hecho: migración 0017 (catálogos con semilla, interruptores, costos, `pours`/cargas/renglones/decisiones/correcciones, `req_lines`, devoluciones, `po_assignments`, triggers). Tablas v3 son SQL sin Drizzle; `products` gana `familia3` y `clase`. Auditoría, backup y restauración actualizados (los catálogos sembrados no exigen auditoría).
+- P3 parcial: `/pours` (registrar idempotente, cerrar, editar renglones, devolver, decidir) con 8 pruebas de API. Autoauditoría: cada escritura con auditoría en el mismo batch; permisos supervisor/coordinador probados; falta sync offline (`colada3.registrar`) y cierre automático por cron.
 
 ## Siguiente paso
-1. Asignación al cliente () + prueba de inventario pendiente. 2. Requerimiento (), cascada, consolidado e indicador del día. 3. Devoluciones, impresión sin duplicados. 4. Correcciones con aprobación, informes. 5. Sync offline, cron de cierre, interruptores/catálogos admin. 6. Pantallas, seed, manual, E2E. 7. INFORME-V3 y tag.
+1. Asignación al cliente (`po_assignments`) + prueba de inventario pendiente. 2. Requerimiento (`req_lines`), cascada, consolidado e indicador del día. 3. Devoluciones, impresión sin duplicados. 4. Correcciones con aprobación, informes. 5. Sync offline, cron de cierre, interruptores/catálogos admin. 6. Pantallas, seed, manual, E2E. 7. INFORME-V3 y tag.
