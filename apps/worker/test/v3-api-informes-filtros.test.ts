@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-return, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-argument -- las respuestas JSON de la API se leen sin tipar en esta prueba de contrato */
+/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-return, @typescript-eslint/no-unsafe-call -- las respuestas JSON de la API se leen sin tipar en esta prueba de contrato */
 // v3.1 · D4 (ADR 0064): filtros del informe del administrador (familia, clase, cuba, producto, cliente),
 // serie por mes y marca de «cambios pendientes».
 import { diaBogota, uuidv7 } from '@catmetal/shared';

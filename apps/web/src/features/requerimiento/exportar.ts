@@ -30,10 +30,11 @@ export const SEMAFORO_TEXTO: Readonly<Record<string, string>> = {
   verde: 'Verde (a tiempo)',
 };
 
-export function hojaOrdenes(lineas: readonly LineaExportable[]): HojaXlsx {
+export function hojaOrdenes(lineas: readonly LineaExportable[], marca?: string): HojaXlsx {
   return {
     nombre: 'Órdenes de producción',
     filas: [
+      ...(marca === undefined ? [] : [[marca]]),
       [
         'Código OP',
         'N° interno',

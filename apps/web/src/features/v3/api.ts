@@ -24,7 +24,13 @@ export interface FilaConsolidado {
   por_aprobar: number;
   fecha_mas_cercana: string;
   semaforo: 'verde' | 'amarillo' | 'rojo';
-  lineas?: { codigo: string; cliente: string; pendientes: number; fecha_entrega: string }[];
+  lineas?: {
+    codigo: string;
+    cliente: string;
+    pendientes: number;
+    fecha_entrega: string;
+    tipo?: string;
+  }[];
 }
 export interface LineaReq {
   id: string;
@@ -46,6 +52,11 @@ export interface LineaReq {
   estado: string;
   tipo: string;
   semaforo?: string;
+}
+export interface ResultadoImpresion {
+  lote: { id: string; numero: number; formato: string } | null;
+  copia: boolean;
+  lineas: LineaReq[];
 }
 export interface FilaVistaPrevia {
   numero_fila: number;
@@ -247,7 +258,11 @@ export function crearApiV3(api: ClienteApi = clienteApi) {
         aprobar,
         ...(motivo ? { motivo } : {}),
       }),
-    imprimir: (ids: string[]) => enviar('/req-lines/print', { ids }),
+    imprimir: (formato: 'pdf' | 'excel', copiaDeLote?: number) =>
+      enviar<ResultadoImpresion>('/req-lines/print', {
+        formato,
+        ...(copiaDeLote === undefined ? {} : { copia_de_lote: copiaDeLote }),
+      }),
     pours: (aprobacion: string) => get<PourDetalle[]>(`/pours?aprobacion=${aprobacion}`),
     decidir: (id: string, decisiones: unknown[]) =>
       enviar(`/pours/${id}/decisions`, { decisiones }),

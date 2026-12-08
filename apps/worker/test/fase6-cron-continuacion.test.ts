@@ -17,6 +17,7 @@ import {
   HORA_ULTIMA_CONTINUACION_UTC,
   modoDeCron,
 } from '../src/cron/ejecutar';
+import { TABLAS_BACKUP } from '../src/cron/tablas';
 import {
   MAX_CONSULTAS_D1_POR_INVOCACION,
   MAX_OPERACIONES_R2_POR_INVOCACION,
@@ -35,6 +36,15 @@ import {
 // supera el límite por defecto de 5 s. Mismo valor que las demás pruebas pesadas del worker; no
 // cambia ninguna aserción.
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
+
+// Medición real (v3.1 · D5): un backup completo con 41 tablas gastó 169 operaciones de R2 (≈ 4,1 por
+// tabla: página, relectura, progreso y manifiesto) y 44 consultas a D1. El tope por continuación ya no
+// es un número fijo: se calcula del número de tablas, para que cada tabla nueva no obligue a tocar la
+// prueba. Se reparte el total entre 3 continuaciones (hay hasta 5 horas de continuación).
+const OPERACIONES_R2_POR_TABLA = 4;
+const OPERACIONES_R2_FIJAS = 5;
+const topeR2Continuacion = (): number =>
+  Math.ceil((OPERACIONES_R2_POR_TABLA * TABLAS_BACKUP.length + OPERACIONES_R2_FIJAS) / 3);
 
 const a = (fecha: string, hora: number) =>
   new Date(`${fecha}T${String(hora).padStart(2, '0')}:00:00.000Z`);
@@ -174,6 +184,14 @@ describe('presupuestos separados de D1 y R2', () => {
     expect(presupuesto.usadasD1).toBeLessThan(MAX_CONSULTAS_D1_POR_INVOCACION);
   });
 
+  it('el gasto real de R2 de un backup completo cabe en la fórmula por tabla (guarda del tope calculado)', async () => {
+    const presupuesto = new Presupuesto();
+    await ejecutarBackup(env, a('2027-01-14', 8), { presupuesto });
+    expect(presupuesto.usadasR2).toBeLessThanOrEqual(
+      OPERACIONES_R2_POR_TABLA * TABLAS_BACKUP.length + OPERACIONES_R2_FIJAS,
+    );
+  });
+
   it('el tope de D1 pausa aunque R2 tenga margen', async () => {
     const fecha = '2027-01-06';
     const presupuesto = new Presupuesto({ maxConsultasD1: 25 });
@@ -194,7 +212,7 @@ describe('presupuestos separados de D1 y R2', () => {
     for (let hora = 9; hora <= 13; hora += 1) {
       const c = await ejecutarBackup(env, a(fecha, hora), {
         modo: 'continuacion',
-        presupuesto: new Presupuesto({ maxOperacionesR2: 60 }),
+        presupuesto: new Presupuesto({ maxOperacionesR2: topeR2Continuacion() }),
       });
       if (c.estado === 'completo') {
         break;

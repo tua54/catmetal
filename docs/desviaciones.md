@@ -71,3 +71,7 @@ Los requisitos v2 (`docs/referencia/v2/PROMPT-V2.md` §1) prevalecen sobre `docs
 ## v3.1 · D4 — informes con formato (ADR 0064)
 - Filtro por producto: coladas que lo incluyen (el reparto del bruto cuenta todos los productos de la colada).
 - Filtro de cliente solo en devoluciones; el filtro de clase es el de la colada.
+
+## v3.1 · D5 — tope de operaciones R2 en `fase6-cron-continuacion`
+- Medición real (backup completo, D1/R2 locales): 41 tablas → 169 operaciones de R2 (≈ 4,1 por tabla: página, relectura, progreso y manifiesto) y 44 consultas a D1.
+- El tope fijo de 60 por continuación (subido en la v3 al agregar 13 tablas) pasa a calcularse: `ceil((4 × tablas + 5) / 3)`. Una prueba nueva verifica que el gasto real cabe en `4 × tablas + 5`; si una tabla nueva gasta más, falla esa prueba en vez de obligar a tocar un número.

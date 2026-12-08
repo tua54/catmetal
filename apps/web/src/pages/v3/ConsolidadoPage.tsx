@@ -36,7 +36,23 @@ export function ConsolidadoPage() {
             <tbody>
               {q.data.map((f) => (
                 <tr key={f.product_id}>
-                  <td className="cifras">{f.codigo}</td>
+                  <td className="cifras">
+                    {f.codigo}
+                    {f.lineas !== undefined && f.lineas.length > 0 && (
+                      <details className="font-normal">
+                        <summary>Órdenes ({f.lineas.length})</summary>
+                        <ul>
+                          {f.lineas.map((l) => (
+                            <li key={l.codigo}>
+                              {l.codigo} · {l.cliente} · {formatearCantidad(l.pendientes)} ·{' '}
+                              {l.fecha_entrega}
+                              {l.tipo === 'devolucion' ? ' · Devolución' : ''}
+                            </li>
+                          ))}
+                        </ul>
+                      </details>
+                    )}
+                  </td>
                   <td>{f.clase ?? 'Sin clase'}</td>
                   <td className="cifras">{formatearCantidad(f.pendientes)}</td>
                   <td className="cifras">{formatearCantidad(f.por_aprobar)}</td>

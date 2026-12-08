@@ -1,19 +1,33 @@
 import { formatearCantidad, uuidv7 } from '@catmetal/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
-import { Boton, Campo, Tarjeta, TextoCargando, useAvisos } from '../../components/ui';
+import {
+  Boton,
+  Campo,
+  SelectBuscable,
+  Tarjeta,
+  TextoCargando,
+  useAvisos,
+} from '../../components/ui';
+import { crearApiLogistica } from '../../features/logistica/api';
 import { mensajeDeError } from '../../features/admin/errores';
 import { ConsolidadoDiario } from '../../features/requerimiento/ConsolidadoDiario';
 import { hojaOrdenes } from '../../features/requerimiento/exportar';
 import { ImportarRequerimiento } from '../../features/requerimiento/ImportarRequerimiento';
 import { descargarXlsx } from '../../features/requerimiento/xlsx-escribir';
-import { apiV3 } from '../../features/v3/api';
+import { apiV3, type ResultadoImpresion } from '../../features/v3/api';
 
 /** Requerimiento de producción (V1): líneas con prioridad y fecha, cumplimiento por cascada e impresión. */
+const apiLogistica = crearApiLogistica();
+
 export function RequerimientoPage() {
   const avisos = useAvisos();
   const cliente = useQueryClient();
   const q = useQuery({ queryKey: ['v3', 'lineas'], queryFn: apiV3.lineas });
+  const productos = useQuery({
+    queryKey: ['v3', 'productos-activos'],
+    queryFn: () => apiLogistica.productosActivos(),
+  });
   const [filtro, setFiltro] = useState('');
   const visibles = (q.data ?? []).filter((l) => filtro === '' || l.estado === filtro);
   const [f, setF] = useState({
@@ -44,12 +58,33 @@ export function RequerimientoPage() {
     onError: (e) =>
       avisos.mostrar({ tono: 'error', titulo: 'No se creó', mensaje: mensajeDeError(e) }),
   });
+  const [lote, setLote] = useState('');
+  const [paraImprimir, setParaImprimir] = useState<ResultadoImpresion | null>(null);
   const imprimir = useMutation({
-    mutationFn: () =>
-      apiV3.imprimir((q.data ?? []).filter((l) => l.estado === 'nueva').map((l) => l.id)),
-    onSuccess: () => {
+    mutationFn: (v: { formato: 'pdf' | 'excel'; copia?: number }) =>
+      apiV3.imprimir(v.formato, v.copia),
+    onSuccess: (r, v) => {
       void cliente.invalidateQueries({ queryKey: ['v3'] });
-      window.print();
+      if (r.lineas.length === 0) {
+        avisos.mostrar({
+          tono: 'info',
+          titulo: 'No hay órdenes nuevas',
+          mensaje: 'Las que ya se imprimieron o descargaron no se repiten.',
+        });
+        return;
+      }
+      const etiqueta = r.copia ? 'COPIA' : undefined;
+      if (v.formato === 'excel') {
+        descargarXlsx(
+          `ordenes-lote-${String(r.lote?.numero ?? 0)}${r.copia ? '-COPIA' : ''}.xlsx`,
+          [hojaOrdenes(r.lineas, etiqueta)],
+        );
+      } else {
+        setParaImprimir(r);
+        setTimeout(() => {
+          window.print();
+        }, 100);
+      }
     },
     onError: (e) =>
       avisos.mostrar({ tono: 'error', titulo: 'No se imprimió', mensaje: mensajeDeError(e) }),
@@ -73,7 +108,20 @@ export function RequerimientoPage() {
         <Tarjeta titulo="Nueva línea">
           <div className="grid gap-3 md:grid-cols-5">
             {campo('cliente', 'Cliente')}
-            {campo('product_id', 'Producto (id)')}
+            <SelectBuscable
+              etiqueta="Producto"
+              requerido
+              valor={f.product_id === '' ? null : f.product_id}
+              opciones={(productos.data ?? []).map((p) => ({
+                valor: p.id,
+                etiqueta: p.codigo,
+                secundario: p.descripcion,
+              }))}
+              alCambiar={(v) => {
+                setF((prev) => ({ ...prev, product_id: v }));
+              }}
+              placeholder="Escriba el código o la descripción"
+            />
             {campo('unidades', 'Unidades', 'number')}
             {campo('fecha', 'Fecha de entrega', 'date')}
             {campo('prioridad', 'Prioridad', 'number')}
@@ -149,15 +197,59 @@ export function RequerimientoPage() {
                 ))}
               </tbody>
             </table>
-            <div className="mt-4">
+            <div className="mt-4 flex flex-wrap items-end gap-3">
               <Boton
                 variante="secundario"
-                onClick={() => imprimir.mutate()}
+                onClick={() => {
+                  imprimir.mutate({ formato: 'pdf' });
+                }}
                 cargando={imprimir.isPending}
               >
-                Imprimir líneas nuevas
+                Imprimir líneas nuevas (PDF)
+              </Boton>
+              <Boton
+                variante="secundario"
+                onClick={() => {
+                  imprimir.mutate({ formato: 'excel' });
+                }}
+                cargando={imprimir.isPending}
+              >
+                Descargar líneas nuevas (Excel)
+              </Boton>
+              <Campo
+                etiqueta="N.º de lote a reimprimir"
+                type="number"
+                min={1}
+                value={lote}
+                onChange={(e) => {
+                  setLote(e.target.value);
+                }}
+              />
+              <Boton
+                variante="secundario"
+                disabled={lote === ''}
+                onClick={() => {
+                  imprimir.mutate({ formato: 'excel', copia: Number(lote) });
+                }}
+              >
+                Reimprimir lote (COPIA, Excel)
               </Boton>
             </div>
+            {paraImprimir !== null && (
+              <section aria-label="Lote impreso" className="mt-4">
+                <h2 className="text-lg font-bold">
+                  Lote {String(paraImprimir.lote?.numero ?? '')}
+                  {paraImprimir.copia ? ' · COPIA' : ''}
+                </h2>
+                <ul>
+                  {paraImprimir.lineas.map((l) => (
+                    <li key={l.id} className="cifras">
+                      {l.codigo} · {l.cliente} · {l.producto_codigo} · {l.unidades}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
           </>
         )}
       </Tarjeta>
