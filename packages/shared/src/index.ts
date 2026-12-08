@@ -11,6 +11,7 @@ export * from './esquemas-produccion';
 export * from './esquemas-informes';
 export * from './material';
 export * from './eficiencia';
+export * from './coladas-v3';
 export * from './produccion';
 export * from './importacion';
 export * from './contrasenas';
