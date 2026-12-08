@@ -60,7 +60,7 @@ export function AprobacionColadasPage() {
                 <li key={r.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
                   <span className="text-base">
                     <span className="cifras font-semibold">
-                      {r.producto_codigo ?? r.product_id}
+                      {r.codigo ?? r.producto_codigo ?? r.product_id}
                     </span>{' '}
                     · {String(r.pendientes ?? r.buenas)} buenas por decidir
                   </span>

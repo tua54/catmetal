@@ -200,6 +200,7 @@ export interface CorreccionPour {
 export interface RenglonPour {
   id: string;
   product_id: string;
+  codigo?: string;
   producto_codigo?: string;
   buenas: number;
   malas: number;

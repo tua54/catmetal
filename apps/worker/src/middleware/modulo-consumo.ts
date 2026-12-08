@@ -14,8 +14,12 @@ export function moduloConsumoActivo(env: { MODULO_CONSUMO?: string }): boolean {
   return env.MODULO_CONSUMO === 'true';
 }
 
+/** Informes de la v3 que viven bajo `/reports` pero no son del módulo de consumo (v3.1, D5). */
+const RUTAS_V3_EN_REPORTS: readonly string[] = ['/reports/v3', '/reports/returns'];
+
 export const exigirModuloConsumo: MiddlewareHandler<AppEnv> = async (c, next) => {
-  if (!moduloConsumoActivo(c.env)) {
+  const ruta = c.req.path.replace('/api/v1', '');
+  if (!moduloConsumoActivo(c.env) && !RUTAS_V3_EN_REPORTS.includes(ruta)) {
     throw new ErrorApi('MODULO_NO_DISPONIBLE');
   }
   await next();

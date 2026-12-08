@@ -101,3 +101,18 @@ La colada (fundición) ahora es lo que cumple el requerimiento. Las piezas **bue
 - **Informes de coladas** (solo el administrador): consumo, cuba, producto, campañas, reproceso con costo y rechazos.
 - **Interruptores de etapa**: encienda mecanizado o alistamiento cuando los necesite; al encender, las buenas aprobadas son su entrada y la línea se cumple con la salida de la última etapa encendida. Apagar no borra nada.
 - Catálogos (familias, clases, materiales, cubas, motivos) y costos, y la aprobación de las correcciones de coladas.
+
+## v3.1: Excel, devoluciones, correcciones e informes
+
+### Coordinador
+- **Importar desde Excel** (Requerimiento): suba la planilla (.xlsx con N° interno, Prioridad, Cliente, Código, Unidades, Fecha máxima de entrega, Observación). Verá una vista previa con las filas nuevas, las ya existentes y las que tienen error (con el motivo por fila); confirme para importar solo las válidas. Reimportar el mismo archivo no duplica. Cada línea recibe su código de orden de producción.
+- **Descargar Excel**: la lista de órdenes (respeta el filtro y trae el semáforo). **Imprimir líneas nuevas** (PDF) o **descargar líneas nuevas** (Excel) marcan un lote: la segunda vez no salen las ya impresas. Para repetir un lote escriba su número y use **Reimprimir lote (COPIA)**; sale marcado COPIA y no cambia el estado.
+- **Pendientes**: elija la fecha y descargue el **consolidado diario** (lo producido ese día por línea). Cada producto muestra el desglose de órdenes y clientes; las devoluciones llevan la marca «Devolución».
+- **Devoluciones**: elija la orden de compra, el producto, la cantidad (la pantalla muestra lo entregado y lo ya devuelto y no deja pasar el tope), motivo, fechas y, si quiere, foto o PDF de evidencia. Al guardar se crea la orden de reposición marcada «Devolución». Se puede anular con motivo. Filtros: cliente, orden de compra, producto, fechas y estado de reposición.
+
+### Supervisor
+- **Coladas cerradas**: dentro del mes, **Solicitar corrección** abre la colada editable con el motivo; queda pendiente hasta que el administrador la decida y se marca en las listas.
+
+### Administrador
+- **Correcciones de coladas**: bandeja con vista antes/después (los cambios resaltados); **Aprobar** o **Rechazar** con motivo. Fuera del mes, solo el administrador reabre.
+- **Informes de coladas**: filtros de período (mes por defecto o rango), familia, clase, cuba, producto y cliente (este último, para devoluciones). Secciones con totales: por colada (bruto, neto bueno, neto malo y dos eficiencias), por clase con gráfico, tendencia por mes, consumo de materiales, cubas y campañas, sinterización aparte, productos, costo de reproceso, rechazos y devoluciones con el costo de reposición no cobrable. Cada sección baja a Excel. Números con punto de miles y coma decimal; kg o t según la magnitud; porcentajes con un decimal.

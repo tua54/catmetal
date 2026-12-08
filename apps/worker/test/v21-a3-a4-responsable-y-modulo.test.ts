@@ -218,6 +218,18 @@ describe('A4 · módulo de consumo de materia prima apagado', () => {
     }
   });
 
+  // v3.1 (D5): los informes de la colada comparten el prefijo /reports con el módulo de consumo, pero
+  // son de la v3: deben responder con el interruptor apagado (que es el valor por defecto).
+  it.each(['/reports/v3', '/reports/returns'])(
+    'con el interruptor apagado %s (informes de la v3) sigue disponible',
+    async (ruta) => {
+      for (const valor of [undefined, 'false']) {
+        const r = await conInterruptor(valor, ruta, a.admin.token);
+        expect(r.status).toBe(200);
+      }
+    },
+  );
+
   it('con el interruptor apagado la producción por etapas sigue funcionando', async () => {
     for (const ruta of ['/mfg-orders', '/plant/board', '/products', '/purchase-orders']) {
       const r = await conInterruptor('false', ruta, a.coordinador.token);

@@ -134,10 +134,10 @@ export function ColadasPage() {
               <tbody>
                 {elegida.renglones.map((r) => (
                   <tr key={r.id}>
-                    <td className="cifras">{r.producto_codigo ?? r.product_id}</td>
+                    <td className="cifras">{r.codigo ?? r.producto_codigo ?? r.product_id}</td>
                     <td>
                       <Campo
-                        etiqueta={`Buenas de ${r.producto_codigo ?? r.product_id}`}
+                        etiqueta={`Buenas de ${r.codigo ?? r.producto_codigo ?? r.product_id}`}
                         etiquetaOculta
                         type="number"
                         min={0}
@@ -153,7 +153,7 @@ export function ColadasPage() {
                     </td>
                     <td>
                       <Campo
-                        etiqueta={`Malas de ${r.producto_codigo ?? r.product_id}`}
+                        etiqueta={`Malas de ${r.codigo ?? r.producto_codigo ?? r.product_id}`}
                         etiquetaOculta
                         type="number"
                         min={0}
@@ -176,7 +176,7 @@ export function ColadasPage() {
               {elegida.renglones
                 .map(
                   (r) =>
-                    `${r.producto_codigo ?? ''} ${formatearCantidad(r.buenas)}/${formatearCantidad(r.malas)}`,
+                    `${r.codigo ?? r.producto_codigo ?? ''} ${formatearCantidad(r.buenas)}/${formatearCantidad(r.malas)}`,
                 )
                 .join(' · ')}
             </p>

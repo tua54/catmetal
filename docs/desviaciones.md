@@ -75,3 +75,8 @@ Los requisitos v2 (`docs/referencia/v2/PROMPT-V2.md` §1) prevalecen sobre `docs
 ## v3.1 · D5 — tope de operaciones R2 en `fase6-cron-continuacion`
 - Medición real (backup completo, D1/R2 locales): 41 tablas → 169 operaciones de R2 (≈ 4,1 por tabla: página, relectura, progreso y manifiesto) y 44 consultas a D1.
 - El tope fijo de 60 por continuación (subido en la v3 al agregar 13 tablas) pasa a calcularse: `ceil((4 × tablas + 5) / 3)`. Una prueba nueva verifica que el gasto real cabe en `4 × tablas + 5`; si una tabla nueva gasta más, falla esa prueba en vez de obligar a tocar un número.
+
+## v3.1 · D5 — fallas halladas por los E2E (corregidas)
+- `/reports/v3` y `/reports/returns` quedaban bajo el interruptor del módulo de consumo (prefijo `/reports`): con el valor por defecto (apagado) respondían 404 y la pantalla de informes no cargaba datos. Se exceptúan en `modulo-consumo.ts` con prueba de regresión (`v21-a3-a4-…`).
+- Las pantallas de coladas mostraban el id del producto porque el servidor envía `codigo` y la web leía `producto_codigo`.
+- Las pantallas del administrador (correcciones, coladas cerradas, informes de coladas) viven bajo `/coordinador/…` con guarda de permiso (el administrador accede); no bajo `/admin/…`.
