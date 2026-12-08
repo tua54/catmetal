@@ -9,6 +9,7 @@ export * from './uuid';
 export * from './esquemas';
 export * from './esquemas-produccion';
 export * from './esquemas-informes';
+export * from './esquemas-v3';
 export * from './material';
 export * from './eficiencia';
 export * from './coladas-v3';

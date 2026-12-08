@@ -632,6 +632,9 @@ export const products = sqliteTable(
      * lo agregó la migración 0015 con `ALTER TABLE … ADD COLUMN`, igual que `purchase_orders.estado`.
      */
     familia: text('familia', { enum: FAMILIAS_MATERIAL }),
+    /** v3 (ADR 0060): familia de tres valores y clase; NULL = por completar (migración 0017). */
+    familia3: text('familia3', { enum: ['nodular', 'gris', 'aceros'] }),
+    clase: text('clase'),
     activo: integer('activo', { mode: 'boolean' }).notNull().default(true),
     version: integer('version').notNull().default(1),
     creado_por: text('creado_por')

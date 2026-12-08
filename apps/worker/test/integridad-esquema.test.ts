@@ -377,6 +377,22 @@ interface FilaMaestra {
   sql: string | null;
 }
 
+// v3 (ADR 0051): tablas SQL sin Drizzle; su estructura exacta se verifica en v3-migracion-0017.test.ts.
+export const TABLAS_V3 = [
+  'catalog_items',
+  'cost_catalog',
+  'customer_returns',
+  'po_assignments',
+  'pour_charges',
+  'pour_corrections',
+  'pour_decisions',
+  'pour_items',
+  'pours',
+  'print_batches',
+  'req_lines',
+  'stage_switches',
+];
+
 async function objetos(tipo: 'table' | 'trigger' | 'index'): Promise<FilaMaestra[]> {
   const { results } = await env.DB.prepare(
     `SELECT name, tbl_name, sql FROM sqlite_master
@@ -386,7 +402,7 @@ async function objetos(tipo: 'table' | 'trigger' | 'index'): Promise<FilaMaestra
   )
     .bind(tipo)
     .all<FilaMaestra>();
-  return results;
+  return results.filter((r) => !TABLAS_V3.includes(r.tbl_name));
 }
 
 describe('sqlite_master después de todas las migraciones', () => {

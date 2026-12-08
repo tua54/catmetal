@@ -1,0 +1,194 @@
+// Contratos de la v3 (ADR 0051–0060): colada, decisiones del coordinador, requerimiento, devoluciones
+// e interruptores de etapa. Las cantidades de piezas son enteras; los kg, decimales.
+
+import { z } from 'zod';
+import { diaSchema } from './esquemas-produccion';
+import { isoFechaSchema, uuidV7Schema } from './esquemas';
+
+export const FAMILIAS_V3 = ['nodular', 'gris', 'aceros'] as const;
+export type FamiliaV3 = (typeof FAMILIAS_V3)[number];
+
+export const ETAPAS_INTERRUPTOR = [
+  'ingenieria',
+  'fundicion',
+  'mecanizado',
+  'alistamiento',
+] as const;
+
+const textoCorto = (max: number) => z.string().trim().min(1).max(max);
+const kgSchema = z.number().positive().max(1_000_000);
+const piezasSchema = z.number().int().min(0).max(1_000_000);
+
+export const cargaColadaSchema = z.object({
+  tipo: z.enum(['material', 'consumible', 'adicional']),
+  clave: textoCorto(60),
+  nombre: textoCorto(120).optional(),
+  cantidad: kgSchema,
+  unidad: z.enum(['kg', 'und', 'g', 'l', 'ml', 'm']),
+});
+export type CargaColada = z.infer<typeof cargaColadaSchema>;
+
+export const renglonColadaSchema = z.object({
+  id: uuidV7Schema,
+  product_id: uuidV7Schema,
+  buenas: piezasSchema,
+  malas: piezasSchema.default(0),
+});
+export type RenglonColada = z.infer<typeof renglonColadaSchema>;
+
+/** `POST /pours` y mutación `colada3.registrar` (idempotente por `id`). */
+export const registrarPourSchema = z
+  .object({
+    id: uuidV7Schema,
+    client_created_at: isoFechaSchema,
+    cuba: textoCorto(60),
+    familia: z.enum(FAMILIAS_V3),
+    clase: textoCorto(60),
+    sinterizacion: z.boolean().default(false),
+    observacion: z.string().trim().max(1000).optional(),
+    cargas: z.array(cargaColadaSchema).min(1).max(60),
+    renglones: z.array(renglonColadaSchema).max(60).default([]),
+  })
+  .superRefine((v, ctx) => {
+    const kg = v.cargas.filter((c) => c.tipo === 'material').reduce((a, c) => a + c.cantidad, 0);
+    if (kg <= 0) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['cargas'],
+        message: 'La colada necesita carga en kg.',
+      });
+    }
+    const vistos = new Set<string>();
+    for (const r of v.renglones) {
+      if (vistos.has(r.product_id)) {
+        ctx.addIssue({ code: 'custom', path: ['renglones'], message: 'Producto repetido.' });
+      }
+      vistos.add(r.product_id);
+      if (r.buenas + r.malas < 1) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['renglones'],
+          message: 'Un renglón necesita piezas.',
+        });
+      }
+    }
+  });
+export type RegistrarPour = z.infer<typeof registrarPourSchema>;
+
+/** Edición de los renglones de una colada abierta (o devuelta): reemplaza buenas y malas. */
+export const editarRenglonesSchema = z.object({
+  renglones: z.array(renglonColadaSchema).min(1).max(60),
+  observacion: z.string().trim().max(1000).optional(),
+});
+
+export const TIPOS_DECISION = [
+  'aprobar',
+  'reproceso',
+  'rechazo',
+  'recuperar',
+  'reproceso_a_rechazo',
+] as const;
+export const decisionPourSchema = z.object({
+  decisiones: z
+    .array(
+      z.object({
+        id: uuidV7Schema,
+        item_id: uuidV7Schema,
+        tipo: z.enum(TIPOS_DECISION),
+        piezas: z.number().int().min(1).max(1_000_000),
+        motivo: z.string().trim().min(1).max(500).optional(),
+      }),
+    )
+    .min(1)
+    .max(120),
+});
+export type DecisionPour = z.infer<typeof decisionPourSchema>;
+
+export const devolverPourSchema = z.object({ motivo: textoCorto(500) });
+
+export const lineaRequerimientoSchema = z.object({
+  id: uuidV7Schema,
+  interno: z.string().trim().max(80).optional(),
+  prioridad: z.number().int().min(1).max(3),
+  cliente: textoCorto(120),
+  product_id: uuidV7Schema,
+  unidades: z.number().int().min(1).max(1_000_000),
+  fecha_entrega: diaSchema,
+  observacion: z.string().trim().max(1000).optional(),
+  codigo: textoCorto(60).optional(),
+  purchase_order_id: uuidV7Schema.optional(),
+  purchase_order_line_id: uuidV7Schema.optional(),
+});
+export const crearLineasSchema = z.object({
+  lineas: z.array(lineaRequerimientoSchema).min(1).max(500),
+});
+export const ajustarLineaSchema = z
+  .object({
+    codigo: textoCorto(60).optional(),
+    prioridad: z.number().int().min(1).max(3).optional(),
+    fecha_entrega: diaSchema.optional(),
+    unidades: z.number().int().min(1).max(1_000_000).optional(),
+    observacion: z.string().trim().max(1000).optional(),
+  })
+  .refine((v) => Object.keys(v).length > 0, 'Sin cambios.');
+export const anularLineaSchema = z.object({ motivo: textoCorto(500) });
+
+export const lineasQuerySchema = z.object({
+  estado: z.enum(['nueva', 'activa', 'anulada']).optional(),
+});
+export const imprimirLineasSchema = z.object({
+  formato: z.enum(['pdf', 'excel']),
+  /** Reimpresión a propósito de un lote anterior (marcada COPIA, sin cambiar estados). */
+  copia_de_lote: z.number().int().min(1).optional(),
+});
+
+export const asignarClienteSchema = z.object({
+  id: uuidV7Schema,
+  purchase_order_line_id: uuidV7Schema,
+  cantidad: z.number().int().min(1).max(1_000_000),
+  reposicion: z.boolean().default(false),
+});
+
+export const crearDevolucionSchema = z.object({
+  id: uuidV7Schema,
+  purchase_order_id: uuidV7Schema,
+  product_id: uuidV7Schema,
+  cantidad: z.number().int().min(1).max(1_000_000),
+  motivo: textoCorto(60),
+  fecha: diaSchema,
+  prioridad: z.number().int().min(1).max(3).default(1),
+  fecha_entrega: diaSchema,
+  req_line_id: uuidV7Schema,
+});
+export const anularDevolucionSchema = z.object({ motivo: textoCorto(500) });
+
+export const interruptorEtapaSchema = z.object({ activa: z.boolean() });
+
+export const solicitarCorreccionPourSchema = z.object({
+  id: uuidV7Schema,
+  motivo: textoCorto(500),
+  renglones: z.array(renglonColadaSchema).min(1).max(60),
+});
+export const decidirCorreccionPourSchema = z.object({
+  aprobar: z.boolean(),
+  motivo: z.string().trim().max(500).optional(),
+});
+
+export const catalogoItemSchema = z.object({
+  tipo: z.enum(['familia', 'clase', 'material', 'consumible', 'cuba', 'motivo_devolucion']),
+  clave: textoCorto(60),
+  nombre: textoCorto(120),
+  familia: z.enum(FAMILIAS_V3).optional(),
+  unidad: z.enum(['kg', 'und']).optional(),
+  valor: z.number().positive().max(100).optional(),
+  activo: z.boolean().default(true),
+});
+export const costoProduccionSchema = z.object({
+  id: uuidV7Schema,
+  familia: z.enum(FAMILIAS_V3),
+  clase: textoCorto(60),
+  costo_kg: z.number().min(0).max(1_000_000),
+  vigente_desde: diaSchema,
+});
+
+export const diaQuerySchema = z.object({ fecha: diaSchema.optional() });

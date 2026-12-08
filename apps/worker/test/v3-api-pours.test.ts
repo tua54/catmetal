@@ -1,0 +1,256 @@
+// v3 · V2/V3/V3b (ADR 0051, 0054–0057): colada por la API real sobre la D1 local. Carga por catálogo,
+// numeración del día, idempotencia, cierre, decisiones del coordinador (aprobar, reproceso, rechazo,
+// recuperar), costo vigente y permisos.
+import { uuidv7 } from '@catmetal/shared';
+import { env } from 'cloudflare:workers';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { api, esperarError } from './fase2-helpers';
+import { type Actores, crearActores, nuevoProducto } from './v2-helpers';
+
+let a: Actores;
+let producto: { id: string; codigo: string };
+
+async function clasificar(id: string, familia3: string, clase: string): Promise<void> {
+  await env.DB.prepare(
+    'UPDATE products SET familia3 = ?, clase = ?, version = version + 1 WHERE id = ?',
+  )
+    .bind(familia3, clase, id)
+    .run();
+}
+
+function cuerpo(extra: Record<string, unknown> = {}, renglones?: unknown[]) {
+  return {
+    id: uuidv7(),
+    client_created_at: new Date().toISOString(),
+    cuba: 'hierro_300',
+    familia: 'gris',
+    clase: 'cl20',
+    sinterizacion: false,
+    cargas: [
+      { tipo: 'material', clave: 'chatarra_hr', cantidad: 200, unidad: 'kg' },
+      { tipo: 'material', clave: 'retorno', cantidad: 100, unidad: 'kg' },
+      { tipo: 'consumible', clave: 'termocuplas', cantidad: 2, unidad: 'und' },
+    ],
+    renglones: renglones ?? [{ id: uuidv7(), product_id: producto.id, buenas: 10, malas: 2 }],
+    ...extra,
+  };
+}
+
+beforeAll(async () => {
+  a = await crearActores();
+  producto = await nuevoProducto(a, { material: 'GRIS', peso_kg: 5 });
+  await clasificar(producto.id, 'gris', 'cl20');
+  await env.DB.prepare(
+    `INSERT INTO cost_catalog (id, familia, clase, costo_kg, vigente_desde, creado_por, created_at)
+     VALUES (?, 'gris', 'cl20', 4, '2020-01-01', ?, ?)`,
+  )
+    .bind(uuidv7(), a.admin.usuario.id, new Date().toISOString())
+    .run();
+});
+
+describe('registrar una colada', () => {
+  it('201 con número del día, campaña, bruto y eficiencias; el reintento responde 200', async () => {
+    const c = cuerpo();
+    const r = await api('/pours', { token: a.supervisor.token, body: c });
+    expect(r.status).toBe(201);
+    const { pour, ya_registrada } = await r.json<{
+      pour: Record<string, unknown>;
+      ya_registrada: boolean;
+    }>();
+    expect(ya_registrada).toBe(false);
+    expect(pour).toMatchObject({
+      bruto_kg: 300,
+      estado: 'abierta',
+      aprobacion: 'pendiente',
+      neto_bueno_kg: 50,
+      neto_malo_kg: 10,
+    });
+    expect(pour.eficiencia_buenas_pct).toBeCloseTo(16.67, 1);
+    expect(typeof pour.identificador).toBe('string');
+    const otra = await api('/pours', { token: a.supervisor.token, body: c });
+    expect(otra.status).toBe(200);
+    const segunda = await api('/pours', { token: a.supervisor.token, body: cuerpo() });
+    const n1 = pour.numero as number;
+    expect((await segunda.json<{ pour: { numero: number } }>()).pour.numero).toBe(n1 + 1);
+  });
+
+  it('la clase debe ser de la familia y las cargas de la familia', async () => {
+    await esperarError(
+      await api('/pours', { token: a.supervisor.token, body: cuerpo({ clase: 'ferritico' }) }),
+      422,
+      'CLASE_NO_ES_DE_FAMILIA',
+    );
+    await esperarError(
+      await api('/pours', {
+        token: a.supervisor.token,
+        body: cuerpo({
+          cargas: [{ tipo: 'material', clave: 'ferrocromo_ac', cantidad: 10, unidad: 'kg' }],
+        }),
+      }),
+      422,
+      'CARGA_NO_VALIDA',
+    );
+  });
+
+  it('solo el supervisor registra', async () => {
+    await esperarError(
+      await api('/pours', { token: a.coordinador.token, body: cuerpo() }),
+      403,
+      'PERMISO_DENEGADO',
+    );
+    await esperarError(
+      await api('/pours', { token: a.admin.token, body: cuerpo() }),
+      403,
+      'PERMISO_DENEGADO',
+    );
+  });
+});
+
+describe('cierre y decisiones del coordinador', () => {
+  async function coladaCerrada(buenas = 10) {
+    const renglon = uuidv7();
+    const c = cuerpo({}, [{ id: renglon, product_id: producto.id, buenas, malas: 0 }]);
+    expect((await api('/pours', { token: a.supervisor.token, body: c })).status).toBe(201);
+    return { id: c.id, renglon };
+  }
+  const decidir = (id: string, decisiones: unknown[], token = a.coordinador.token) =>
+    api(`/pours/${id}/decisions`, { token, body: { decisiones } });
+
+  it('nada se decide con la colada abierta; cerrada y aprobada queda disponible', async () => {
+    const { id, renglon } = await coladaCerrada();
+    await esperarError(
+      await decidir(id, [{ id: uuidv7(), item_id: renglon, tipo: 'aprobar', piezas: 10 }]),
+      422,
+      'COLADA_NO_CERRADA',
+    );
+    expect((await api(`/pours/${id}/close`, { token: a.supervisor.token, body: {} })).status).toBe(
+      200,
+    );
+    await esperarError(
+      await decidir(
+        id,
+        [{ id: uuidv7(), item_id: renglon, tipo: 'aprobar', piezas: 10 }],
+        a.supervisor.token,
+      ),
+      403,
+      'PERMISO_DENEGADO',
+    );
+    const r = await decidir(id, [{ id: uuidv7(), item_id: renglon, tipo: 'aprobar', piezas: 10 }]);
+    expect(r.status).toBe(200);
+    const p = await r.json<{
+      aprobacion: string;
+      renglones: { aprobadas: number; pendientes: number }[];
+    }>();
+    expect(p.aprobacion).toBe('aprobada');
+    expect(p.renglones[0]).toMatchObject({ aprobadas: 10, pendientes: 0 });
+  });
+
+  it('reproceso con costo vigente, recuperación parcial, paso a rechazo y rechazo definitivo', async () => {
+    const { id, renglon } = await coladaCerrada(10);
+    await api(`/pours/${id}/close`, { token: a.supervisor.token, body: {} });
+    const sin = await decidir(id, [
+      { id: uuidv7(), item_id: renglon, tipo: 'reproceso', piezas: 4 },
+    ]);
+    await esperarError(sin, 400, 'VALIDACION');
+    const d1 = await decidir(id, [
+      { id: uuidv7(), item_id: renglon, tipo: 'aprobar', piezas: 3 },
+      { id: uuidv7(), item_id: renglon, tipo: 'reproceso', piezas: 4, motivo: 'rebaba' },
+      { id: uuidv7(), item_id: renglon, tipo: 'rechazo', piezas: 3, motivo: 'poros' },
+    ]);
+    expect(d1.status).toBe(200);
+    const costo = await env.DB.prepare(
+      "SELECT costo_kg FROM pour_decisions WHERE item_id = ? AND tipo = 'reproceso'",
+    )
+      .bind(renglon)
+      .first<{ costo_kg: number }>();
+    expect(costo?.costo_kg).toBe(4);
+    const p1 = await d1.json<{
+      aprobacion: string;
+      renglones: Record<string, number>[];
+      eficiencia_buenas_pct: number;
+    }>();
+    expect(p1.aprobacion).toBe('aprobada');
+    expect(p1.renglones[0]).toMatchObject({ en_reproceso: 4, rechazadas: 3, aprobadas: 3 });
+    // El rechazo resta del neto bueno: (10 - 3) × 5 = 35 kg sobre 300 kg de bruto.
+    expect(p1.eficiencia_buenas_pct).toBeCloseTo(11.67, 1);
+    const d2 = await decidir(id, [
+      { id: uuidv7(), item_id: renglon, tipo: 'recuperar', piezas: 1 },
+      {
+        id: uuidv7(),
+        item_id: renglon,
+        tipo: 'reproceso_a_rechazo',
+        piezas: 3,
+        motivo: 'no recuperable',
+      },
+    ]);
+    expect(d2.status).toBe(200);
+    expect((await d2.json<{ renglones: Record<string, number>[] }>()).renglones[0]).toMatchObject({
+      en_reproceso: 0,
+      aprobadas: 4,
+      rechazadas: 6,
+    });
+    await esperarError(
+      await decidir(id, [{ id: uuidv7(), item_id: renglon, tipo: 'recuperar', piezas: 1 }]),
+      422,
+      'PIEZAS_EN_REPROCESO_INSUFICIENTES',
+    );
+    // Una decisión es inmutable (el rechazo es definitivo): ni UPDATE ni DELETE.
+    await expect(
+      env.DB.prepare('UPDATE pour_decisions SET piezas = 1 WHERE item_id = ?').bind(renglon).run(),
+    ).rejects.toThrow();
+    await expect(
+      env.DB.prepare('DELETE FROM pour_decisions WHERE item_id = ?').bind(renglon).run(),
+    ).rejects.toThrow();
+  });
+
+  it('no se decide más de lo pendiente', async () => {
+    const { id, renglon } = await coladaCerrada(5);
+    await api(`/pours/${id}/close`, { token: a.supervisor.token, body: {} });
+    await esperarError(
+      await decidir(id, [{ id: uuidv7(), item_id: renglon, tipo: 'aprobar', piezas: 6 }]),
+      422,
+      'PIEZAS_PENDIENTES_INSUFICIENTES',
+    );
+  });
+
+  it('devolver por error de datos: el supervisor corrige y cierra de nuevo; no si ya hay decisiones', async () => {
+    const { id, renglon } = await coladaCerrada(5);
+    await api(`/pours/${id}/close`, { token: a.supervisor.token, body: {} });
+    const dev = await api(`/pours/${id}/return`, {
+      token: a.coordinador.token,
+      body: { motivo: 'cantidad mal digitada' },
+    });
+    expect(dev.status).toBe(200);
+    expect(await dev.json()).toMatchObject({ estado: 'abierta', aprobacion: 'devuelta' });
+    const ed = await api(`/pours/${id}/items`, {
+      token: a.supervisor.token,
+      method: 'PUT',
+      body: { renglones: [{ id: renglon, product_id: producto.id, buenas: 4, malas: 1 }] },
+    });
+    expect(ed.status).toBe(200);
+    await api(`/pours/${id}/close`, { token: a.supervisor.token, body: {} });
+    await decidir(id, [{ id: uuidv7(), item_id: renglon, tipo: 'aprobar', piezas: 1 }]);
+    await esperarError(
+      await api(`/pours/${id}/return`, {
+        token: a.coordinador.token,
+        body: { motivo: 'otra vez' },
+      }),
+      409,
+      'COLADA_YA_APROBADA',
+    );
+  });
+
+  it('cerrada es solo lectura: no se editan los renglones', async () => {
+    const { id, renglon } = await coladaCerrada(5);
+    await api(`/pours/${id}/close`, { token: a.supervisor.token, body: {} });
+    await esperarError(
+      await api(`/pours/${id}/items`, {
+        token: a.supervisor.token,
+        method: 'PUT',
+        body: { renglones: [{ id: renglon, product_id: producto.id, buenas: 9, malas: 0 }] },
+      }),
+      409,
+      'COLADA_CERRADA',
+    );
+  });
+});

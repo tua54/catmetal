@@ -3,16 +3,26 @@ import {
   brutoEstimado,
   cascada,
   costoPorKg,
-  diaBogota,
   diasEntre,
   eficienciasColada,
   repartoPorClase,
   semaforoEntrega,
   type LineaParaCascada,
 } from './coladas-v3';
+import { diaBogota } from './formato';
 
-const L = (id: string, prioridad: number, fecha: string, creada: string, pedidas: number): LineaParaCascada => ({
-  id, prioridad, fecha_entrega: fecha, created_at: creada, pedidas,
+const L = (
+  id: string,
+  prioridad: number,
+  fecha: string,
+  creada: string,
+  pedidas: number,
+): LineaParaCascada => ({
+  id,
+  prioridad,
+  fecha_entrega: fecha,
+  created_at: creada,
+  pedidas,
 });
 
 describe('cascada (ADR 0052)', () => {

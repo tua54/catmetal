@@ -42,7 +42,8 @@ export const CATALOGOS_DE_MIGRACION = ['route_steps'];
  * Tablas con filas que siembran las migraciones (0002: configuración; 0011: el tipo de novedad de
  * sistema): se importan con un upsert, que reemplaza la semilla por la fila del backup.
  */
-const SEMBRADAS_POR_MIGRACION = ['settings', 'incident_types'];
+const SEMBRADAS_POR_MIGRACION = ['settings', 'incident_types', 'catalog_items', 'stage_switches'];
+const CATALOGOS_SEMBRADOS_SIN_AUDITORIA = ['catalog_items', 'stage_switches'];
 /** Id del tipo de novedad de sistema que siembra la migración 0011. */
 const ID_TIPO_NOVEDAD_SISTEMA = '019a3000-0011-7000-8000-000000000001';
 
@@ -216,6 +217,8 @@ export const TABLAS = {
       'peso_kg',
       'ruta_habitual',
       'familia',
+      'familia3',
+      'clase',
       'activo',
       'version',
       'creado_por',
@@ -331,6 +334,193 @@ export const TABLAS = {
     pk: ['id'],
     columnas: ['id', 'heat_id', 'order_id', 'piezas', 'correccion_id', ...M],
     booleanas: [],
+  },
+  // v3 (ADR 0051): colada, requerimiento, devoluciones y catálogos (auditoría por fila).
+  po_assignments: {
+    clase: 'revertible',
+    pk: ['id'],
+    columnas: [
+      'id',
+      'purchase_order_line_id',
+      'product_id',
+      'cantidad',
+      'reposicion',
+      'asignada_por',
+      'created_at',
+    ],
+    booleanas: ['reposicion'],
+  },
+  req_lines: {
+    clase: 'revertible',
+    pk: ['id'],
+    columnas: [
+      'id',
+      'codigo',
+      'interno',
+      'prioridad',
+      'cliente',
+      'product_id',
+      'unidades',
+      'fecha_entrega',
+      'observacion',
+      'estado',
+      'tipo',
+      'purchase_order_id',
+      'purchase_order_line_id',
+      'return_id',
+      'lote_id',
+      'lote_at',
+      'lote_por',
+      'anulada_motivo',
+      'creada_por',
+      'version',
+      'created_at',
+      'updated_at',
+    ],
+    booleanas: [],
+  },
+  customer_returns: {
+    clase: 'revertible',
+    pk: ['id'],
+    columnas: [
+      'id',
+      'purchase_order_id',
+      'product_id',
+      'cantidad',
+      'motivo',
+      'fecha',
+      'evidencia_key',
+      'estado',
+      'anulada_motivo',
+      'creada_por',
+      'version',
+      'created_at',
+      'updated_at',
+    ],
+    booleanas: [],
+  },
+  print_batches: {
+    clase: 'revertible',
+    pk: ['id'],
+    columnas: ['id', 'numero', 'formato', 'creado_por', 'cantidad', 'created_at'],
+    booleanas: [],
+  },
+  pour_decisions: {
+    clase: 'revertible',
+    pk: ['id'],
+    columnas: [
+      'id',
+      'item_id',
+      'tipo',
+      'piezas',
+      'motivo',
+      'costo_kg',
+      'decidida_por',
+      'created_at',
+    ],
+    booleanas: [],
+  },
+  pour_corrections: {
+    clase: 'revertible',
+    pk: ['id'],
+    columnas: [
+      'id',
+      'pour_id',
+      'solicitada_por',
+      'motivo',
+      'antes_json',
+      'despues_json',
+      'estado',
+      'decidida_por',
+      'decidida_at',
+      'motivo_decision',
+      'created_at',
+      'updated_at',
+    ],
+    booleanas: [],
+  },
+  pour_items: {
+    clase: 'revertible',
+    pk: ['id'],
+    columnas: [
+      'id',
+      'pour_id',
+      'product_id',
+      'buenas',
+      'malas',
+      'peso_kg',
+      'clase_producto',
+      'correccion_id',
+      'created_at',
+      'updated_at',
+    ],
+    booleanas: [],
+  },
+  pour_charges: {
+    clase: 'revertible',
+    pk: ['id'],
+    columnas: ['id', 'pour_id', 'tipo', 'clave', 'nombre', 'cantidad', 'unidad', 'created_at'],
+    booleanas: [],
+  },
+  pours: {
+    clase: 'revertible',
+    pk: ['id'],
+    columnas: [
+      'id',
+      'fecha',
+      'numero',
+      'cuba',
+      'familia',
+      'clase',
+      'sinterizacion',
+      'campana',
+      'estado',
+      'aprobacion',
+      'observacion',
+      'motivo_devolucion',
+      'registrada_por',
+      'cerrada_at',
+      'cerrada_por',
+      'aprobada_por',
+      'aprobada_at',
+      'correccion_pendiente',
+      'client_created_at',
+      'server_received_at',
+      'version',
+      'created_at',
+      'updated_at',
+    ],
+    booleanas: ['sinterizacion', 'correccion_pendiente'],
+  },
+  catalog_items: {
+    clase: 'revertible',
+    pk: ['id'],
+    columnas: [
+      'id',
+      'tipo',
+      'clave',
+      'nombre',
+      'familia',
+      'unidad',
+      'valor',
+      'orden',
+      'activo',
+      'created_at',
+      'updated_at',
+    ],
+    booleanas: ['activo'],
+  },
+  cost_catalog: {
+    clase: 'revertible',
+    pk: ['id'],
+    columnas: ['id', 'familia', 'clase', 'costo_kg', 'vigente_desde', 'creado_por', 'created_at'],
+    booleanas: [],
+  },
+  stage_switches: {
+    clase: 'revertible',
+    pk: ['etapa'],
+    columnas: ['etapa', 'activa', 'updated_by', 'updated_at'],
+    booleanas: ['activa'],
   },
   stage_incidents: {
     clase: 'revertible',
@@ -527,6 +717,18 @@ export const ORDEN_IMPORTACION = [
   'purchase_orders',
   'purchase_order_lines',
   'po_allocations',
+  'catalog_items',
+  'cost_catalog',
+  'stage_switches',
+  'print_batches',
+  'pours',
+  'pour_charges',
+  'pour_items',
+  'pour_decisions',
+  'pour_corrections',
+  'customer_returns',
+  'req_lines',
+  'po_assignments',
   'import_batches',
   'import_rows',
   'sync_mutations',
@@ -1046,6 +1248,11 @@ export async function restaurarEnStreaming(entrada) {
         }
         continue;
       }
+      if (!pre && post.length === 0 && CATALOGOS_SEMBRADOS_SIN_AUDITORIA.includes(tabla)) {
+        // v3: las filas que siembra la migración 0017 no tienen auditoría hasta que alguien las edita.
+        await conservar(fila);
+        continue;
+      }
       if (!pre) {
         informe.sin_auditoria_total += 1;
         if (sinAuditoria.length < MAX_LISTA_SIN_AUDITORIA) {
@@ -1355,7 +1562,9 @@ function sqlVerificacion(C, triggers, informe) {
 WHERE c.estado <> v.decision`,
   });
   // Una consulta por tabla: D1 admite como mucho 5 términos en un SELECT compuesto (UNION ALL).
-  for (const tabla of TABLAS_AUDITADAS) {
+  for (const tabla of TABLAS_AUDITADAS.filter(
+    (t) => !CATALOGOS_SEMBRADOS_SIN_AUDITORIA.includes(t),
+  )) {
     const clave = expresionClave(tabla);
     const propias = aceptadas.filter((a) => a.tabla === tabla).map((a) => literal(a.clave));
     const excepcion = propias.length > 0 ? ` AND ${clave} NOT IN (${propias.join(', ')})` : '';

@@ -10,17 +10,6 @@ export const UMBRAL_ROJO_DIAS = 5;
 export const EFICIENCIA_DEFECTO_PCT = 75;
 
 const MS_DIA = 86_400_000;
-const DESFASE_BOGOTA_MS = 5 * 3_600_000; // UTC-5, sin horario de verano.
-
-/** Día calendario (AAAA-MM-DD) en hora de Bogotá de un instante ISO en UTC. */
-export function diaBogota(iso: string): string {
-  const t = Date.parse(iso);
-  if (Number.isNaN(t)) {
-    throw new RangeError('instante inválido');
-  }
-  return new Date(t - DESFASE_BOGOTA_MS).toISOString().slice(0, 10);
-}
-
 /** Días enteros desde `desde` hasta `hasta` (AAAA-MM-DD). Negativo si `hasta` es anterior. */
 export function diasEntre(desde: string, hasta: string): number {
   return Math.round((Date.parse(`${hasta}T00:00:00Z`) - Date.parse(`${desde}T00:00:00Z`)) / MS_DIA);
@@ -87,7 +76,8 @@ export function eficienciasColada(
   netoBuenoKg: number,
   netoMaloKg: number,
 ): EficienciasColada {
-  const pct = (n: number): number | null => (brutoKg > 0 ? redondear((n / brutoKg) * 100, 2) : null);
+  const pct = (n: number): number | null =>
+    brutoKg > 0 ? redondear((n / brutoKg) * 100, 2) : null;
   return {
     bruto_kg: redondear(brutoKg, 3),
     neto_bueno_kg: redondear(netoBuenoKg, 3),

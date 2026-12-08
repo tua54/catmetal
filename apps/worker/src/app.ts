@@ -15,6 +15,7 @@ import { crearRutasAuditoria } from './rutas/auditoria';
 import { crearRutasAuth } from './rutas/auth';
 import { crearRutasConsumos } from './rutas/consumos';
 import { crearRutasColadas } from './rutas/coladas';
+import { crearRutasPours } from './rutas/pours';
 import { crearRutasCorrecciones } from './rutas/correcciones';
 import { crearRutasEvidencias } from './rutas/evidencias';
 import { crearRutasFotosNovedadEtapa } from './rutas/fotos-novedad-etapa';
@@ -63,6 +64,8 @@ function crearApi(): Hono<AppEnv> {
   api.route('/indicators', crearRutasIndicadores());
   // v2.2: coladas (las registra el supervisor) e informes de eficiencia y rechazos (solo el admin).
   api.route('/heats', crearRutasColadas());
+  // v3: la colada como centro (ADR 0051).
+  api.route('/pours', crearRutasPours());
   api.route('/analytics', crearRutasInformes());
   api.route('/incident-types', crearRutasTiposNovedad());
   api.route('/settings', crearRutasSettings());

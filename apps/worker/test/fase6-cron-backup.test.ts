@@ -130,6 +130,19 @@ describe('tablas del backup', () => {
   // Sessions API o réplicas de lectura de D1, hay que revisar la ADR 0021 (P5).
   it('exporta hijos antes que padres y audit_log al final (ADR 0014 y 0021)', () => {
     expect(TABLAS_BACKUP.map((t) => t.nombre)).toEqual([
+      // v3 (ADR 0051): colada, requerimiento, devoluciones y catálogos.
+      'po_assignments',
+      'req_lines',
+      'customer_returns',
+      'print_batches',
+      'pour_decisions',
+      'pour_corrections',
+      'pour_items',
+      'pour_charges',
+      'pours',
+      'catalog_items',
+      'cost_catalog',
+      'stage_switches',
       // v2 (ADR 0030), hijos antes que padres.
       'import_rows',
       'import_batches',
