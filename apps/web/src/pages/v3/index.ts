@@ -6,3 +6,5 @@ export { InformeV3Page } from './InformeV3Page';
 export { RequerimientoPage } from './RequerimientoPage';
 export { ClasificarProductosPage } from './ClasificarProductosPage';
 export { DevolucionesPage } from './DevolucionesPage';
+export { ColadasPage } from './ColadasPage';
+export { CorreccionesColadasPage } from './CorreccionesColadasPage';

@@ -15,6 +15,8 @@ const SECCIONES = [
   { ruta: '/coordinador/devoluciones', texto: 'Devoluciones', exacta: false },
   // v2.2 (ADR 0049): informes de eficiencia, rechazos y coladas, solo del administrador.
   { ruta: '/admin/informes', texto: 'Informes', exacta: false },
+  { ruta: '/coordinador/correcciones-coladas', texto: 'Correcciones de coladas', exacta: false },
+  { ruta: '/coordinador/coladas-cerradas', texto: 'Coladas cerradas', exacta: false },
   { ruta: '/coordinador/informes-v3', texto: 'Informes de coladas', exacta: false },
 ] as const;
 

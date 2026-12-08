@@ -151,6 +151,16 @@ export function crearRutas({ diseno }: OpcionesRutas): RouteObject[] {
                               }),
                             },
                             {
+                              path: 'coladas/cerradas',
+                              handle: {
+                                titulo: 'Coladas cerradas',
+                                subtitulo: 'Supervisor · La colada',
+                              } satisfies HandleRuta,
+                              lazy: async () => ({
+                                Component: (await import('../pages/v3')).ColadasPage,
+                              }),
+                            },
+                            {
                               path: 'pendientes',
                               handle: {
                                 titulo: 'Pendientes por producir',
@@ -402,6 +412,27 @@ export function crearRutas({ diseno }: OpcionesRutas): RouteObject[] {
                             {
                               element: <RequierePermiso permiso="indicadores.ver" />,
                               children: [
+                                {
+                                  path: 'coladas-cerradas',
+                                  handle: {
+                                    titulo: 'Coladas cerradas',
+                                    subtitulo: 'Administración · La colada',
+                                  } satisfies HandleRuta,
+                                  lazy: async () => ({
+                                    Component: (await import('../pages/v3')).ColadasPage,
+                                  }),
+                                },
+                                {
+                                  path: 'correcciones-coladas',
+                                  handle: {
+                                    titulo: 'Correcciones de coladas',
+                                    subtitulo: 'Administración · La colada',
+                                  } satisfies HandleRuta,
+                                  lazy: async () => ({
+                                    Component: (await import('../pages/v3'))
+                                      .CorreccionesColadasPage,
+                                  }),
+                                },
                                 {
                                   path: 'informes-v3',
                                   handle: {

@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-return, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-argument -- las respuestas JSON de la API se leen sin tipar en esta prueba de contrato */
+/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-return -- las respuestas JSON de la API se leen sin tipar en esta prueba de contrato */
 // v3.1 · D2 (ADR 0063): pantalla de devoluciones del coordinador — lo disponible por producto, estado de
 // reposición, evidencia opcional (foto o PDF) y permisos.
 import { uuidv7 } from '@catmetal/shared';

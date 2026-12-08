@@ -1,4 +1,5 @@
 // Llamadas REST de la v3 (la colada como centro). Contrato: apps/worker/src/rutas/{pours,v3}.ts.
+import { uuidv7 } from '@catmetal/shared';
 import { clienteApi, type ClienteApi } from '../../auth';
 
 export interface ItemCatalogo {
@@ -95,6 +96,22 @@ export interface IndicadorDevoluciones {
   reposiciones_cumplidas: number;
   costo_reposicion_no_cobrable: number;
 }
+export interface RenglonCorreccion {
+  id: string;
+  product_id: string;
+  buenas: number;
+  malas: number;
+}
+export interface CorreccionPour {
+  id: string;
+  pour_id: string;
+  motivo: string;
+  estado: string;
+  solicitada_por: string;
+  antes: RenglonCorreccion[];
+  despues: RenglonCorreccion[];
+  created_at: string;
+}
 export interface RenglonPour {
   id: string;
   product_id: string;
@@ -105,6 +122,8 @@ export interface RenglonPour {
 }
 export interface PourDetalle {
   id: string;
+  identificador?: string;
+  correccion_pendiente?: number;
   fecha: string;
   numero: number;
   cuba: string;
@@ -143,6 +162,15 @@ export function crearApiV3(api: ClienteApi = clienteApi) {
       api.peticion(`/returns/${id}/evidence`, { metodo: 'PUT', binario: { datos, tipo } }),
     indicadorDevoluciones: (desde: string, hasta: string) =>
       get<IndicadorDevoluciones>(`/reports/returns?desde=${desde}&hasta=${hasta}`),
+    poursCerradas: () => get<PourDetalle[]>('/pours?estado=cerrada'),
+    correccionesPendientes: () => get<CorreccionPour[]>('/pours/corrections/list'),
+    solicitarCorreccion: (pourId: string, motivo: string, renglones: RenglonCorreccion[]) =>
+      enviar(`/pours/${pourId}/corrections`, { id: uuidv7(), motivo, renglones }),
+    decidirCorreccion: (pourId: string, aprobar: boolean, motivo?: string) =>
+      enviar(`/pours/${pourId}/corrections/decide`, {
+        aprobar,
+        ...(motivo ? { motivo } : {}),
+      }),
     imprimir: (ids: string[]) => enviar('/req-lines/print', { ids }),
     pours: (aprobacion: string) => get<PourDetalle[]>(`/pours?aprobacion=${aprobacion}`),
     decidir: (id: string, decisiones: unknown[]) =>
