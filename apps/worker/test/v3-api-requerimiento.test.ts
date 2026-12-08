@@ -132,7 +132,7 @@ describe('consolidado', () => {
     expect(fs).toMatchObject({ pendientes: 3, semaforo: 'rojo' });
     expect(fs.lineas).toBeUndefined();
     expect(coord.find((f) => f.product_id === roja.id)!.lineas).toHaveLength(1);
-    expect(sup[0].fecha_mas_cercana <= sup[sup.length - 1].fecha_mas_cercana).toBe(true);
+    expect(sup[0]!.fecha_mas_cercana <= sup[sup.length - 1]!.fecha_mas_cercana).toBe(true);
   });
 });
 
