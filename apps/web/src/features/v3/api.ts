@@ -61,6 +61,40 @@ export interface ResultadoImportacion {
   confirmada: boolean;
   creadas: number;
 }
+export interface Devolucion {
+  id: string;
+  purchase_order_id: string;
+  numero_oc: string;
+  cliente: string;
+  product_id: string;
+  codigo: string;
+  cantidad: number;
+  motivo: string;
+  fecha: string;
+  estado: string;
+  anulada_motivo: string | null;
+  req_line_id: string | null;
+  req_codigo: string | null;
+  repuestas: number;
+  reposicion: 'pendiente' | 'parcial' | 'repuesta' | 'anulada';
+  tiene_evidencia: number;
+}
+export interface DisponibleDevolucion {
+  product_id: string;
+  codigo: string;
+  descripcion: string;
+  entregado: number;
+  devuelto: number;
+  disponible: number;
+}
+export interface IndicadorDevoluciones {
+  piezas_devueltas: number;
+  kg_devueltos: number;
+  pct_sobre_entregado: number | null;
+  reposiciones_pendientes: number;
+  reposiciones_cumplidas: number;
+  costo_reposicion_no_cobrable: number;
+}
 export interface RenglonPour {
   id: string;
   product_id: string;
@@ -99,6 +133,16 @@ export function crearApiV3(api: ClienteApi = clienteApi) {
       enviar<ResultadoImportacion>('/req-lines/import', { filas, confirmar }),
     consolidadoDiario: (fecha: string) =>
       get<import('../requerimiento/exportar').FilaDiaria[]>(`/daily-consolidated?fecha=${fecha}`),
+    devoluciones: () => get<Devolucion[]>('/returns'),
+    disponibles: (ordenCompraId: string) =>
+      get<DisponibleDevolucion[]>(`/returns/available?purchase_order_id=${ordenCompraId}`),
+    crearDevolucion: (cuerpo: unknown) =>
+      enviar<{ id: string; req_line_id: string; ya_registrada: boolean }>('/returns', cuerpo),
+    anularDevolucion: (id: string, motivo: string) => enviar(`/returns/${id}/cancel`, { motivo }),
+    subirEvidencia: (id: string, datos: ArrayBuffer, tipo: string) =>
+      api.peticion(`/returns/${id}/evidence`, { metodo: 'PUT', binario: { datos, tipo } }),
+    indicadorDevoluciones: (desde: string, hasta: string) =>
+      get<IndicadorDevoluciones>(`/reports/returns?desde=${desde}&hasta=${hasta}`),
     imprimir: (ids: string[]) => enviar('/req-lines/print', { ids }),
     pours: (aprobacion: string) => get<PourDetalle[]>(`/pours?aprobacion=${aprobacion}`),
     decidir: (id: string, decisiones: unknown[]) =>

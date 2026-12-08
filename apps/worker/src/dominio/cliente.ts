@@ -389,7 +389,11 @@ export interface FilaDevolucion {
   anulada_motivo: string | null;
   req_line_id: string | null;
   req_codigo: string | null;
+  /** Piezas ya repuestas al cliente (asignaciones de reposición de esa orden y producto). */
   repuestas: number;
+  /** pendiente | parcial | repuesta | anulada */
+  reposicion: 'pendiente' | 'parcial' | 'repuesta' | 'anulada';
+  tiene_evidencia: number;
 }
 
 export async function listarDevoluciones(db: D1Database): Promise<FilaDevolucion[]> {
@@ -398,10 +402,122 @@ export async function listarDevoluciones(db: D1Database): Promise<FilaDevolucion
       `SELECT r.id, r.purchase_order_id, po.numero AS numero_oc, po.cliente, r.product_id, p.codigo, r.cantidad,
          r.motivo, r.fecha, r.estado, r.anulada_motivo,
          (SELECT l.id FROM req_lines l WHERE l.return_id = r.id) AS req_line_id,
-         (SELECT l.codigo FROM req_lines l WHERE l.return_id = r.id) AS req_codigo, 0 AS repuestas
+         (SELECT l.codigo FROM req_lines l WHERE l.return_id = r.id) AS req_codigo,
+         (SELECT COALESCE(SUM(a.cantidad), 0) FROM po_assignments a JOIN purchase_order_lines pl ON pl.id = a.purchase_order_line_id
+           WHERE a.reposicion = 1 AND pl.purchase_order_id = r.purchase_order_id AND pl.product_id = r.product_id) AS repuestas,
+         CASE WHEN r.evidencia_key IS NULL THEN 0 ELSE 1 END AS tiene_evidencia
        FROM customer_returns r JOIN purchase_orders po ON po.id = r.purchase_order_id
        JOIN products p ON p.id = r.product_id ORDER BY r.created_at DESC, r.id LIMIT 500`,
     )
-    .all<FilaDevolucion>();
-  return results;
+    .all<Omit<FilaDevolucion, 'reposicion'>>();
+  return results.map((r) => ({
+    ...r,
+    reposicion:
+      r.estado === 'anulada'
+        ? 'anulada'
+        : r.repuestas <= 0
+          ? 'pendiente'
+          : r.repuestas >= r.cantidad
+            ? 'repuesta'
+            : 'parcial',
+  }));
+}
+
+export interface DisponibleDevolucion {
+  product_id: string;
+  codigo: string;
+  descripcion: string;
+  entregado: number;
+  devuelto: number;
+  disponible: number;
+}
+
+/** Por producto de una orden de compra: lo entregado, lo ya devuelto y lo que aún se puede devolver. */
+export async function disponiblesParaDevolver(
+  db: D1Database,
+  purchaseOrderId: string,
+): Promise<DisponibleDevolucion[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT p.id AS product_id, p.codigo, p.descripcion,
+         COALESCE((SELECT SUM(a.cantidad) FROM po_assignments a JOIN purchase_order_lines l ON l.id = a.purchase_order_line_id
+           WHERE l.purchase_order_id = ?1 AND l.product_id = p.id AND a.reposicion = 0), 0) AS entregado,
+         COALESCE((SELECT SUM(r.cantidad) FROM customer_returns r
+           WHERE r.purchase_order_id = ?1 AND r.product_id = p.id AND r.estado = 'registrada'), 0) AS devuelto
+       FROM products p WHERE p.id IN (SELECT product_id FROM purchase_order_lines WHERE purchase_order_id = ?1)
+       ORDER BY p.codigo`,
+    )
+    .bind(purchaseOrderId)
+    .all<{
+      product_id: string;
+      codigo: string;
+      descripcion: string;
+      entregado: number;
+      devuelto: number;
+    }>();
+  return results.map((r) => ({ ...r, disponible: Math.max(0, r.entregado - r.devuelto) }));
+}
+
+const FIRMAS: readonly { mime: string; firma: readonly number[] }[] = [
+  { mime: 'image/jpeg', firma: [0xff, 0xd8, 0xff] },
+  { mime: 'image/png', firma: [0x89, 0x50, 0x4e, 0x47] },
+  { mime: 'application/pdf', firma: [0x25, 0x50, 0x44, 0x46, 0x2d] },
+];
+
+/** Tipo permitido de la evidencia de una devolución (foto o PDF), verificado por sus primeros bytes. */
+export function tipoEvidenciaDevolucion(bytes: Uint8Array, declarado: string | null): string {
+  const f = FIRMAS.find((x) => x.mime === declarado);
+  if (f === undefined || !f.firma.every((b, i) => bytes[i] === b)) {
+    throw new ErrorApi('EVIDENCIA_TIPO_INVALIDO', { mime_declarado: declarado ?? '' });
+  }
+  return f.mime;
+}
+
+/** Guarda la clave de la evidencia (una sola vez) con su auditoría. */
+export async function planEvidenciaDevolucion(
+  ctx: Contexto,
+  id: string,
+  clave: string,
+): Promise<PlanDeEscritura<null>> {
+  if (!tienePermiso(ctx.actor.rol, 'ordenes_compra.gestionar')) {
+    throw new ErrorApi('PERMISO_DENEGADO');
+  }
+  const d = await ctx.db
+    .prepare('SELECT estado, evidencia_key, version FROM customer_returns WHERE id = ?')
+    .bind(id)
+    .first<{ estado: string; evidencia_key: string | null; version: number }>();
+  if (d === null) {
+    throw new ErrorApi('NO_ENCONTRADO');
+  }
+  if (d.evidencia_key !== null) {
+    throw new ErrorApi('EVIDENCIA_YA_SUBIDA');
+  }
+  const marca = nuevaMarca();
+  return {
+    sentencias: [
+      ctx.db
+        .prepare(
+          `UPDATE customer_returns SET evidencia_key = ?, version = version + 1, updated_at = ?, escritura_id = ?
+           WHERE id = ? AND evidencia_key IS NULL AND version = ?`,
+        )
+        .bind(clave, ctx.ahora, marca, id, d.version),
+      sentenciaAuditoriaCondicional(
+        ctx.db,
+        {
+          entidad: 'customer_returns',
+          entidad_id: id,
+          accion: 'devolucion.evidencia',
+          actor_id: ctx.actor.id,
+          device_id: ctx.deviceId,
+          antes: { evidencia_key: null, version: d.version },
+          despues: { evidencia_key: clave, version: d.version + 1, updated_at: ctx.ahora },
+          server_at: ctx.ahora,
+          alerta_reloj: ctx.alertaReloj,
+        },
+        porMarca('customer_returns', { id }, marca),
+      ),
+    ],
+    principal: { indice: 0, cambiosEsperados: 1 },
+    respuesta: null,
+  };
 }

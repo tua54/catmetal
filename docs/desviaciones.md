@@ -63,3 +63,7 @@ Los requisitos v2 (`docs/referencia/v2/PROMPT-V2.md` §1) prevalecen sobre `docs
 ## v3.1 · D1 — Excel del requerimiento (ADR 0062)
 - Idempotencia de la importación por clave natural, no por índice único.
 - Consolidado diario: «malas» y «coladas» son del producto del día y se repiten en cada línea de ese producto; las buenas son las que la cascada asignó a la línea ese día.
+
+## v3.1 · D2 — devoluciones (ADR 0063)
+- Evidencia de la devolución: una sola vez; para reemplazarla hay que anular la devolución y registrar otra.
+- Filtros de la lista en el cliente (máximo 500 devoluciones).

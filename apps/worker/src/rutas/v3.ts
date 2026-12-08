@@ -11,6 +11,8 @@ import {
   crearDevolucionSchema,
   crearLineasSchema,
   consolidadoDiarioQuerySchema,
+  MAX_EVIDENCIA_BYTES,
+  uuidV7Schema,
   diaBogota,
   importarRequerimientoSchema,
   diaQuerySchema,
@@ -38,9 +40,14 @@ import {
   asignarCliente,
   crearDevolucion,
   inventario,
+  disponiblesParaDevolver,
   listarDevoluciones,
+  planEvidenciaDevolucion,
+  tipoEvidenciaDevolucion,
 } from '../dominio/cliente';
 import { contextoDesdeHono } from '../dominio/contexto';
+import { leerCuerpoLimitado, tipoDeContenido } from '../dominio/evidencias';
+import { ErrorApi } from '../errores';
 import { indicadorDelDia, indicadorDevoluciones, informeV3 } from '../dominio/informes-v3';
 import { consolidadoDiario, importarRequerimiento } from '../dominio/requerimiento-excel';
 import { flujoDeEtapas, registrarSalidaEtapa } from '../dominio/etapas-v3';
@@ -268,6 +275,64 @@ export function crearRutasV3(): Hono<AppEnv> {
   // Devoluciones.
   r.get('/returns', requierePermiso('ordenes_compra.ver'), async (c) =>
     c.json(await listarDevoluciones(c.env.DB)),
+  );
+  r.get(
+    '/returns/available',
+    requierePermiso('ordenes_compra.ver'),
+    validar('query', z.object({ purchase_order_id: uuidV7Schema })),
+    async (c) =>
+      c.json(await disponiblesParaDevolver(c.env.DB, c.req.valid('query').purchase_order_id)),
+  );
+  r.put(
+    '/returns/:id/evidence',
+    requierePermiso('ordenes_compra.gestionar'),
+    validar('param', idParamSchema),
+    async (c) => {
+      if (Number(c.req.header('Content-Length') ?? '0') > MAX_EVIDENCIA_BYTES) {
+        throw new ErrorApi('EVIDENCIA_DEMASIADO_GRANDE');
+      }
+      const ctx = contextoDesdeHono(c);
+      const { id } = c.req.valid('param');
+      const existe = await ctx.db
+        .prepare('SELECT 1 AS x FROM customer_returns WHERE id = ?')
+        .bind(id)
+        .first();
+      if (existe === null) {
+        throw new ErrorApi('NO_ENCONTRADO');
+      }
+      const bytes = await leerCuerpoLimitado(c.req.raw.body, MAX_EVIDENCIA_BYTES);
+      if (bytes === null) {
+        throw new ErrorApi('EVIDENCIA_DEMASIADO_GRANDE');
+      }
+      const mime = tipoEvidenciaDevolucion(bytes, tipoDeContenido(c.req.header('Content-Type')));
+      const clave = `devoluciones/${id}`;
+      const plan = await planEvidenciaDevolucion(ctx, id, clave);
+      await c.env.EVIDENCE.put(clave, bytes, { httpMetadata: { contentType: mime } });
+      await ejecutarPlan(ctx.db, plan);
+      return c.json({ ok: true });
+    },
+  );
+  r.get(
+    '/returns/:id/evidence',
+    requierePermiso('ordenes_compra.ver'),
+    validar('param', idParamSchema),
+    async (c) => {
+      const fila = await c.env.DB.prepare('SELECT evidencia_key FROM customer_returns WHERE id = ?')
+        .bind(c.req.valid('param').id)
+        .first<{ evidencia_key: string | null }>();
+      const objeto = fila?.evidencia_key ? await c.env.EVIDENCE.get(fila.evidencia_key) : null;
+      if (objeto === null) {
+        throw new ErrorApi('NO_ENCONTRADO');
+      }
+      return new Response(objeto.body, {
+        headers: {
+          'Content-Type': objeto.httpMetadata?.contentType ?? 'application/octet-stream',
+          'Content-Disposition': 'attachment; filename="evidencia-devolucion"',
+          'Cache-Control': 'private, no-store',
+          'X-Content-Type-Options': 'nosniff',
+        },
+      });
+    },
   );
   r.post(
     '/returns',

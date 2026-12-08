@@ -63,6 +63,12 @@ const SECCIONES: readonly Seccion[] = [
     prefijos: ['/coordinador/ordenes-compra'],
     permiso: 'ordenes_compra.ver',
   },
+  {
+    ruta: '/coordinador/devoluciones',
+    texto: 'Devoluciones',
+    prefijos: ['/coordinador/devoluciones'],
+    permiso: 'ordenes_compra.ver',
+  },
 ];
 
 // El módulo de consumo de materia prima está oculto salvo que se reactive (ADR 0044, A4).

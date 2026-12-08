@@ -12,6 +12,7 @@ const SECCIONES = [
   { ruta: '/admin/usuarios', texto: 'Usuarios', exacta: false },
   // Pantallas del coordinador que el admin ve en solo lectura: se enlazan, no se duplican.
   { ruta: '/coordinador/ordenes-compra', texto: 'Órdenes de compra', exacta: false },
+  { ruta: '/coordinador/devoluciones', texto: 'Devoluciones', exacta: false },
   // v2.2 (ADR 0049): informes de eficiencia, rechazos y coladas, solo del administrador.
   { ruta: '/admin/informes', texto: 'Informes', exacta: false },
   { ruta: '/coordinador/informes-v3', texto: 'Informes de coladas', exacta: false },

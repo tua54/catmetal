@@ -377,6 +377,16 @@ export function crearRutas({ diseno }: OpcionesRutas): RouteObject[] {
                                   }),
                                 },
                                 {
+                                  path: 'devoluciones',
+                                  handle: {
+                                    titulo: 'Devoluciones',
+                                    subtitulo: 'Coordinación de logística · Requiere conexión',
+                                  } satisfies HandleRuta,
+                                  lazy: async () => ({
+                                    Component: (await import('../pages/v3')).DevolucionesPage,
+                                  }),
+                                },
+                                {
                                   path: 'ordenes-compra/:id',
                                   handle: {
                                     titulo: 'Detalle de orden de compra',

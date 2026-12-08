@@ -1475,6 +1475,24 @@ export const FILAS: readonly FilaDeRuta[] = [
     [403, 200, 200],
   ),
   ...filasV3(
+    'GET',
+    '/returns/available',
+    'V3.1 devoluciones: lo disponible por producto lo ven coordinador y administrador (falta la orden → 400)',
+    [403, 400, 400],
+  ),
+  ...filasV3(
+    'PUT',
+    '/returns/:id/evidence',
+    'V3.1 devoluciones: sube la evidencia el coordinador (inexistente → 404)',
+    [403, 404, 403],
+  ),
+  ...filasV3(
+    'GET',
+    '/returns/:id/evidence',
+    'V3.1 devoluciones: descargan la evidencia coordinador y administrador (inexistente → 404)',
+    [403, 404, 404],
+  ),
+  ...filasV3(
     'POST',
     '/returns',
     'V3 devoluciones: las registra el coordinador',
