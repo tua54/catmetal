@@ -3,6 +3,10 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { Boton, Campo, Tarjeta, TextoCargando, useAvisos } from '../../components/ui';
 import { mensajeDeError } from '../../features/admin/errores';
+import { ConsolidadoDiario } from '../../features/requerimiento/ConsolidadoDiario';
+import { hojaOrdenes } from '../../features/requerimiento/exportar';
+import { ImportarRequerimiento } from '../../features/requerimiento/ImportarRequerimiento';
+import { descargarXlsx } from '../../features/requerimiento/xlsx-escribir';
 import { apiV3 } from '../../features/v3/api';
 
 /** Requerimiento de producción (V1): líneas con prioridad y fecha, cumplimiento por cascada e impresión. */
@@ -10,6 +14,8 @@ export function RequerimientoPage() {
   const avisos = useAvisos();
   const cliente = useQueryClient();
   const q = useQuery({ queryKey: ['v3', 'lineas'], queryFn: apiV3.lineas });
+  const [filtro, setFiltro] = useState('');
+  const visibles = (q.data ?? []).filter((l) => filtro === '' || l.estado === filtro);
   const [f, setF] = useState({
     cliente: '',
     product_id: '',
@@ -79,6 +85,8 @@ export function RequerimientoPage() {
           </div>
         </Tarjeta>
       </form>
+      <ImportarRequerimiento />
+      <ConsolidadoDiario />
       <Tarjeta titulo="Líneas">
         {q.isPending ? (
           <TextoCargando texto="Cargando…" />
@@ -86,6 +94,31 @@ export function RequerimientoPage() {
           <p className="text-base text-ink-700">No se pudo cargar. Se necesita conexión.</p>
         ) : (
           <>
+            <div className="mb-3 flex flex-wrap items-end gap-3">
+              <label className="text-base font-medium text-ink-950">
+                Estado
+                <select
+                  className="ml-2 rounded border border-ink-300 p-2"
+                  value={filtro}
+                  onChange={(e) => {
+                    setFiltro(e.target.value);
+                  }}
+                >
+                  <option value="">Todos</option>
+                  <option value="nueva">Nueva</option>
+                  <option value="activa">Activa</option>
+                  <option value="anulada">Anulada</option>
+                </select>
+              </label>
+              <Boton
+                variante="secundario"
+                onClick={() => {
+                  descargarXlsx('ordenes-de-produccion.xlsx', [hojaOrdenes(visibles)]);
+                }}
+              >
+                Descargar Excel
+              </Boton>
+            </div>
             <table className="w-full text-left text-base">
               <thead>
                 <tr>
@@ -95,11 +128,12 @@ export function RequerimientoPage() {
                   <th>Producto</th>
                   <th>Cumplidas</th>
                   <th>Entrega</th>
+                  <th>Semáforo</th>
                   <th>Estado</th>
                 </tr>
               </thead>
               <tbody>
-                {q.data.map((l) => (
+                {visibles.map((l) => (
                   <tr key={l.id}>
                     <td className="cifras">{l.codigo}</td>
                     <td className="cifras">{l.prioridad}</td>
@@ -109,6 +143,7 @@ export function RequerimientoPage() {
                       {formatearCantidad(l.cumplidas)} / {formatearCantidad(l.unidades)}
                     </td>
                     <td className="cifras">{l.fecha_entrega}</td>
+                    <td>{l.semaforo ?? ''}</td>
                     <td>{l.estado}</td>
                   </tr>
                 ))}

@@ -1329,6 +1329,19 @@ export const FILAS: readonly FilaDeRuta[] = [
   ),
   ...filasV3(
     'POST',
+    '/req-lines/import',
+    'V3.1 importación del requerimiento: la hace el coordinador',
+    [403, 400, 403],
+    {},
+  ),
+  ...filasV3(
+    'GET',
+    '/daily-consolidated',
+    'V3.1 consolidado diario: coordinador y administrador',
+    [403, 200, 200],
+  ),
+  ...filasV3(
+    'POST',
     '/req-lines/print',
     'V3 impresión sin duplicados: la pide el coordinador',
     [403, 400, 403],

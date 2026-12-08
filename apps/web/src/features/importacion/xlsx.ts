@@ -208,11 +208,8 @@ function leerFilasDeHoja(hoja: Document, cadenas: readonly string[]): FilaLeida[
   return filas.sort((a, b) => a.numero - b.numero);
 }
 
-/**
- * Lee las filas de productos de un archivo XLSX: la primera hoja del libro, con el encabezado
- * (CODIGO, CLIENTE, DESCRIPCION, MATERIAL, PESO) en las primeras 10 filas.
- */
-export async function leerFilasXlsx(archivo: EntradaArchivo): Promise<ResultadoLectura> {
+/** Lee la primera hoja de un XLSX como tabla genérica (con todos los límites de seguridad). */
+export async function leerTablaXlsx(archivo: EntradaArchivo): Promise<FilaLeida[]> {
   const datos = await bytesDe(archivo);
   const presupuesto = { restante: MAX_TOTAL_ZIP_DESCOMPRIMIDO_BYTES };
 
@@ -229,5 +226,13 @@ export async function leerFilasXlsx(archivo: EntradaArchivo): Promise<ResultadoL
 
   const hojas = extraer(datos, (nombre) => nombre === rutaHoja, presupuesto);
   const hoja = leerXml(hojas[rutaHoja], rutaHoja);
-  return filasDeTabla(leerFilasDeHoja(hoja, cadenas));
+  return leerFilasDeHoja(hoja, cadenas);
+}
+
+/**
+ * Lee las filas de productos de un archivo XLSX: la primera hoja del libro, con el encabezado
+ * (CODIGO, CLIENTE, DESCRIPCION, MATERIAL, PESO) en las primeras 10 filas.
+ */
+export async function leerFilasXlsx(archivo: EntradaArchivo): Promise<ResultadoLectura> {
+  return filasDeTabla(await leerTablaXlsx(archivo));
 }

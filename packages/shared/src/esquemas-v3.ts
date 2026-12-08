@@ -212,3 +212,22 @@ export const clasificarProductoSchema = z.object({
   familia: z.enum(['nodular', 'gris', 'aceros']),
   clase: z.string().trim().min(1).max(60),
 });
+
+/** Fila de la planilla del requerimiento leída en el navegador (el servidor revalida todo). */
+export const filaImportRequerimientoSchema = z.object({
+  numero_fila: z.number().int().min(1).max(100_000),
+  interno: z.string().max(200).nullable().optional(),
+  prioridad: z.union([z.string().max(20), z.number()]).nullable(),
+  cliente: z.string().max(300).nullable(),
+  codigo_producto: z.string().max(120).nullable(),
+  unidades: z.union([z.string().max(30), z.number()]).nullable(),
+  fecha_entrega: z.string().max(30).nullable(),
+  observacion: z.string().max(3000).nullable().optional(),
+});
+export type FilaImportRequerimiento = z.infer<typeof filaImportRequerimientoSchema>;
+export const MAX_FILAS_REQUERIMIENTO = 500;
+export const importarRequerimientoSchema = z.object({
+  filas: z.array(filaImportRequerimientoSchema).min(1).max(MAX_FILAS_REQUERIMIENTO),
+  confirmar: z.boolean(),
+});
+export const consolidadoDiarioQuerySchema = z.object({ fecha: diaSchema.optional() });

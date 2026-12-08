@@ -28,6 +28,14 @@ export interface FilaConsolidado {
 export interface LineaReq {
   id: string;
   codigo: string;
+  interno?: string | null;
+  producto_descripcion?: string;
+  familia?: string | null;
+  clase?: string | null;
+  peso_kg?: number | null;
+  peso_total_kg?: number;
+  pendientes?: number;
+  observacion?: string | null;
   prioridad: number;
   cliente: string;
   producto_codigo: string;
@@ -37,6 +45,21 @@ export interface LineaReq {
   estado: string;
   tipo: string;
   semaforo?: string;
+}
+export interface FilaVistaPrevia {
+  numero_fila: number;
+  estado: 'nueva' | 'duplicada' | 'error';
+  errores: string[];
+  codigo_producto: string | null;
+  cliente: string | null;
+  unidades: number | null;
+  fecha_entrega: string | null;
+}
+export interface ResultadoImportacion {
+  filas: FilaVistaPrevia[];
+  resumen: { nuevas: number; duplicadas: number; errores: number };
+  confirmada: boolean;
+  creadas: number;
 }
 export interface RenglonPour {
   id: string;
@@ -72,6 +95,10 @@ export function crearApiV3(api: ClienteApi = clienteApi) {
     consolidado: () => get<FilaConsolidado[]>('/consolidated'),
     lineas: () => get<LineaReq[]>('/req-lines'),
     crearLinea: (cuerpo: unknown) => enviar('/req-lines', cuerpo),
+    importarRequerimiento: (filas: unknown[], confirmar: boolean) =>
+      enviar<ResultadoImportacion>('/req-lines/import', { filas, confirmar }),
+    consolidadoDiario: (fecha: string) =>
+      get<import('../requerimiento/exportar').FilaDiaria[]>(`/daily-consolidated?fecha=${fecha}`),
     imprimir: (ids: string[]) => enviar('/req-lines/print', { ids }),
     pours: (aprobacion: string) => get<PourDetalle[]>(`/pours?aprobacion=${aprobacion}`),
     decidir: (id: string, decisiones: unknown[]) =>

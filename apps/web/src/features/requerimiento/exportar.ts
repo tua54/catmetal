@@ -1,0 +1,146 @@
+// Contenido de los Excel del requerimiento: lista de órdenes (con filtros y semáforo) y consolidado
+// diario (mismo formato de la planilla + código de orden + lo producido ese día).
+
+import type { HojaXlsx } from './xlsx-escribir';
+
+export interface LineaExportable {
+  codigo: string;
+  interno?: string | null;
+  prioridad: number;
+  cliente: string;
+  producto_codigo: string;
+  producto_descripcion?: string;
+  familia?: string | null;
+  clase?: string | null;
+  peso_kg?: number | null;
+  unidades: number;
+  peso_total_kg?: number;
+  cumplidas: number;
+  pendientes?: number;
+  fecha_entrega: string;
+  observacion?: string | null;
+  estado: string;
+  tipo?: string;
+  semaforo?: string;
+}
+
+export const SEMAFORO_TEXTO: Readonly<Record<string, string>> = {
+  rojo: 'Rojo (vencida o ≤ 5 días)',
+  amarillo: 'Amarillo',
+  verde: 'Verde (a tiempo)',
+};
+
+export function hojaOrdenes(lineas: readonly LineaExportable[]): HojaXlsx {
+  return {
+    nombre: 'Órdenes de producción',
+    filas: [
+      [
+        'Código OP',
+        'N° interno',
+        'Prioridad',
+        'Cliente',
+        'Código',
+        'Descripción',
+        'Familia',
+        'Clase',
+        'Peso unitario (kg)',
+        'Unidades',
+        'Peso total (kg)',
+        'Cumplidas',
+        'Pendientes',
+        'Fecha máxima de entrega',
+        'Semáforo',
+        'Estado',
+        'Observación',
+      ],
+      ...lineas.map((l) => [
+        l.codigo,
+        l.interno ?? null,
+        l.prioridad,
+        l.cliente,
+        l.producto_codigo,
+        l.producto_descripcion ?? null,
+        l.familia ?? null,
+        l.clase ?? null,
+        l.peso_kg ?? null,
+        l.unidades,
+        l.peso_total_kg ?? null,
+        l.cumplidas,
+        l.pendientes ?? Math.max(0, l.unidades - l.cumplidas),
+        l.fecha_entrega,
+        l.semaforo === undefined ? null : (SEMAFORO_TEXTO[l.semaforo] ?? l.semaforo),
+        l.estado,
+        l.observacion ?? null,
+      ]),
+    ],
+  };
+}
+
+export interface FilaDiaria {
+  codigo: string;
+  interno: string | null;
+  prioridad: number;
+  cliente: string;
+  codigo_producto: string;
+  descripcion: string;
+  material: string | null;
+  familia: string | null;
+  clase: string | null;
+  peso_kg: number | null;
+  unidades: number;
+  peso_total_kg: number;
+  fecha_entrega: string;
+  observacion: string | null;
+  buenas_dia: number;
+  kg_dia: number;
+  malas_dia: number;
+  coladas_dia: number;
+}
+
+export function hojaConsolidadoDiario(filas: readonly FilaDiaria[], fecha: string): HojaXlsx {
+  return {
+    nombre: `Consolidado ${fecha}`,
+    filas: [
+      [
+        'N° interno',
+        'Prioridad',
+        'Cliente',
+        'Código',
+        'Descripción',
+        'Material',
+        'Familia',
+        'Clase',
+        'Peso unitario (kg)',
+        'Unidades',
+        'Peso total (kg)',
+        'Fecha máxima de entrega',
+        'Observación',
+        'Código OP',
+        'Buenas del día',
+        'Malas del día (producto)',
+        'Kg buenos del día',
+        'Coladas del día (producto)',
+      ],
+      ...filas.map((f) => [
+        f.interno,
+        f.prioridad,
+        f.cliente,
+        f.codigo_producto,
+        f.descripcion,
+        f.material,
+        f.familia,
+        f.clase,
+        f.peso_kg,
+        f.unidades,
+        f.peso_total_kg,
+        f.fecha_entrega,
+        f.observacion,
+        f.codigo,
+        f.buenas_dia,
+        f.malas_dia,
+        f.kg_dia,
+        f.coladas_dia,
+      ]),
+    ],
+  };
+}

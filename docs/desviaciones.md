@@ -59,3 +59,7 @@ Los requisitos v2 (`docs/referencia/v2/PROMPT-V2.md` §1) prevalecen sobre `docs
 | D31 | v3 | Migraciones 0017–0019: tablas de la colada, requerimiento, devoluciones, asignaciones y salidas de etapa, solo con SQL (sin Drizzle). | Contratos nuevos. | ADR 0051, 0061 |
 | D32 | v3 | Aprobación del inventario por el coordinador y correcciones de coladas con aprobación del administrador. | Pedido del cliente. | ADR 0056, 0057 |
 | D33 | v3 | Devoluciones con reposición automática y cierre/reapertura de la orden de compra por la vista `po_line_entregado`. | Pedido del cliente. | ADR 0058 |
+
+## v3.1 · D1 — Excel del requerimiento (ADR 0062)
+- Idempotencia de la importación por clave natural, no por índice único.
+- Consolidado diario: «malas» y «coladas» son del producto del día y se repiten en cada línea de ese producto; las buenas son las que la cascada asignó a la línea ese día.

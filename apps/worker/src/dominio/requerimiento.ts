@@ -68,6 +68,7 @@ const SELECT_LINEAS = `SELECT l.id, l.codigo, l.interno, l.prioridad, l.cliente,
 /** Piezas contables por producto: aprobadas (disponibles) y por aprobar. */
 export async function contablesPorProducto(
   db: D1Database,
+  hasta?: string,
 ): Promise<Map<string, { aprobadas: number; por_aprobar: number }>> {
   const { results } = await db
     .prepare(
@@ -75,6 +76,7 @@ export async function contablesPorProducto(
          SUM(COALESCE(a.aprobar, 0) + COALESCE(a.recuperar, 0)) AS aprobadas,
          SUM(i.buenas - COALESCE(a.aprobar, 0) - COALESCE(a.reproceso, 0) - COALESCE(a.rechazo, 0)) AS por_aprobar
        FROM pour_items AS i
+       JOIN pours AS po ON po.id = i.pour_id AND (? IS NULL OR po.fecha <= ?)
        LEFT JOIN (SELECT item_id,
            SUM(CASE WHEN tipo = 'aprobar' THEN piezas ELSE 0 END) AS aprobar,
            SUM(CASE WHEN tipo = 'recuperar' THEN piezas ELSE 0 END) AS recuperar,
@@ -83,6 +85,7 @@ export async function contablesPorProducto(
          FROM pour_decisions GROUP BY item_id) AS a ON a.item_id = i.id
        GROUP BY i.product_id`,
     )
+    .bind(hasta ?? null, hasta ?? null)
     .all<{ product_id: string; aprobadas: number; por_aprobar: number }>();
   const mapa = new Map(
     results.map((r) => [r.product_id, { aprobadas: r.aprobadas, por_aprobar: r.por_aprobar }]),

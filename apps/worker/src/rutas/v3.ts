@@ -10,7 +10,9 @@ import {
   costoProduccionSchema,
   crearDevolucionSchema,
   crearLineasSchema,
+  consolidadoDiarioQuerySchema,
   diaBogota,
+  importarRequerimientoSchema,
   diaQuerySchema,
   idParamSchema,
   imprimirLineasSchema,
@@ -40,6 +42,7 @@ import {
 } from '../dominio/cliente';
 import { contextoDesdeHono } from '../dominio/contexto';
 import { indicadorDelDia, indicadorDevoluciones, informeV3 } from '../dominio/informes-v3';
+import { consolidadoDiario, importarRequerimiento } from '../dominio/requerimiento-excel';
 import { flujoDeEtapas, registrarSalidaEtapa } from '../dominio/etapas-v3';
 import { ejecutarPlan } from '../dominio/plan';
 import {
@@ -121,6 +124,20 @@ export function crearRutasV3(): Hono<AppEnv> {
     },
   );
   r.post(
+    '/req-lines/import',
+    requierePermiso('ordenes_produccion.gestionar'),
+    validar('json', importarRequerimientoSchema),
+    async (c) => {
+      const ctx = contextoDesdeHono(c);
+      const cuerpo = c.req.valid('json');
+      const res = await ejecutarPlan(
+        ctx.db,
+        await importarRequerimiento(ctx, cuerpo.filas, cuerpo.confirmar),
+      );
+      return c.json(res, res.creadas > 0 ? 201 : 200);
+    },
+  );
+  r.post(
     '/req-lines/print',
     requierePermiso('ordenes_produccion.gestionar'),
     validar('json', imprimirLineasSchema),
@@ -143,6 +160,20 @@ export function crearRutasV3(): Hono<AppEnv> {
         await consolidado(c.env.DB, contextoDesdeHono(c).ahora, conLineas, c.req.valid('query')),
       );
     },
+  );
+
+  r.use('/daily-consolidated', autenticar);
+  r.get(
+    '/daily-consolidated',
+    requierePermiso('ordenes_compra.ver'),
+    validar('query', consolidadoDiarioQuerySchema),
+    async (c) =>
+      c.json(
+        await consolidadoDiario(
+          c.env.DB,
+          c.req.valid('query').fecha ?? diaBogota(contextoDesdeHono(c).ahora),
+        ),
+      ),
   );
 
   // Indicador del día (coordinador y administrador; el supervisor no lo ve).

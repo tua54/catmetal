@@ -599,6 +599,7 @@ describe('JSON mal formado: 400 VALIDACION en cada ruta que recibe un cuerpo JSO
     'POST /req-lines',
     'PATCH /req-lines/:id',
     'POST /req-lines/:id/cancel',
+    'POST /req-lines/import',
     'POST /req-lines/print',
     'POST /pours',
     'PUT /pours/:id/items',
