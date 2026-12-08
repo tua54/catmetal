@@ -141,6 +141,26 @@ export function crearRutas({ diseno }: OpcionesRutas): RouteObject[] {
                               }),
                             },
                             {
+                              path: 'coladas/v3',
+                              handle: {
+                                titulo: 'Nueva colada',
+                                subtitulo: 'Supervisor · La colada',
+                              } satisfies HandleRuta,
+                              lazy: async () => ({
+                                Component: (await import('../pages/v3')).ColadaNuevaPage,
+                              }),
+                            },
+                            {
+                              path: 'pendientes',
+                              handle: {
+                                titulo: 'Pendientes por producir',
+                                subtitulo: 'Supervisor · La colada',
+                              } satisfies HandleRuta,
+                              lazy: async () => ({
+                                Component: (await import('../pages/v3')).ConsolidadoPage,
+                              }),
+                            },
+                            {
                               path: 'tipos-novedad',
                               handle: {
                                 titulo: 'Tipos de novedad',
@@ -250,6 +270,41 @@ export function crearRutas({ diseno }: OpcionesRutas): RouteObject[] {
                               ],
                             },
                             {
+                              element: <RequierePermiso permiso="ordenes_produccion.gestionar" />,
+                              children: [
+                                {
+                                  path: 'requerimiento',
+                                  handle: {
+                                    titulo: 'Requerimiento de producción',
+                                    subtitulo: 'Coordinación · La colada',
+                                  } satisfies HandleRuta,
+                                  lazy: async () => ({
+                                    Component: (await import('../pages/v3')).RequerimientoPage,
+                                  }),
+                                },
+                                {
+                                  path: 'coladas-por-aprobar',
+                                  handle: {
+                                    titulo: 'Coladas por aprobar',
+                                    subtitulo: 'Coordinación · La colada',
+                                  } satisfies HandleRuta,
+                                  lazy: async () => ({
+                                    Component: (await import('../pages/v3')).AprobacionColadasPage,
+                                  }),
+                                },
+                                {
+                                  path: 'pendientes',
+                                  handle: {
+                                    titulo: 'Pendientes por producir',
+                                    subtitulo: 'Coordinación · La colada',
+                                  } satisfies HandleRuta,
+                                  lazy: async () => ({
+                                    Component: (await import('../pages/v3')).ConsolidadoPage,
+                                  }),
+                                },
+                              ],
+                            },
+                            {
                               element: <RequierePermiso permiso="productos.gestionar" />,
                               children: [
                                 {
@@ -326,6 +381,16 @@ export function crearRutas({ diseno }: OpcionesRutas): RouteObject[] {
                             {
                               element: <RequierePermiso permiso="indicadores.ver" />,
                               children: [
+                                {
+                                  path: 'informes-v3',
+                                  handle: {
+                                    titulo: 'Informes de coladas',
+                                    subtitulo: 'Administración · La colada',
+                                  } satisfies HandleRuta,
+                                  lazy: async () => ({
+                                    Component: (await import('../pages/v3')).InformeV3Page,
+                                  }),
+                                },
                                 {
                                   path: 'indicadores',
                                   handle: {

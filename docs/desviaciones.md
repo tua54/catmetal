@@ -49,3 +49,13 @@ Los requisitos v2 (`docs/referencia/v2/PROMPT-V2.md` §1) prevalecen sobre `docs
 | D26 | v2.2 B4 | Informes solo del administrador (el coordinador pierde `indicadores.ver`). | Decisión del cliente. | ADR 0049 |
 | D27 | v2.2 B5 | Asignar exige el PDF subido (resuelve P40). | Confirmado por el cliente. | ADR 0050 |
 | D28 | v2.2 | `VERSION_CLIENTE` y mínima en 4; `testTimeout` del worker en 30 s. | Contrato nuevo (Ingeniería, colada). | ADR 0048 |
+
+## Sesión v3 (la colada como centro)
+
+| # | Fase | Desviación | Motivo | Referencia |
+|---|---|---|---|---|
+| D29 | v3 | La colada es el centro: las piezas buenas aprobadas cumplen las líneas del requerimiento por cascada (prioridad, fecha, antigüedad); el cumplimiento es derivado, nunca guardado. | Pedido del cliente. | ADR 0051, 0052 |
+| D30 | v3 | Las etapas posteriores a la fundición quedan apagadas por defecto tras un interruptor del administrador; nada se borró. | Pedido del cliente. | ADR 0053, 0061 |
+| D31 | v3 | Migraciones 0017–0019: tablas de la colada, requerimiento, devoluciones, asignaciones y salidas de etapa, solo con SQL (sin Drizzle). | Contratos nuevos. | ADR 0051, 0061 |
+| D32 | v3 | Aprobación del inventario por el coordinador y correcciones de coladas con aprobación del administrador. | Pedido del cliente. | ADR 0056, 0057 |
+| D33 | v3 | Devoluciones con reposición automática y cierre/reapertura de la orden de compra por la vista `po_line_entregado`. | Pedido del cliente. | ADR 0058 |

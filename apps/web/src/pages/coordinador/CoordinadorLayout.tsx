@@ -22,6 +22,24 @@ const SECCIONES: readonly Seccion[] = [
     permiso: 'ordenes_produccion.gestionar',
   },
   {
+    ruta: '/coordinador/requerimiento',
+    texto: 'Requerimiento',
+    prefijos: ['/coordinador/requerimiento'],
+    permiso: 'ordenes_produccion.gestionar',
+  },
+  {
+    ruta: '/coordinador/coladas-por-aprobar',
+    texto: 'Coladas por aprobar',
+    prefijos: ['/coordinador/coladas-por-aprobar'],
+    permiso: 'ordenes_produccion.gestionar',
+  },
+  {
+    ruta: '/coordinador/pendientes',
+    texto: 'Pendientes',
+    prefijos: ['/coordinador/pendientes'],
+    permiso: 'ordenes_produccion.gestionar',
+  },
+  {
     ruta: '/coordinador/tablero',
     texto: 'Tablero de etapas y rechazos',
     prefijos: ['/coordinador/tablero'],

@@ -1,0 +1,6 @@
+// Pantallas de la v3 (la colada como centro). Se cargan de forma diferida desde src/rutas/rutas.tsx.
+export { AprobacionColadasPage } from './AprobacionColadasPage';
+export { ColadaNuevaPage } from './ColadaNuevaPage';
+export { ConsolidadoPage } from './ConsolidadoPage';
+export { InformeV3Page } from './InformeV3Page';
+export { RequerimientoPage } from './RequerimientoPage';

@@ -80,3 +80,15 @@ Supuestos adicionales del orquestador:
 | P47 | Productos existentes sin familia al desplegar (ADR 0046) | La migración no los toca; el coordinador corre "Clasificar automáticamente" una vez y completa a mano los que queden. |
 | P48 | Producción del mes: ¿por fecha de la colada? | Sí, hora de Bogotá. Sin metas ni eficiencia esperada. |
 | P49 | Una colada con eficiencia fuera de 30 %–95 % | Aviso, no bloqueo. |
+
+## v3 (la colada como centro)
+
+| # | Pregunta | Supuesto aplicado |
+|---|---|---|
+| P50 | Fecha de entrega y prioridad de una línea creada desde una orden de compra | Fecha de la línea, o fecha de envío, o fecha de la OC + 30 días; prioridad 2. |
+| P51 | «En reposición» de una línea de devolución | Se muestra como parcial. |
+| P52 | ¿El administrador puede pedir y aprobar su propia corrección de colada? | Sí (única excepción a «nadie aprueba lo propio»); queda auditado. |
+| P53 | Una colada devuelta por el coordinador | El supervisor edita solo los renglones; las cargas no cambian. |
+| P54 | Costo de una reposición | El costo vigente en la fecha de la asignación. |
+| P55 | Excel del consolidado y del requerimiento | Exportación en el cliente (sin generador en el servidor). |
+| P56 | Cierre automático de coladas | Al terminar el día en Bogotá, en el cron de las 03:00; una colada sin renglones se cierra aprobada. |

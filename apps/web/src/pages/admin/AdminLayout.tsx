@@ -14,6 +14,7 @@ const SECCIONES = [
   { ruta: '/coordinador/ordenes-compra', texto: 'Órdenes de compra', exacta: false },
   // v2.2 (ADR 0049): informes de eficiencia, rechazos y coladas, solo del administrador.
   { ruta: '/admin/informes', texto: 'Informes', exacta: false },
+  { ruta: '/coordinador/informes-v3', texto: 'Informes de coladas', exacta: false },
 ] as const;
 
 // Módulo de consumo de materia prima (v1): oculto salvo que se reactive (ADR 0044, A4).

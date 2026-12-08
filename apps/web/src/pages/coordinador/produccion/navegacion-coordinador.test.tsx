@@ -55,6 +55,9 @@ describe('navegación del coordinador', () => {
         .map((e) => e.textContent),
     ).toEqual([
       'Órdenes de producción',
+      'Requerimiento',
+      'Coladas por aprobar',
+      'Pendientes',
       'Tablero de etapas y rechazos',
       'Productos',
       'Órdenes de compra',

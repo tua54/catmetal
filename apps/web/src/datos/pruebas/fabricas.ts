@@ -150,7 +150,7 @@ export function ordenTablero(
     producto_material: 'Bronce',
     producto_peso_kg: 1.5,
     cantidad,
-    fecha_entrega: '2026-12-01',
+    fecha_entrega: '2099-12-01',
     ruta,
     parent_id: null,
     raiz_id: base.id ?? uuidv7(),

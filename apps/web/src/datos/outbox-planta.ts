@@ -22,6 +22,7 @@ import {
   type MimeEvidencia,
   type Mutacion,
   type RegistrarColada,
+  type RegistrarPour,
   type ReportarEtapaMutacion,
   type TipoReporteEtapa,
 } from '@catmetal/shared';
@@ -307,6 +308,70 @@ export async function registrarColadaLocal(
     },
     ahora,
   );
+  await guardarYEncolar(
+    userId,
+    mutacion,
+    [],
+    {
+      tabla: 'coladas',
+      entidad_id: id,
+      dependencia: id,
+      claves: [claveEntidad(userId, 'coladas', id)],
+      novedad_id: null,
+      order_id: null,
+      accion: 'colada.registrada',
+    },
+    ahora,
+  );
+  return { id, mutation_id: mutacion.mutation_id };
+}
+
+/** Entrada de una colada v3 (ADR 0051): ids y hora se generan aquí si faltan. */
+export type EntradaColada3Local = Omit<RegistrarPour, 'id' | 'client_created_at' | 'renglones'> & {
+  id?: string;
+  client_created_at?: string;
+  renglones: { product_id: string; buenas: number; malas: number; id?: string }[];
+};
+
+/** Registra una colada v3 sin conexión (`colada3.registrar`); el servidor valida catálogos y clase. */
+export async function registrarColada3Local(
+  userId: string,
+  entrada: EntradaColada3Local,
+): Promise<ColadaRegistrada> {
+  const ahora = ahoraIso();
+  const id = entrada.id ?? uuidv7();
+  const mutacion = construirMutacion(
+    'colada3.registrar',
+    {
+      ...entrada,
+      id,
+      client_created_at: entrada.client_created_at ?? ahora,
+      renglones: entrada.renglones.map((r) => ({ ...r, id: r.id ?? uuidv7() })),
+    },
+    ahora,
+  );
+  await guardarYEncolar(
+    userId,
+    mutacion,
+    [],
+    {
+      tabla: 'coladas',
+      entidad_id: id,
+      dependencia: id,
+      claves: [claveEntidad(userId, 'coladas', id)],
+      novedad_id: null,
+      order_id: null,
+      accion: 'colada.registrada',
+    },
+    ahora,
+  );
+  return { id, mutation_id: mutacion.mutation_id };
+}
+
+/** Cierra una colada v3 (`colada3.cerrar`), también sin conexión. */
+export async function cerrarColada3Local(userId: string, id: string): Promise<ColadaRegistrada> {
+  const ahora = ahoraIso();
+  const mutacion = construirMutacion('colada3.cerrar', { id }, ahora);
   await guardarYEncolar(
     userId,
     mutacion,

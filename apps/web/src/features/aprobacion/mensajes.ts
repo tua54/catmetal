@@ -93,6 +93,8 @@ export const ETIQUETA_ACCION: Readonly<Record<string, string>> = {
   'producto.editar': 'Producto editado',
   'producto.clasificar_familia': 'Familia de material clasificada',
   'colada.registrar': 'Colada registrada',
+  'colada3.registrar': 'Colada registrada',
+  'colada3.cerrar': 'Colada cerrada',
   'colada.orden': 'Orden vaciada en una colada',
   'importacion.validar': 'Importación validada',
   'importacion.aplicar': 'Importación aplicada',

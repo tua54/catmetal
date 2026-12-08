@@ -162,7 +162,9 @@ export function crearServidorSync(): ServidorSync {
       m.tipo === 'etapa.reportar' ||
       m.tipo === 'novedad_etapa.crear' ||
       m.tipo === 'novedad_etapa.corregir' ||
-      m.tipo === 'colada.registrar'
+      m.tipo === 'colada.registrar' ||
+      m.tipo === 'colada3.registrar' ||
+      m.tipo === 'colada3.cerrar'
     ) {
       // Producción por etapas (F3.1): el servidor falso solo la acepta o la rechaza con la regla;
       // las invariantes de saldo las prueba el Worker.
@@ -176,7 +178,9 @@ export function crearServidorSync(): ServidorSync {
       }
       planta.push(m);
       const fotosDeclaradas =
-        m.tipo === 'colada.registrar'
+        m.tipo === 'colada.registrar' ||
+        m.tipo === 'colada3.registrar' ||
+        m.tipo === 'colada3.cerrar'
           ? []
           : m.tipo === 'etapa.reportar'
             ? (m.payload.novedad?.fotos ?? [])

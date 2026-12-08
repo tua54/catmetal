@@ -35,6 +35,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { BUCKET_LOCAL_EVIDENCIAS, construirSqlV2 } from './seed-v2.mjs';
+import { construirSqlV3 } from './seed-v3.mjs';
 
 const raiz = join(dirname(fileURLToPath(import.meta.url)), '..');
 const dirWorker = join(raiz, 'apps', 'worker');
@@ -454,7 +455,8 @@ function main() {
   // Producción por etapas (v2): productos, tipos de novedad, órdenes con sus reportes, novedad,
   // suborden y una orden de compra con su asignación (scripts/seed-v2.mjs).
   const v2 = construirSqlV2(new Date());
-  const sql = `${base.sql}${v2.sql}`;
+  const v3 = construirSqlV3(new Date());
+  const sql = `${base.sql}${v2.sql}${v3.sql}`;
 
   const idsFijos = [
     ...datos.usuarios.map((f) => f.id),

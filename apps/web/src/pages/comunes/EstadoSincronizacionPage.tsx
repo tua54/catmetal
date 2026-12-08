@@ -46,6 +46,9 @@ const NOMBRE_MUTACION: Readonly<Record<MutacionOutbox['tipo'], string>> = {
   'novedad_etapa.corregir': 'Corrección de novedad de etapa',
   // v2.2 (ADR 0045)
   'colada.registrar': 'Colada',
+  // v3 (ADR 0051)
+  'colada3.registrar': 'Colada (v3)',
+  'colada3.cerrar': 'Cierre de colada',
 };
 
 /** Mensaje en español de un error de sync: el del contrato si el código es conocido. */
