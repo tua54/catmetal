@@ -80,3 +80,24 @@ Menú: **Tablero general**, **Aprobaciones**, **Correcciones**, **Historial**, *
 - **Familias de material (coordinador):** Productos → «Clasificar automáticamente» y editar la familia de los productos sin familia.
 - **Informes (solo administrador):** Administración → Informes: eficiencia por período (mes por defecto o rango), rechazos por cliente/producto/familia («rechazado» y «perdido»), detalle de coladas y exportación CSV.
 - **Órdenes de compra:** para asignar piezas el PDF debe estar subido.
+
+## v3: la colada es el centro
+
+La colada (fundición) ahora es lo que cumple el requerimiento. Las piezas **buenas aprobadas** cumplen solas las líneas del requerimiento del producto, en orden de prioridad, fecha de entrega y antigüedad. Las demás etapas (mecanizado, alistamiento) quedan apagadas hasta que el administrador las encienda. Todo en kilogramos, salvo termocuplas y cápsulas (unidades).
+
+### Supervisor
+- **Nueva colada** (funciona sin conexión): elija cuba, familia y clase, indique la sinterización y la carga (material y kg) y escriba las piezas buenas y malas de cada producto pendiente de esa clase. Se envía sola al volver la conexión.
+- **Pendientes**: lista de lo que falta producir por producto, con semáforo (rojo = entrega vencida o a 5 días o menos). No muestra órdenes ni clientes.
+- Una colada abierta se cierra al terminar el día. Si el coordinador la devuelve, usted corrige solo las piezas. Cerrada, un cambio es una **corrección** que aprueba el administrador (el supervisor solo la pide dentro del mes).
+
+### Coordinador
+- **Requerimiento**: cree líneas (cliente, producto, unidades, fecha, prioridad). Las órdenes de compra generan sus líneas solas. «Imprimir líneas nuevas» marca un lote para que nunca se impriman dos veces.
+- **Coladas por aprobar**: por cada producto decida *Aprobar buenas*, *A reproceso* o *Rechazar*. Solo lo aprobado cumple el requerimiento; el rechazo es definitivo.
+- **Pendientes**: el mismo consolidado con el desglose por línea y cliente.
+- **Productos sin clase**: complete familia y clase de los productos que aún no la tienen.
+- **Devoluciones**: registre lo devuelto por el cliente; se crea sola una línea de reposición.
+
+### Administrador
+- **Informes de coladas** (solo el administrador): consumo, cuba, producto, campañas, reproceso con costo y rechazos.
+- **Interruptores de etapa**: encienda mecanizado o alistamiento cuando los necesite; al encender, las buenas aprobadas son su entrada y la línea se cumple con la salida de la última etapa encendida. Apagar no borra nada.
+- Catálogos (familias, clases, materiales, cubas, motivos) y costos, y la aprobación de las correcciones de coladas.

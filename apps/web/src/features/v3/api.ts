@@ -64,6 +64,10 @@ export function crearApiV3(api: ClienteApi = clienteApi) {
   const enviar = <T>(ruta: string, cuerpo: unknown, metodo: 'POST' | 'PUT' | 'PATCH' = 'POST') =>
     api.peticion<T>(ruta, { metodo, cuerpo });
   return {
+    productosSinClase: () =>
+      get<{ id: string; codigo: string; descripcion: string }[]>('/product-classes/missing'),
+    clasificar: (id: string, familia: string, clase: string) =>
+      enviar(`/product-classes/${id}`, { familia, clase }, 'PUT'),
     catalogos: () => get<ItemCatalogo[]>('/catalogs'),
     consolidado: () => get<FilaConsolidado[]>('/consolidated'),
     lineas: () => get<LineaReq[]>('/req-lines'),

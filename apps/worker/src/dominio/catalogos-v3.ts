@@ -210,3 +210,74 @@ export async function cambiarInterruptor(
     respuesta: null,
   };
 }
+
+/**
+ * Datos de productos (v3): familia y clase de un producto. La clase debe ser de la familia en el
+ * catálogo (el mismo vocabulario de la colada). Requiere `productos.gestionar`; una sola escritura con
+ * su auditoría en el mismo batch. Repetir lo mismo no escribe nada.
+ */
+export async function clasificarProducto(
+  ctx: Contexto,
+  id: string,
+  e: { familia: string; clase: string },
+): Promise<PlanDeEscritura<{ id: string; familia: string; clase: string }>> {
+  if (!tienePermiso(ctx.actor.rol, 'productos.gestionar')) {
+    throw new ErrorApi('PERMISO_DENEGADO');
+  }
+  const p = await ctx.db
+    .prepare(
+      `SELECT id, codigo, cliente, descripcion, material, peso_kg, ruta_habitual, familia,
+              familia3, clase, activo, version, creado_por, created_at, updated_at
+       FROM products WHERE id = ?`,
+    )
+    .bind(id)
+    .first<
+      Record<string, unknown> & { version: number; familia3: string | null; clase: string | null }
+    >();
+  if (p === null) {
+    throw new ErrorApi('NO_ENCONTRADO');
+  }
+  const valida = await ctx.db
+    .prepare(
+      "SELECT 1 AS ok FROM catalog_items WHERE tipo = 'clase' AND clave = ? AND familia = ? AND activo = 1",
+    )
+    .bind(e.clase, e.familia)
+    .first();
+  if (valida === null) {
+    throw new ErrorApi('CLASE_NO_ES_DE_FAMILIA');
+  }
+  const respuesta = { id, familia: e.familia, clase: e.clase };
+  if (p.familia3 === e.familia && p.clase === e.clase) {
+    return { sentencias: [], principal: null, respuesta };
+  }
+  const nuevo = {
+    ...p,
+    activo: p.activo === 1,
+    familia3: e.familia,
+    clase: e.clase,
+    version: p.version + 1,
+    updated_at: ctx.ahora,
+  };
+  return {
+    sentencias: [
+      ctx.db
+        .prepare(
+          'UPDATE products SET familia3 = ?, clase = ?, version = ?, updated_at = ? WHERE id = ? AND version = ?',
+        )
+        .bind(e.familia, e.clase, nuevo.version, ctx.ahora, id, p.version),
+      sentenciaAuditoria(ctx.db, {
+        entidad: 'products',
+        entidad_id: id,
+        accion: 'producto.clasificar_clase',
+        actor_id: ctx.actor.id,
+        device_id: ctx.deviceId,
+        antes: { ...p, activo: p.activo === 1 },
+        despues: nuevo,
+        server_at: ctx.ahora,
+        alerta_reloj: ctx.alertaReloj,
+      }),
+    ],
+    principal: { indice: 0, cambiosEsperados: 1 },
+    respuesta,
+  };
+}

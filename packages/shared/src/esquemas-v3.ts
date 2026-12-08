@@ -207,3 +207,8 @@ export const salidaEtapaSchema = z.object({
   product_id: uuidV7Schema,
   piezas: z.number().int().min(1).max(1_000_000),
 });
+
+export const clasificarProductoSchema = z.object({
+  familia: z.enum(['nodular', 'gris', 'aceros']),
+  clase: z.string().trim().min(1).max(60),
+});

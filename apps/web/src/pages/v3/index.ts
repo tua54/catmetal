@@ -4,3 +4,4 @@ export { ColadaNuevaPage } from './ColadaNuevaPage';
 export { ConsolidadoPage } from './ConsolidadoPage';
 export { InformeV3Page } from './InformeV3Page';
 export { RequerimientoPage } from './RequerimientoPage';
+export { ClasificarProductosPage } from './ClasificarProductosPage';

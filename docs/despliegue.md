@@ -439,3 +439,14 @@ Evidencias que quedan **pendientes de correr antes de producción** (se omitiero
 2. `VERSION_MINIMA_CLIENTE` pasa a `"4"`: las tablets deben cargar la PWA nueva (los pendientes del outbox se conservan).
 3. Tras desplegar, el coordinador corre una vez "Clasificar automáticamente" en Productos y completa a mano los productos sin familia (sin familia no entran en coladas).
 4. Las órdenes de compra con PDF solo declarado quedan sin asignaciones hasta subir el archivo.
+
+## 15. Despliegue de la v3 (la colada como centro)
+
+Migraciones nuevas, solo hacia adelante: **0017** (catálogos con semilla, interruptores, costos, coladas, cargas, renglones, decisiones, correcciones, requerimiento, devoluciones, asignaciones; `products` gana `familia3` y `clase`), **0018** (vista `po_line_entregado` y cierre de la orden de compra) y **0019** (salidas de etapa).
+
+1. Aplicar las migraciones en staging y comprobar `SELECT activa FROM stage_switches` (solo fundición encendida).
+2. Los productos existentes quedan sin clase: el coordinador los completa en «Productos sin clase» (la migración dedujo la familia cuando pudo).
+3. El cron de las 03:00 (Bogotá) también cierra las coladas abiertas de días anteriores.
+4. El backup incluye las tablas nuevas; correr la restauración de prueba antes de producción.
+5. Subir la versión de la PWA: las mutaciones `colada3.registrar` y `colada3.cerrar` son nuevas (una PWA vieja no las envía, no se rompe).
+6. Reversión: apagar los interruptores devuelve el cumplimiento a la fundición; las tablas nuevas pueden quedar sin uso.

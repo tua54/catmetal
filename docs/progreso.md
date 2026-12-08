@@ -305,13 +305,16 @@ Base: v2.2 verificada en CI. C0 hecho (CLAUDE.md actualizado). Tareas K1 (E2E v2
 - K3 hecho: Lighthouse 19 pantallas ≥ 90 (mín. Performance 90) y 20/20 repeticiones de concurrencia (`docs/evidencia/v2.2.1.md`). Informe `docs/INFORME-V2.2.1.md`. Sesión v2.2.1 terminada; siguiente paso: auditoría humana, push y CI.
 
 
-## Sesión v3 (en curso)
+## Sesión v3 (cerrada)
 
 Base: v2.2.1. Rama `feat/v3-coladas`. Misión: `docs/referencia/v3/PROMPT-V3.md`. Plan: `docs/plan-v3.md`. Restricción: una cosa a la vez, workers=1, sin suites completas.
 
-- P1 hecho: cálculos puros (`packages/shared/src/coladas-v3.ts`).
-- P2 hecho: migración 0017 (catálogos con semilla, interruptores, costos, `pours`/cargas/renglones/decisiones/correcciones, `req_lines`, devoluciones, `po_assignments`, triggers). Tablas v3 son SQL sin Drizzle; `products` gana `familia3` y `clase`. Auditoría, backup y restauración actualizados (los catálogos sembrados no exigen auditoría).
-- P3 parcial: `/pours` (registrar idempotente, cerrar, editar renglones, devolver, decidir) con 8 pruebas de API. Autoauditoría: cada escritura con auditoría en el mismo batch; permisos supervisor/coordinador probados; falta sync offline (`colada3.registrar`) y cierre automático por cron.
+- P1: cálculos puros (`packages/shared/src/coladas-v3.ts`).
+- P2: migración 0017 (catálogos, interruptores, costos, coladas, requerimiento, devoluciones, asignaciones, triggers); auditoría, backup y restauración actualizados.
+- P3–P6: API de coladas, requerimiento (cascada, consolidado, impresión sin duplicados), cliente (inventario, asignación, devoluciones con reposición), catálogos, informes del administrador, correcciones con aprobación.
+- P6b: migración 0019 (salidas de etapa tras su interruptor), mutaciones `colada3.registrar`/`colada3.cerrar` en `/sync/push`, cierre automático por cron, API de clase de productos.
+- P7: pantallas (nueva colada sin conexión, pendientes, requerimiento, coladas por aprobar, productos sin clase, informes con interruptores), seed v3 con su prueba, E2E `e2e/v3-colada.spec.ts` (verde, Chromium, workers=1), manual y despliegue.
+- Autoauditoría: cada escritura con auditoría en el mismo batch; permisos por rol probados; el cumplimiento es derivado (no hay carrera de escritura); colada sin conexión idempotente. Riesgos: la importación Excel del requerimiento no se hizo (solo alta manual y desde la orden de compra); el Excel del consolidado queda como exportación pendiente; pantallas de devoluciones y de correcciones de coladas solo por API.
 
 ## Siguiente paso
-1. Asignación al cliente (`po_assignments`) + prueba de inventario pendiente. 2. Requerimiento (`req_lines`), cascada, consolidado e indicador del día. 3. Devoluciones, impresión sin duplicados. 4. Correcciones con aprobación, informes. 5. Sync offline, cron de cierre, interruptores/catálogos admin. 6. Pantallas, seed, manual, E2E. 7. INFORME-V3 y tag.
+Equipo humano: auditar la rama, correr en CI la suite completa, los E2E completos, Lighthouse y las 20 repeticiones de concurrencia; push y PR; staging → prueba en tablet → producción. Ver `docs/INFORME-V3.md`.

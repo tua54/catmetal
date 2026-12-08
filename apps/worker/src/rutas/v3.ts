@@ -17,6 +17,7 @@ import {
   interruptorEtapaSchema,
   lineasQuerySchema,
   salidaEtapaSchema,
+  clasificarProductoSchema,
   tienePermiso,
 } from '@catmetal/shared';
 import { Hono } from 'hono';
@@ -28,6 +29,7 @@ import {
   listarCatalogos,
   listarCostos,
   listarInterruptores,
+  clasificarProducto,
 } from '../dominio/catalogos-v3';
 import {
   anularDevolucion,
@@ -194,6 +196,27 @@ export function crearRutasV3(): Hono<AppEnv> {
   );
   r.get('/stage-flow', requierePermiso('produccion.ver'), async (c) =>
     c.json(await flujoDeEtapas(c.env.DB)),
+  );
+
+  // Datos de productos: familia y clase (coordinador); los que faltan, para completarlos.
+  r.use('/product-classes', autenticar);
+  r.use('/product-classes/*', autenticar);
+  r.get('/product-classes/missing', requierePermiso('productos.gestionar'), async (c) => {
+    const { results } = await c.env.DB.prepare(
+      'SELECT id, codigo, descripcion, material FROM products WHERE activo = 1 AND clase IS NULL ORDER BY codigo LIMIT 500',
+    ).all();
+    return c.json(results);
+  });
+  r.put(
+    '/product-classes/:id',
+    requierePermiso('productos.gestionar'),
+    validar('json', clasificarProductoSchema),
+    async (c) => {
+      const ctx = contextoDesdeHono(c);
+      const cuerpo = c.req.valid('json');
+      await ejecutarPlan(ctx.db, await clasificarProducto(ctx, c.req.param('id'), cuerpo));
+      return c.json({ id: c.req.param('id'), ...cuerpo });
+    },
   );
 
   // Inventario y entrega al cliente.

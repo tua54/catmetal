@@ -323,6 +323,17 @@ export function crearRutas({ diseno }: OpcionesRutas): RouteObject[] {
                               element: <RequierePermiso permiso="productos.gestionar" />,
                               children: [
                                 {
+                                  path: 'productos/clases',
+                                  handle: {
+                                    titulo: 'Productos sin clase',
+                                    subtitulo: 'Coordinación de logística · Requiere conexión',
+                                  } satisfies HandleRuta,
+                                  lazy: async () => ({
+                                    Component: (await import('../pages/v3'))
+                                      .ClasificarProductosPage,
+                                  }),
+                                },
+                                {
                                   path: 'productos/importar',
                                   handle: {
                                     titulo: 'Importar productos',

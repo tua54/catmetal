@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router';
+import { useSincronizacion } from '../../app/contexto-sincronizacion';
 import { useSesion } from '../../auth';
 import { Aviso, Boton, Campo, SelectCorto, Tarjeta, useAvisos } from '../../components/ui';
 import { registrarColada3Local } from '../../datos/outbox-planta';
@@ -10,6 +11,7 @@ import { apiV3 } from '../../features/v3/api';
 export function ColadaNuevaPage() {
   const avisos = useAvisos();
   const navegar = useNavigate();
+  const { cambioLocal } = useSincronizacion();
   const userId = useSesion((e) => e.usuario?.id ?? null);
   const cat = useQuery({
     queryKey: ['v3', 'catalogos'],
@@ -63,6 +65,7 @@ export function ColadaNuevaPage() {
       cargas: [{ tipo: 'material', clave: material, cantidad: kgNum, unidad: 'kg' }],
       renglones,
     });
+    cambioLocal();
     avisos.mostrar({
       tono: 'exito',
       titulo: 'Colada guardada',

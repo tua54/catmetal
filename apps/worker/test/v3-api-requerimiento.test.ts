@@ -296,3 +296,39 @@ describe('interruptores y catálogos', () => {
     );
   });
 });
+
+describe('datos de productos: familia y clase (v3)', () => {
+  it('el coordinador clasifica, se valida la clase contra el catálogo y queda auditado', async () => {
+    const p = await nuevoProducto(a, { peso_kg: 3 });
+    const sin = await api('/product-classes/missing', { token: a.coordinador.token });
+    expect((await sin.json<{ id: string }[]>()).some((x) => x.id === p.id)).toBe(true);
+    const mala = await api(`/product-classes/${p.id}`, {
+      token: a.coordinador.token,
+      method: 'PUT',
+      body: { familia: 'gris', clase: 'inox_304' },
+    });
+    await esperarError(mala, 422, 'CLASE_NO_ES_DE_FAMILIA');
+    const ok = await api(`/product-classes/${p.id}`, {
+      token: a.coordinador.token,
+      method: 'PUT',
+      body: { familia: 'gris', clase: 'cl20' },
+    });
+    expect(ok.status).toBe(200);
+    const fila = await env.DB.prepare('SELECT familia3, clase, version FROM products WHERE id = ?')
+      .bind(p.id)
+      .first();
+    expect(fila).toMatchObject({ familia3: 'gris', clase: 'cl20', version: 2 });
+    const aud = await env.DB.prepare(
+      "SELECT count(*) AS n FROM audit_log WHERE entidad_id = ? AND accion = 'producto.clasificar_clase'",
+    )
+      .bind(p.id)
+      .first<{ n: number }>();
+    expect(aud?.n).toBe(1);
+    const sup = await api(`/product-classes/${p.id}`, {
+      token: a.supervisor.token,
+      method: 'PUT',
+      body: { familia: 'gris', clase: 'cl30' },
+    });
+    expect(sup.status).toBe(403);
+  });
+});

@@ -52,6 +52,12 @@ const SECCIONES: readonly Seccion[] = [
     permiso: 'productos.gestionar',
   },
   {
+    ruta: '/coordinador/productos/clases',
+    texto: 'Productos sin clase',
+    prefijos: ['/coordinador/productos/clases'],
+    permiso: 'productos.gestionar',
+  },
+  {
     ruta: '/coordinador/ordenes-compra',
     texto: 'Órdenes de compra',
     prefijos: ['/coordinador/ordenes-compra'],

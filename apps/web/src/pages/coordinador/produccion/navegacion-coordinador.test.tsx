@@ -60,6 +60,7 @@ describe('navegación del coordinador', () => {
       'Pendientes',
       'Tablero de etapas y rechazos',
       'Productos',
+      'Productos sin clase',
       'Órdenes de compra',
       'Consumo de materia prima',
     ]);
