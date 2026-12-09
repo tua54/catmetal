@@ -328,3 +328,11 @@ Base: v3 (`v3.0.0-rc1`) con 3 fallas del CI (`docs/evidencia/ci-v3.md`). Misión
 
 ## Siguiente paso
 v3.1 terminada (D0–D5, ver `docs/INFORME-V3.1.md`). Equipo humano: correr en CI la suite completa y los E2E completos, push y PR.
+
+
+## Sesión v3.2 (en curso)
+
+Base: v3.1. Misión: `docs/referencia/v3/PROMPT-V3.2.md`. Hallazgos H1–H3. Restricción: una cosa a la vez, workers=1, sin suites completas.
+
+## Siguiente paso
+E1 (materiales repetidos), E2 (carga en filas fijas), E3 (campos numéricos), informe y tag `v3.2.0-rc1`.
