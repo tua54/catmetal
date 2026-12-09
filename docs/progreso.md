@@ -334,5 +334,10 @@ v3.1 terminada (D0–D5, ver `docs/INFORME-V3.1.md`). Equipo humano: correr en C
 
 Base: v3.1. Misión: `docs/referencia/v3/PROMPT-V3.2.md`. Hallazgos H1–H3. Restricción: una cosa a la vez, workers=1, sin suites completas.
 
+- E1 hecho: causa de H2 = el formulario pedía los materiales sin filtrar por familia (33 filas de las tres familias en un select); semilla y API estaban bien (prueba `v32-api-catalogo-materiales`).
+- E2 hecho: `SeccionCarga` + `carga.ts` (filas fijas, consumibles en und, adicional, bruto en vivo, confirmación al cambiar de familia). E2E de la colada actualizado (verde, Chromium, axe).
+- E3 hecho: `CampoNumerico` + `lib/numero.ts` en colada, correcciones de coladas, devoluciones y requerimiento; el esquema de cargas del servidor exige 3 decimales y und enteras.
+- Autoauditoría: sin cambios de permisos ni de contrato (solo validación más estricta); auditoría intacta; la colada sigue en el outbox sin conexión.
+
 ## Siguiente paso
-E1 (materiales repetidos), E2 (carga en filas fijas), E3 (campos numéricos), informe y tag `v3.2.0-rc1`.
+v3.2 terminada (ver `docs/INFORME-V3.2.md`). Equipo humano: CI completo, push y PR.

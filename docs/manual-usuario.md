@@ -86,7 +86,18 @@ Menú: **Tablero general**, **Aprobaciones**, **Correcciones**, **Historial**, *
 La colada (fundición) ahora es lo que cumple el requerimiento. Las piezas **buenas aprobadas** cumplen solas las líneas del requerimiento del producto, en orden de prioridad, fecha de entrega y antigüedad. Las demás etapas (mecanizado, alistamiento) quedan apagadas hasta que el administrador las encienda. Todo en kilogramos, salvo termocuplas y cápsulas (unidades).
 
 ### Supervisor
-- **Nueva colada** (funciona sin conexión): elija cuba, familia y clase, indique la sinterización y la carga (material y kg) y escriba las piezas buenas y malas de cada producto pendiente de esa clase. Se envía sola al volver la conexión.
+- **Nueva colada** (funciona sin conexión): elija cuba, familia y clase e indique la sinterización. Al elegir la familia aparece la **lista fija** de sus materiales, una fila por material con su campo de kg al frente (sin listas desplegables ni botones de agregar):
+
+  ```
+  Chatarra HR        [      ] kg
+  Chatarra CR        [      ] kg
+  Retorno            [      ] kg
+  …
+  Peso bruto total:  0 kg
+  ```
+
+  Los que deje vacíos o en 0 no se guardan. Los **consumibles** (termocuplas y, en nodular y gris, cápsulas de análisis) van en unidades («und»); el renglón **Adicional (si aplica)** lleva nombre, cantidad y unidad. El **peso bruto total** se actualiza al escribir (los consumibles no suman). Si cambia de familia con datos escritos, la pantalla pide confirmación antes de borrarlos. Después escriba las piezas buenas y malas de cada producto pendiente de esa clase. Se envía sola al volver la conexión.
+- **Campos numéricos** (colada, devoluciones, requerimiento): solo aceptan números. Los kg admiten coma o punto decimal (hasta 3 decimales); unidades y piezas, enteros. Las letras no se escriben y un valor inválido no deja guardar.
 - **Pendientes**: lista de lo que falta producir por producto, con semáforo (rojo = entrega vencida o a 5 días o menos). No muestra órdenes ni clientes.
 - Una colada abierta se cierra al terminar el día. Si el coordinador la devuelve, usted corrige solo las piezas. Cerrada, un cambio es una **corrección** que aprueba el administrador (el supervisor solo la pide dentro del mes).
 
