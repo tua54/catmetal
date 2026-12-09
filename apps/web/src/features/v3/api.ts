@@ -207,6 +207,12 @@ export interface RenglonPour {
   malas: number;
   pendientes?: number;
 }
+export interface RenglonColadaEdicion {
+  id: string;
+  product_id: string;
+  buenas: number;
+  malas: number;
+}
 export interface PourDetalle {
   id: string;
   identificador?: string;
@@ -252,6 +258,9 @@ export function crearApiV3(api: ClienteApi = clienteApi) {
         `/reports/returns?${new URLSearchParams({ desde, hasta, ...(cliente === '' ? {} : { cliente }) }).toString()}`,
       ),
     poursCerradas: () => get<PourDetalle[]>('/pours?estado=cerrada'),
+    poursAbiertas: (fecha: string) => get<PourDetalle[]>(`/pours?estado=abierta&fecha=${fecha}`),
+    editarRenglones: (pourId: string, renglones: RenglonColadaEdicion[]) =>
+      enviar<PourDetalle>(`/pours/${pourId}/items`, { renglones }, 'PUT'),
     correccionesPendientes: () => get<CorreccionPour[]>('/pours/corrections/list'),
     solicitarCorreccion: (pourId: string, motivo: string, renglones: RenglonCorreccion[]) =>
       enviar(`/pours/${pourId}/corrections`, { id: uuidv7(), motivo, renglones }),

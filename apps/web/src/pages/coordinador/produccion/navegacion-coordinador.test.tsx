@@ -62,6 +62,7 @@ describe('navegación del coordinador', () => {
       'Productos',
       'Productos sin clase',
       'Órdenes de compra',
+      'Devoluciones',
       'Consumo de materia prima',
     ]);
     expect(within(nav).getByRole('link', { name: 'Órdenes de producción' })).toHaveAttribute(

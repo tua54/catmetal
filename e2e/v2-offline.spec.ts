@@ -26,6 +26,10 @@ import {
   iniciarEtapaAbierta,
   llenarNovedad,
 } from './apoyo/v2-ui';
+import { requiereEtapasCompletas } from './apoyo/modulo';
+
+// Usa el tablero de planta y otras pantallas ocultas del supervisor (v3.3, H4).
+requiereEtapasCompletas();
 
 test.describe('v2: registro de planta sin conexión', () => {
   test('inicio, avance y novedad con foto sin red quedan pendientes y llegan solos al reconectar', async ({

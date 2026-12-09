@@ -86,6 +86,10 @@ Menú: **Tablero general**, **Aprobaciones**, **Correcciones**, **Historial**, *
 La colada (fundición) ahora es lo que cumple el requerimiento. Las piezas **buenas aprobadas** cumplen solas las líneas del requerimiento del producto, en orden de prioridad, fecha de entrega y antigüedad. Las demás etapas (mecanizado, alistamiento) quedan apagadas hasta que el administrador las encienda. Todo en kilogramos, salvo termocuplas y cápsulas (unidades).
 
 ### Supervisor
+El menú del supervisor tiene tres opciones, en este orden: **Qué producir** (la pantalla de inicio), **Nueva colada** y **Mis coladas**. El tablero de planta, el registro de colada de la v2.2, los tipos de novedad y el consumo de materia prima quedan ocultos (no se borró nada); si abre una dirección vieja, la app lo lleva a Qué producir. Las órdenes y coladas las ve cualquier supervisor: no hay asignación de supervisores ni «responsable» mientras las demás etapas estén apagadas.
+
+- **Qué producir** (inicio): lo que falta producir por producto, con semáforo (rojo = entrega vencida o a 5 días o menos). Puede filtrar por **Familia**; el botón **Nueva colada** abre el formulario con esa familia ya elegida. No muestra órdenes ni clientes.
+- **Mis coladas**: arriba, las **abiertas de hoy**, con **Continuar** (cambiar las piezas buenas y malas; requiere conexión) y **Cerrar colada** (también sin conexión). Abajo, las **cerradas**, con **Solicitar corrección** (dentro del mes; la aprueba el administrador).
 - **Nueva colada** (funciona sin conexión): elija cuba, familia y clase e indique la sinterización. Al elegir la familia aparece la **lista fija** de sus materiales, una fila por material con su campo de kg al frente (sin listas desplegables ni botones de agregar):
 
   ```
@@ -98,7 +102,6 @@ La colada (fundición) ahora es lo que cumple el requerimiento. Las piezas **bue
 
   Los que deje vacíos o en 0 no se guardan. Los **consumibles** (termocuplas y, en nodular y gris, cápsulas de análisis) van en unidades («und»); el renglón **Adicional (si aplica)** lleva nombre, cantidad y unidad. El **peso bruto total** se actualiza al escribir (los consumibles no suman). Si cambia de familia con datos escritos, la pantalla pide confirmación antes de borrarlos. Después escriba las piezas buenas y malas de cada producto pendiente de esa clase. Se envía sola al volver la conexión.
 - **Campos numéricos** (colada, devoluciones, requerimiento): solo aceptan números. Los kg admiten coma o punto decimal (hasta 3 decimales); unidades y piezas, enteros. Las letras no se escriben y un valor inválido no deja guardar.
-- **Pendientes**: lista de lo que falta producir por producto, con semáforo (rojo = entrega vencida o a 5 días o menos). No muestra órdenes ni clientes.
 - Una colada abierta se cierra al terminar el día. Si el coordinador la devuelve, usted corrige solo las piezas. Cerrada, un cambio es una **corrección** que aprueba el administrador (el supervisor solo la pide dentro del mes).
 
 ### Coordinador

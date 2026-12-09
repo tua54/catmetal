@@ -2,7 +2,7 @@
 // pantallas; el Worker autoriza cada llamada: aquí se comprueban las dos cosas.
 
 import { expect, test, type Page } from '@playwright/test';
-import { MODULO_CONSUMO_ACTIVO } from './apoyo/modulo';
+import { ETAPAS_COMPLETAS_ACTIVO, MODULO_CONSUMO_ACTIVO } from './apoyo/modulo';
 import { iniciarSesionPorUI } from './apoyo/ui';
 import {
   codigoDeError,
@@ -37,15 +37,22 @@ test.describe('v2: permisos por rol en la UI', () => {
     const { page } = sup;
     await iniciarSesionPorUI(page, supervisor);
 
-    // La navegación del supervisor ofrece solo su tablero y los tipos de novedad; el módulo de
+    // La navegación del supervisor es el menú simple (v3.3, H4) o el completo con el interruptor; el módulo de
     // consumo de la v1 está oculto (ADR 0044) y solo aparece si se reactiva.
     const nav = page.getByRole('navigation', { name: 'Secciones del supervisor' });
-    await expect(nav.getByRole('link')).toHaveText([
-      'Tablero de planta',
-      'Registrar colada',
-      'Tipos de novedad',
-      ...(MODULO_CONSUMO_ACTIVO ? ['Consumo de materia prima'] : []),
-    ]);
+    await expect(nav.getByRole('link')).toHaveText(
+      ETAPAS_COMPLETAS_ACTIVO
+        ? [
+            'Tablero de planta',
+            'Registrar colada',
+            'Nueva colada',
+            'Mis coladas',
+            'Pendientes',
+            'Tipos de novedad',
+            ...(MODULO_CONSUMO_ACTIVO ? ['Consumo de materia prima'] : []),
+          ]
+        : ['Qué producir', 'Nueva colada', 'Mis coladas'],
+    );
     for (const nombre of [
       /Órdenes de compra/,
       /Correcciones/,

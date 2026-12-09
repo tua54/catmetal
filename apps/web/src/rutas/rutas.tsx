@@ -1,12 +1,12 @@
 import type { ComponentType } from 'react';
-import type { RouteObject } from 'react-router';
+import { Navigate, type RouteObject } from 'react-router';
 import { AppLayout, type HandleRuta } from '../components/layout/AppLayout';
 import { NotFoundPage } from '../pages/NotFoundPage';
 import { PantallaCarga } from '../pages/comunes/PantallaCarga';
 import { RouteErrorPage } from '../pages/RouteErrorPage';
 import { LoginPage } from '../pages/comunes/LoginPage';
 import { InicioPorRol, RequiereArea, RequierePermiso, RequiereSesion } from './guardas';
-import { moduloConsumoActivo } from '../lib/modulos';
+import { etapasCompletasActivo, moduloConsumoActivo } from '../lib/modulos';
 import { RaizApp } from './RaizApp';
 
 /** Carga diferida de la página `/diseno`. */
@@ -34,6 +34,15 @@ export function crearRutas({ diseno }: OpcionesRutas): RouteObject[] {
   // Módulo de consumo de materia prima de la v1: sus rutas solo existen si se reactiva (ADR 0044, A4).
   const consumo = moduloConsumoActivo();
   const si = (activo: boolean, ruta: RouteObject): RouteObject[] => (activo ? [ruta] : []);
+  // v3.3 (H4): el supervisor ve solo Qué producir, Nueva colada y Mis coladas. Lo demás se registra solo con
+  // el interruptor de etapas completas; las direcciones viejas redirigen (no se borró nada).
+  const etapas = etapasCompletasActivo();
+  const ir = (path: string, to: string): RouteObject => ({
+    path,
+    element: <Navigate to={to} replace />,
+  });
+  const alInicio = (...paths: string[]): RouteObject[] =>
+    etapas ? [] : paths.map((p) => ir(p, '/supervisor'));
   const rutasDev: RouteObject[] = diseno
     ? [
         {
@@ -94,11 +103,29 @@ export function crearRutas({ diseno }: OpcionesRutas): RouteObject[] {
                           children: [
                             {
                               index: true,
+                              ...(etapas
+                                ? {}
+                                : {
+                                    handle: {
+                                      titulo: 'Qué producir',
+                                      subtitulo: 'Supervisor · La colada',
+                                    } satisfies HandleRuta,
+                                  }),
                               lazy: async () => ({
-                                Component: (await import('../pages/supervisor')).TableroPlantaPage,
+                                Component: etapas
+                                  ? (await import('../pages/supervisor')).TableroPlantaPage
+                                  : (await import('../pages/v3')).ConsolidadoPage,
                               }),
                             },
-                            {
+                            ...alInicio(
+                              'planta/*',
+                              'novedades/*',
+                              'coladas/nueva',
+                              'tipos-novedad',
+                              'pendientes',
+                            ),
+                            ...(consumo ? [] : alInicio('consumo/*')),
+                            ...si(etapas, {
                               path: 'planta/:ordenId/:etapa',
                               handle: {
                                 titulo: 'Registrar etapa',
@@ -107,8 +134,8 @@ export function crearRutas({ diseno }: OpcionesRutas): RouteObject[] {
                               lazy: async () => ({
                                 Component: (await import('../pages/supervisor')).RegistrarEtapaPage,
                               }),
-                            },
-                            {
+                            }),
+                            ...si(etapas, {
                               path: 'coladas/nueva',
                               handle: {
                                 titulo: 'Registrar colada',
@@ -118,8 +145,8 @@ export function crearRutas({ diseno }: OpcionesRutas): RouteObject[] {
                                 Component: (await import('../pages/supervisor'))
                                   .RegistrarColadaPage,
                               }),
-                            },
-                            {
+                            }),
+                            ...si(etapas, {
                               path: 'planta/:ordenId/:etapa/novedad',
                               handle: {
                                 titulo: 'Novedad de etapa',
@@ -128,8 +155,8 @@ export function crearRutas({ diseno }: OpcionesRutas): RouteObject[] {
                               lazy: async () => ({
                                 Component: (await import('../pages/supervisor')).NovedadEtapaPage,
                               }),
-                            },
-                            {
+                            }),
+                            ...si(etapas, {
                               path: 'novedades/:id/corregir',
                               handle: {
                                 titulo: 'Corregir novedad',
@@ -139,7 +166,7 @@ export function crearRutas({ diseno }: OpcionesRutas): RouteObject[] {
                                 Component: (await import('../pages/supervisor'))
                                   .CorregirNovedadPage,
                               }),
-                            },
+                            }),
                             {
                               path: 'coladas/v3',
                               handle: {
@@ -150,7 +177,7 @@ export function crearRutas({ diseno }: OpcionesRutas): RouteObject[] {
                                 Component: (await import('../pages/v3')).ColadaNuevaPage,
                               }),
                             },
-                            {
+                            ...si(etapas, {
                               path: 'coladas/cerradas',
                               handle: {
                                 titulo: 'Coladas cerradas',
@@ -159,8 +186,19 @@ export function crearRutas({ diseno }: OpcionesRutas): RouteObject[] {
                               lazy: async () => ({
                                 Component: (await import('../pages/v3')).ColadasPage,
                               }),
-                            },
+                            }),
+                            ...(etapas ? [] : [ir('coladas/cerradas', '/supervisor/coladas')]),
                             {
+                              path: 'coladas',
+                              handle: {
+                                titulo: 'Mis coladas',
+                                subtitulo: 'Supervisor · La colada',
+                              } satisfies HandleRuta,
+                              lazy: async () => ({
+                                Component: (await import('../pages/v3')).MisColadasPage,
+                              }),
+                            },
+                            ...si(etapas, {
                               path: 'pendientes',
                               handle: {
                                 titulo: 'Pendientes por producir',
@@ -169,8 +207,8 @@ export function crearRutas({ diseno }: OpcionesRutas): RouteObject[] {
                               lazy: async () => ({
                                 Component: (await import('../pages/v3')).ConsolidadoPage,
                               }),
-                            },
-                            {
+                            }),
+                            ...si(etapas, {
                               path: 'tipos-novedad',
                               handle: {
                                 titulo: 'Tipos de novedad',
@@ -179,7 +217,7 @@ export function crearRutas({ diseno }: OpcionesRutas): RouteObject[] {
                               lazy: async () => ({
                                 Component: (await import('../pages/supervisor')).TiposNovedadPage,
                               }),
-                            },
+                            }),
                             ...si(consumo, {
                               path: 'consumo',
                               handle: {

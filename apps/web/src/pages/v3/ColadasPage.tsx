@@ -19,7 +19,7 @@ import { apiV3, type PourDetalle } from '../../features/v3/api';
  * reabrir y corregir las de cualquier mes. Los cambios quedan pendientes hasta que el administrador
  * los aprueba. Las coladas con una corrección pendiente se marcan.
  */
-export function ColadasPage() {
+export function ColadasPage({ conTitulo = true }: { conTitulo?: boolean } = {}) {
   const avisos = useAvisos();
   const cliente = useQueryClient();
   const esAdmin = useSesion((e) => e.permisos.includes('correcciones.registrar'));
@@ -69,8 +69,8 @@ export function ColadasPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-2xl font-bold text-ink-950">Coladas cerradas</h1>
-      <Tarjeta titulo="Coladas">
+      {conTitulo && <h1 className="text-2xl font-bold text-ink-950">Coladas cerradas</h1>}
+      <Tarjeta titulo="Coladas cerradas">
         {q.isPending ? (
           <TextoCargando texto="Cargando…" />
         ) : q.isError ? (

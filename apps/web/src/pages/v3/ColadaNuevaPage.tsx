@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
-import { useNavigate } from 'react-router';
+import { useNavigate, useSearchParams } from 'react-router';
 import { useSincronizacion } from '../../app/contexto-sincronizacion';
 import { useSesion } from '../../auth';
 import {
@@ -28,6 +28,7 @@ import { numeroDeTexto, validarNumero } from '../../lib/numero';
 export function ColadaNuevaPage() {
   const avisos = useAvisos();
   const navegar = useNavigate();
+  const [params] = useSearchParams();
   const { cambioLocal } = useSincronizacion();
   const userId = useSesion((e) => e.usuario?.id ?? null);
   const cat = useQuery({
@@ -41,7 +42,7 @@ export function ColadaNuevaPage() {
     staleTime: 600_000,
   });
   const [cuba, setCuba] = useState('');
-  const [familia, setFamilia] = useState('');
+  const [familia, setFamilia] = useState(params.get('familia') ?? '');
   const [clase, setClase] = useState('');
   const [sinter, setSinter] = useState(false);
   const [carga, setCarga] = useState<ValoresCarga>(CARGA_VACIA);

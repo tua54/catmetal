@@ -10,3 +10,12 @@
 export function moduloConsumoActivo(): boolean {
   return import.meta.env.VITE_MODULO_CONSUMO === 'true';
 }
+
+/**
+ * `true` si el supervisor ve el menú completo de las etapas (v3.3, H4). Apagado por defecto: hoy solo hay
+ * un supervisor y solo se registra fundición, así que su menú es Qué producir, Nueva colada y Mis coladas.
+ * No se borró nada: se reactiva compilando con `VITE_ETAPAS_COMPLETAS=true` (docs/despliegue.md).
+ */
+export function etapasCompletasActivo(): boolean {
+  return import.meta.env.VITE_ETAPAS_COMPLETAS === 'true';
+}

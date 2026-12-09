@@ -22,6 +22,7 @@ import { generarDevVars } from './gen-dev-vars.mjs';
 import {
   CONTRASENA_E2E,
   DIR_ESTADO_E2E,
+  ETAPAS_COMPLETAS_E2E,
   MODULO_CONSUMO_E2E,
   PUERTO_E2E,
   RAIZ,
@@ -81,7 +82,11 @@ if (process.env.E2E_SIN_BUILD === '1') {
 } else {
   ejecutar('Compilando la PWA (vite build)…', [VITE, 'build'], {
     cwd: dirWeb,
-    env: { ...entorno, VITE_MODULO_CONSUMO: String(MODULO_CONSUMO_E2E) },
+    env: {
+      ...entorno,
+      VITE_MODULO_CONSUMO: String(MODULO_CONSUMO_E2E),
+      VITE_ETAPAS_COMPLETAS: String(ETAPAS_COMPLETAS_E2E),
+    },
   });
 }
 

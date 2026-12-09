@@ -20,6 +20,7 @@ import {
   Tarjeta,
   useAvisos,
 } from '../../../components/ui';
+import { etapasCompletasActivo } from '../../../lib/modulos';
 import { erroresDeCampo, esCodigo, mensajeDeError } from '../../../features/admin/errores';
 import { Cargando, ErrorConsulta, SinConexionAdmin } from '../../../features/admin/EstadosConsulta';
 import { useEnLinea } from '../../../features/admin/formularios';
@@ -265,17 +266,20 @@ export function NuevaOrdenProduccionPage() {
             ayuda="Opcional. El cliente de los informes sale de la orden de compra. Las subórdenes heredan el vínculo; cambiarlo después es una corrección del administrador."
             onChange={(evento) => setOrdenCompra(evento.target.value)}
           />
-          <SelectCorto
-            etiqueta="Supervisor responsable (opcional)"
-            opciones={(supervisores.data ?? []).map((sup) => ({
-              valor: sup.id,
-              etiqueta: sup.nombre,
-            }))}
-            textoVacio="Sin responsable"
-            value={responsable}
-            ayuda="Solo informativo: cualquier supervisor puede reportar cualquier etapa."
-            onChange={(evento) => setResponsable(evento.target.value)}
-          />
+          {/* v3.3 (H4): sin asignación de supervisores mientras las demás etapas estén apagadas. */}
+          {etapasCompletasActivo() && (
+            <SelectCorto
+              etiqueta="Supervisor responsable (opcional)"
+              opciones={(supervisores.data ?? []).map((sup) => ({
+                valor: sup.id,
+                etiqueta: sup.nombre,
+              }))}
+              textoVacio="Sin responsable"
+              value={responsable}
+              ayuda="Solo informativo: cualquier supervisor puede reportar cualquier etapa."
+              onChange={(evento) => setResponsable(evento.target.value)}
+            />
+          )}
           <div className="flex flex-col gap-3">
             <SelectCorto
               etiqueta="Ruta"

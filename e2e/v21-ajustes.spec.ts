@@ -9,7 +9,7 @@
 
 import { expect, test } from '@playwright/test';
 import { esperarTodoSincronizado } from './apoyo/consumos';
-import { MODULO_CONSUMO_ACTIVO } from './apoyo/modulo';
+import { MODULO_CONSUMO_ACTIVO, requiereEtapasCompletas } from './apoyo/modulo';
 import { iniciarSesionPorUI } from './apoyo/ui';
 import {
   cifras,
@@ -39,6 +39,9 @@ import {
   guardarEntrega,
   iniciarEtapaAbierta,
 } from './apoyo/v2-ui';
+
+// Usa el tablero de planta y otras pantallas ocultas del supervisor (v3.3, H4).
+requiereEtapasCompletas();
 
 test.describe('v2.1 · A1: cerrar una etapa sin piezas en proceso', () => {
   test('novedad en la ÚLTIMA etapa: "Terminar etapa", "En suborden" y recepción', async ({

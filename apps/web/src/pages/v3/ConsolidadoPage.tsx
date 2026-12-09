@@ -1,6 +1,8 @@
 import { formatearCantidad } from '@catmetal/shared';
 import { useQuery } from '@tanstack/react-query';
-import { Tarjeta, TextoCargando } from '../../components/ui';
+import { useState } from 'react';
+import { Link } from 'react-router';
+import { SelectCorto, Tarjeta, TextoCargando } from '../../components/ui';
 import { apiV3 } from '../../features/v3/api';
 
 const CLASE = {
@@ -10,13 +12,44 @@ const CLASE = {
 } as const;
 const TEXTO = { verde: 'En plazo', amarillo: 'Próxima', rojo: 'Urgente' } as const;
 
-/** Consolidado de lo que falta producir por producto (V1b). El supervisor no ve órdenes ni clientes. */
+/**
+ * Qué producir (V1b; inicio del supervisor desde la v3.3): consolidado de lo que falta producir por producto, con
+ * filtro por familia. «Nueva colada» abre el formulario con la familia elegida. El supervisor no ve órdenes ni clientes.
+ */
 export function ConsolidadoPage() {
   const q = useQuery({ queryKey: ['v3', 'consolidado'], queryFn: apiV3.consolidado });
+  const [familia, setFamilia] = useState('');
+  const familias = [
+    ...new Set((q.data ?? []).flatMap((f) => (f.familia === null ? [] : [f.familia]))),
+  ];
+  const filas = (q.data ?? []).filter((f) => familia === '' || f.familia === familia);
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-2xl font-bold text-ink-950">Pendientes por producir</h1>
-      <Tarjeta titulo="Consolidado por producto">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <h1 className="text-2xl font-bold text-ink-950">Qué producir</h1>
+        <Link
+          to={
+            familia === '' ? '/supervisor/coladas/v3' : `/supervisor/coladas/v3?familia=${familia}`
+          }
+          className="inline-flex min-h-12 items-center rounded-md bg-brand-600 px-5 text-base font-semibold text-white"
+        >
+          Nueva colada
+        </Link>
+      </div>
+      {familias.length > 0 && (
+        <div className="max-w-xs">
+          <SelectCorto
+            etiqueta="Familia"
+            textoVacio="Todas"
+            opciones={familias.map((f) => ({ valor: f, etiqueta: f }))}
+            value={familia}
+            onChange={(e) => {
+              setFamilia(e.target.value);
+            }}
+          />
+        </div>
+      )}
+      <Tarjeta titulo="Pendientes por producto">
         {q.isPending ? (
           <TextoCargando texto="Cargando…" />
         ) : q.isError ? (
@@ -34,7 +67,7 @@ export function ConsolidadoPage() {
               </tr>
             </thead>
             <tbody>
-              {q.data.map((f) => (
+              {filas.map((f) => (
                 <tr key={f.product_id}>
                   <td className="cifras">
                     {f.codigo}

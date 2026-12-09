@@ -13,6 +13,7 @@ import { Insignia } from '../../../features/logistica/Insignia';
 import { NOMBRE_ETAPA } from '../../../features/produccion/etiquetas';
 import { guardarArchivo } from '../../../features/validacion/descarga';
 import { reintentarConsulta } from '../../../features/validacion/mensajes';
+import { etapasCompletasActivo } from '../../../lib/modulos';
 
 const DIA_MS = 24 * 60 * 60 * 1000;
 
@@ -440,16 +441,18 @@ export function IndicadoresPage() {
             value={hasta}
             onChange={(e) => setHasta(e.target.value)}
           />
-          <SelectCorto
-            etiqueta="Supervisor responsable"
-            opciones={(supervisores.data ?? []).map((sup) => ({
-              valor: sup.id,
-              etiqueta: sup.nombre,
-            }))}
-            textoVacio="Todos"
-            value={responsable}
-            onChange={(e) => setResponsable(e.target.value)}
-          />
+          {etapasCompletasActivo() && (
+            <SelectCorto
+              etiqueta="Supervisor responsable"
+              opciones={(supervisores.data ?? []).map((sup) => ({
+                valor: sup.id,
+                etiqueta: sup.nombre,
+              }))}
+              textoVacio="Todos"
+              value={responsable}
+              onChange={(e) => setResponsable(e.target.value)}
+            />
+          )}
           <div className="flex flex-wrap gap-2">
             <Boton variante="secundario" onClick={() => preajuste(7)}>
               Últimos 7 días

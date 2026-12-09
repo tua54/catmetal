@@ -8,3 +8,4 @@ export { ClasificarProductosPage } from './ClasificarProductosPage';
 export { DevolucionesPage } from './DevolucionesPage';
 export { ColadasPage } from './ColadasPage';
 export { CorreccionesColadasPage } from './CorreccionesColadasPage';
+export { MisColadasPage } from './MisColadasPage';

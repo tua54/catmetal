@@ -157,12 +157,12 @@ test.describe('v3.1: flujos por la interfaz', () => {
         },
       ],
     });
-    const s = await pagina(browser, a.supervisor, '/supervisor/pendientes');
-    await expect(s.page.getByRole('heading', { name: 'Pendientes por producir' })).toBeVisible();
+    const s = await pagina(browser, a.supervisor, '/supervisor');
+    await expect(s.page.getByRole('heading', { name: 'Qué producir' })).toBeVisible();
     const fila = s.page.getByRole('row').filter({ hasText: p.codigo });
     await expect(fila.getByText('Urgente')).toBeVisible();
     await expect(s.page.getByText('CLI-SECRETO')).toHaveCount(0);
-    await analizar(s.page, 'Supervisor · Pendientes');
+    await analizar(s.page, 'Supervisor · Qué producir');
     await s.contexto.close();
 
     const c = await pagina(browser, a.coordinador, '/coordinador/pendientes');

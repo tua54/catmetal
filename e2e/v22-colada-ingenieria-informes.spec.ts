@@ -30,6 +30,10 @@ import {
   buscarOrdenEnTablero,
   esperarServiceWorkerActivo,
 } from './apoyo/v2-ui';
+import { requiereEtapasCompletas } from './apoyo/modulo';
+
+// Usa el tablero de planta y otras pantallas ocultas del supervisor (v3.3, H4).
+requiereEtapasCompletas();
 
 const SIN_ACCESO = { name: 'No tiene acceso a esta pantalla', level: 1 } as const;
 

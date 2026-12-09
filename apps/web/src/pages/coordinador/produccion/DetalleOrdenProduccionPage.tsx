@@ -19,6 +19,7 @@ import {
   Tarjeta,
   useAvisos,
 } from '../../../components/ui';
+import { etapasCompletasActivo } from '../../../lib/modulos';
 import { mensajeDeError } from '../../../features/admin/errores';
 import { Cargando, ErrorConsulta, SinConexionAdmin } from '../../../features/admin/EstadosConsulta';
 import { useEnLinea } from '../../../features/admin/formularios';
@@ -425,12 +426,14 @@ export function DetalleOrdenProduccionPage() {
           </Dato>
           <Dato etiqueta="Fecha de entrega">{formatearDia(orden.fecha_entrega)}</Dato>
           <Dato etiqueta="Ruta">{etiquetaRuta(orden.ruta)}</Dato>
-          <ResponsableOrden
-            orden={orden}
-            responsable={detalle.responsable ?? null}
-            puedeCambiar={puedeAsignarResponsable}
-            enLinea={enLinea}
-          />
+          {etapasCompletasActivo() && (
+            <ResponsableOrden
+              orden={orden}
+              responsable={detalle.responsable ?? null}
+              puedeCambiar={puedeAsignarResponsable}
+              enLinea={enLinea}
+            />
+          )}
           <Dato etiqueta="Creada">{formatearFechaHora(orden.created_at)}</Dato>
           {orden.cerrada_at !== null && (
             <Dato etiqueta="Cerrada">{formatearFechaHora(orden.cerrada_at)}</Dato>

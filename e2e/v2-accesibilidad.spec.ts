@@ -29,6 +29,7 @@ import {
   iniciarEtapaAbierta,
 } from './apoyo/v2-ui';
 import { join } from 'node:path';
+import { ETAPAS_COMPLETAS_ACTIVO } from './apoyo/modulo';
 
 const CSV = join(
   import.meta.dirname,
@@ -42,6 +43,7 @@ const CSV = join(
 
 test.describe('Accesibilidad v2 (axe, WCAG 2.1 AA)', () => {
   test('supervisor: tablero de planta, registrar etapa y novedad', async ({ browser, request }) => {
+    test.skip(!ETAPAS_COMPLETAS_ACTIVO, 'Tablero de planta oculto por defecto (v3.3, H4)');
     test.setTimeout(150_000);
     const { supervisor, coordinador } = await crearActores(request, 'AxeSup');
     await crearTipoNovedadApi(request, supervisor, true);

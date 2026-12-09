@@ -28,6 +28,10 @@ import {
   guardarEntrega,
   iniciarEtapaAbierta,
 } from './apoyo/v2-ui';
+import { requiereEtapasCompletas } from './apoyo/modulo';
+
+// Usa el tablero de planta y otras pantallas ocultas del supervisor (v3.3, H4).
+requiereEtapasCompletas();
 
 test.describe('v2: rutas, novedades rechazadas y entregas parciales', () => {
   test('ruta corta: la orden solo ofrece mecanizado y alistamiento; fundición no se puede reportar', async ({

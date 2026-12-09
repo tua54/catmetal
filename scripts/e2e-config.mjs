@@ -35,5 +35,12 @@ export const CONTRASENA_E2E = process.env.E2E_SEED_PASSWORD ?? 'Prueba-E2E-Catme
  */
 export const MODULO_CONSUMO_E2E = process.env.E2E_MODULO_CONSUMO === 'true';
 
+/**
+ * v3.3 (H4): el menú del supervisor es simple por defecto (Qué producir, Nueva colada, Mis coladas), también en
+ * E2E. Las pruebas de las pantallas ocultas (`e2e/apoyo/modulo.ts`) solo corren con `E2E_ETAPAS_COMPLETAS=true`,
+ * que compila la PWA con `VITE_ETAPAS_COMPLETAS=true`.
+ */
+export const ETAPAS_COMPLETAS_E2E = process.env.E2E_ETAPAS_COMPLETAS === 'true';
+
 /** Estado persistente de Miniflare (D1, R2, KV) de E2E: dentro de .wrangler/, ignorado por git. */
 export const DIR_ESTADO_E2E = join(RAIZ, 'apps', 'worker', '.wrangler', 'e2e');

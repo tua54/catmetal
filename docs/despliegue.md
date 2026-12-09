@@ -417,7 +417,9 @@ El módulo de consumo de materia prima de la v1 está **apagado por defecto**:
 - Worker: variable `MODULO_CONSUMO` en `wrangler.jsonc` (`"false"`; se repite en cada entorno). Con otro valor que `"true"`, `/materials`, `/orders`, `/consumptions`, `/evidences`, `/validations` y `/reports` responden 404 `MODULO_NO_DISPONIBLE`.
 - PWA: variable de compilación `VITE_MODULO_CONSUMO` (apagada si no vale `true`).
 
-Para reactivarlo, ponga **las dos** en `true` y compile y despliegue de nuevo. Los dos valores deben coincidir.
+Menú del supervisor (v3.3, H4): la PWA muestra el menú simple (Qué producir, Nueva colada, Mis coladas). Para volver al menú completo de las etapas (tablero de planta, registro de colada v2.2, tipos de novedad, pendientes) compile con `VITE_ETAPAS_COMPLETAS=true`; ahí también se muestran la asignación de supervisores y el responsable. No cambia nada en el Worker.
+
+Para reactivar el módulo de consumo, ponga **las dos** en `true` y compile y despliegue de nuevo. Los dos valores deben coincidir.
 
 ### 14.3 Órdenes de compra existentes
 

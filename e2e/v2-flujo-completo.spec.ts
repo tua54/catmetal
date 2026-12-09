@@ -31,6 +31,10 @@ import {
   guardarEntrega,
   iniciarEtapaAbierta,
 } from './apoyo/v2-ui';
+import { requiereEtapasCompletas } from './apoyo/modulo';
+
+// Usa el tablero de planta y otras pantallas ocultas del supervisor (v3.3, H4).
+requiereEtapasCompletas();
 
 const RUTA_COMPLETA = 'Fundición → Mecanizado → Alistamiento';
 
