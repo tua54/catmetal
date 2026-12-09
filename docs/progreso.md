@@ -341,3 +341,11 @@ Base: v3.1. Misión: `docs/referencia/v3/PROMPT-V3.2.md`. Hallazgos H1–H3. Res
 
 ## Siguiente paso
 v3.2 terminada (ver `docs/INFORME-V3.2.md`). Equipo humano: CI completo, push y PR.
+
+
+## Sesión v3.3 (en curso)
+
+Base: v3.2. Misión: `docs/referencia/v3/PROMPT-V3.3.md` (H4: menú del supervisor simple). Restricción: una cosa a la vez, workers=1, sin suites completas.
+
+## Siguiente paso
+F1: prueba de regresión del menú; menú Qué producir / Nueva colada / Mis coladas; redirecciones; ocultar asignación y responsable.

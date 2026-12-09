@@ -29,3 +29,10 @@ Peso bruto total:  0 kg
 ## H3 Campo de kilogramos acepta letras
 - Se pudo escribir "ed" en Kilogramos.
 - Confirmado por el usuario: todos los campos son solo un número, sin letras. Corregir: solo números con coma o punto decimal en kg (hasta 3 decimales) y enteros en unidades y piezas, inputmode="decimal", mensaje claro si el valor no es válido; no se puede guardar con valores inválidos. Revisar todos los campos numéricos de la colada (carga, consumibles, buenas, malas) y de las demás pantallas v3.
+
+## H4 (v3.3) Menú del supervisor: solo lo de la colada
+Por ahora hay un solo supervisor y solo se registra fundición. Hoy su menú mezcla v2 y v3: "Tablero de planta" (inicio), "Registrar colada" (la de la v2.2), "Nueva colada" (v3), "Coladas cerradas", "Pendientes" y "Tipos de novedad".
+- Menú nuevo del supervisor, en este orden: **Qué producir** (el consolidado de pendientes de V1b, que es la pantalla de inicio al entrar), **Nueva colada** (v3), **Mis coladas** (las del día abiertas para seguir llenando o cerrar, y las cerradas con "Solicitar corrección").
+- Ocultar (sin borrar código, datos ni pruebas; detrás del interruptor de etapas/módulos del administrador): Tablero de planta, Registrar colada de la v2.2, Tipos de novedad (en la v3 las piezas malas son la novedad) y Consumo de materia prima. Si alguien entra por la dirección vieja, redirige a "Qué producir".
+- Sin asignación de supervisores: todas las órdenes y coladas son visibles para cualquier supervisor por defecto; la asignación de supervisores y el "responsable" de la v2 se ocultan en las pantallas del coordinador y del administrador mientras las demás etapas estén apagadas. No cambiar los permisos del servidor (ya permiten a cualquier supervisor registrar coladas); solo la navegación.
+- Actualizar las pruebas de rutas y navegación (rutas.test, navegación accesible, E2E del supervisor) para el menú nuevo sin bajar lo que verifican; las pruebas de las pantallas ocultas siguen corriendo con el interruptor encendido.
