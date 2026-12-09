@@ -27,13 +27,22 @@ const textoCorto = (max: number) => z.string().trim().min(1).max(max);
 const kgSchema = z.number().positive().max(1_000_000);
 const piezasSchema = z.number().int().min(0).max(1_000_000);
 
-export const cargaColadaSchema = z.object({
-  tipo: z.enum(['material', 'consumible', 'adicional']),
-  clave: textoCorto(60),
-  nombre: textoCorto(120).optional(),
-  cantidad: kgSchema,
-  unidad: z.enum(['kg', 'und', 'g', 'l', 'ml', 'm']),
-});
+export const cargaColadaSchema = z
+  .object({
+    tipo: z.enum(['material', 'consumible', 'adicional']),
+    clave: textoCorto(60),
+    nombre: textoCorto(120).optional(),
+    cantidad: kgSchema,
+    unidad: z.enum(['kg', 'und', 'g', 'l', 'ml', 'm']),
+  })
+  .superRefine((c, ctx) => {
+    // v3.2 (H3): kg con hasta 3 decimales; unidades (und) siempre enteras.
+    if (c.unidad === 'und' && !Number.isInteger(c.cantidad)) {
+      ctx.addIssue({ code: 'custom', path: ['cantidad'], message: 'Las unidades son enteras.' });
+    } else if (Math.abs(c.cantidad * 1000 - Math.round(c.cantidad * 1000)) > 1e-6) {
+      ctx.addIssue({ code: 'custom', path: ['cantidad'], message: 'Use hasta 3 decimales.' });
+    }
+  });
 export type CargaColada = z.infer<typeof cargaColadaSchema>;
 
 export const renglonColadaSchema = z.object({

@@ -150,4 +150,12 @@ describe('DevolucionesPage', () => {
     expect(await screen.findByRole('combobox', { name: /orden de compra/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Registrar devolución' })).toBeDisabled();
   });
+
+  it('v3.2 · la cantidad de piezas no admite letras ni decimales', async () => {
+    montar();
+    await screen.findByRole('combobox', { name: /orden de compra/i });
+    const cantidad = screen.getByRole('textbox', { name: /^Cantidad .piezas./ });
+    await userEvent.type(cantidad, 'ed4,5');
+    expect(cantidad).toHaveValue('45');
+  });
 });

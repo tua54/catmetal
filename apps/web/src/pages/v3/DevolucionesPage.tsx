@@ -5,11 +5,13 @@ import { Link } from 'react-router';
 import {
   Boton,
   Campo,
+  CampoNumerico,
   SelectBuscable,
   Tarjeta,
   TextoCargando,
   useAvisos,
 } from '../../components/ui';
+import { numeroDeTexto } from '../../lib/numero';
 import { mensajeDeError } from '../../features/admin/errores';
 import { crearApiCompras } from '../../features/compras/api';
 import { apiV3, type Devolucion } from '../../features/v3/api';
@@ -81,7 +83,7 @@ export function DevolucionesPage() {
   const [creada, setCreada] = useState<{ codigo: string } | null>(null);
 
   const elegido = disponibles.data?.find((d) => d.product_id === productoId);
-  const excede = elegido !== undefined && Number(cantidad) > elegido.disponible;
+  const excede = elegido !== undefined && numeroDeTexto(cantidad, 'entero') > elegido.disponible;
 
   const crear = useMutation({
     mutationFn: async () => {
@@ -90,7 +92,7 @@ export function DevolucionesPage() {
         id,
         purchase_order_id: ocId,
         product_id: productoId,
-        cantidad: Number(cantidad),
+        cantidad: numeroDeTexto(cantidad, 'entero'),
         motivo,
         fecha,
         fecha_entrega: entrega,
@@ -232,16 +234,12 @@ export function DevolucionesPage() {
                   ))}
                 </select>
               </label>
-              <Campo
+              <CampoNumerico
                 etiqueta="Cantidad (piezas)"
-                type="number"
-                min={1}
-                step={1}
+                tipo="entero"
                 requerido
                 value={cantidad}
-                onChange={(e) => {
-                  setCantidad(e.target.value);
-                }}
+                onValor={setCantidad}
                 ayuda={
                   elegido === undefined
                     ? undefined

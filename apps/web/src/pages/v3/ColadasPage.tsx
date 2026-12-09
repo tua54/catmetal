@@ -1,9 +1,17 @@
 import { diaBogota, formatearCantidad } from '@catmetal/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
-import { AreaTexto, Boton, Campo, Tarjeta, TextoCargando, useAvisos } from '../../components/ui';
+import {
+  AreaTexto,
+  Boton,
+  CampoNumerico,
+  Tarjeta,
+  TextoCargando,
+  useAvisos,
+} from '../../components/ui';
 import { useSesion } from '../../auth';
 import { mensajeDeError } from '../../features/admin/errores';
+import { numeroDeTexto } from '../../lib/numero';
 import { apiV3, type PourDetalle } from '../../features/v3/api';
 
 /**
@@ -38,8 +46,8 @@ export function ColadasPage() {
         (elegida?.renglones ?? []).map((r) => ({
           id: r.id,
           product_id: r.product_id,
-          buenas: Number(valores[r.id]?.buenas ?? r.buenas),
-          malas: Number(valores[r.id]?.malas ?? r.malas),
+          buenas: numeroDeTexto(valores[r.id]?.buenas ?? String(r.buenas), 'entero'),
+          malas: numeroDeTexto(valores[r.id]?.malas ?? String(r.malas), 'entero'),
         })),
       ),
     onSuccess: () => {
@@ -136,33 +144,29 @@ export function ColadasPage() {
                   <tr key={r.id}>
                     <td className="cifras">{r.codigo ?? r.producto_codigo ?? r.product_id}</td>
                     <td>
-                      <Campo
+                      <CampoNumerico
                         etiqueta={`Buenas de ${r.codigo ?? r.producto_codigo ?? r.product_id}`}
                         etiquetaOculta
-                        type="number"
-                        min={0}
-                        step={1}
+                        tipo="entero"
                         value={valores[r.id]?.buenas ?? ''}
-                        onChange={(ev) => {
+                        onValor={(t) => {
                           setValores((v) => ({
                             ...v,
-                            [r.id]: { buenas: ev.target.value, malas: v[r.id]?.malas ?? '0' },
+                            [r.id]: { buenas: t, malas: v[r.id]?.malas ?? '0' },
                           }));
                         }}
                       />
                     </td>
                     <td>
-                      <Campo
+                      <CampoNumerico
                         etiqueta={`Malas de ${r.codigo ?? r.producto_codigo ?? r.product_id}`}
                         etiquetaOculta
-                        type="number"
-                        min={0}
-                        step={1}
+                        tipo="entero"
                         value={valores[r.id]?.malas ?? ''}
-                        onChange={(ev) => {
+                        onValor={(t) => {
                           setValores((v) => ({
                             ...v,
-                            [r.id]: { buenas: v[r.id]?.buenas ?? '0', malas: ev.target.value },
+                            [r.id]: { buenas: v[r.id]?.buenas ?? '0', malas: t },
                           }));
                         }}
                       />

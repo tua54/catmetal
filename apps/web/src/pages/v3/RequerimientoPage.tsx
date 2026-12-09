@@ -4,11 +4,13 @@ import { useState, type FormEvent } from 'react';
 import {
   Boton,
   Campo,
+  CampoNumerico,
   SelectBuscable,
   Tarjeta,
   TextoCargando,
   useAvisos,
 } from '../../components/ui';
+import { numeroDeTexto } from '../../lib/numero';
 import { crearApiLogistica } from '../../features/logistica/api';
 import { mensajeDeError } from '../../features/admin/errores';
 import { ConsolidadoDiario } from '../../features/requerimiento/ConsolidadoDiario';
@@ -43,10 +45,10 @@ export function RequerimientoPage() {
         lineas: [
           {
             id: uuidv7(),
-            prioridad: Number(f.prioridad),
+            prioridad: numeroDeTexto(f.prioridad, 'entero'),
             cliente: f.cliente,
             product_id: f.product_id,
-            unidades: Number(f.unidades),
+            unidades: numeroDeTexto(f.unidades, 'entero'),
             fecha_entrega: f.fecha,
           },
         ],
@@ -93,6 +95,14 @@ export function RequerimientoPage() {
     e.preventDefault();
     crear.mutate();
   };
+  const entero = (k: 'unidades' | 'prioridad', etiqueta: string) => (
+    <CampoNumerico
+      etiqueta={etiqueta}
+      tipo="entero"
+      value={f[k]}
+      onValor={(t) => setF((p) => ({ ...p, [k]: t }))}
+    />
+  );
   const campo = (k: keyof typeof f, etiqueta: string, tipo = 'text') => (
     <Campo
       etiqueta={etiqueta}
@@ -122,9 +132,9 @@ export function RequerimientoPage() {
               }}
               placeholder="Escriba el código o la descripción"
             />
-            {campo('unidades', 'Unidades', 'number')}
+            {entero('unidades', 'Unidades')}
             {campo('fecha', 'Fecha de entrega', 'date')}
-            {campo('prioridad', 'Prioridad', 'number')}
+            {entero('prioridad', 'Prioridad')}
           </div>
           <div className="mt-4">
             <Boton type="submit" cargando={crear.isPending} textoCargando="Guardando…">
@@ -216,20 +226,17 @@ export function RequerimientoPage() {
               >
                 Descargar líneas nuevas (Excel)
               </Boton>
-              <Campo
+              <CampoNumerico
                 etiqueta="N.º de lote a reimprimir"
-                type="number"
-                min={1}
+                tipo="entero"
                 value={lote}
-                onChange={(e) => {
-                  setLote(e.target.value);
-                }}
+                onValor={setLote}
               />
               <Boton
                 variante="secundario"
                 disabled={lote === ''}
                 onClick={() => {
-                  imprimir.mutate({ formato: 'excel', copia: Number(lote) });
+                  imprimir.mutate({ formato: 'excel', copia: numeroDeTexto(lote, 'entero') });
                 }}
               >
                 Reimprimir lote (COPIA, Excel)
