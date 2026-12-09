@@ -6,6 +6,7 @@ export { BloqueNovedad, type PropsBloqueNovedad } from './BloqueNovedad';
 export { Boton, type PropsBoton } from './Boton';
 export { clasesBoton, type TamanoBoton, type VarianteBoton } from './estilos-boton';
 export { AreaTexto, Campo, type PropsAreaTexto, type PropsCampo } from './Campo';
+export { CampoNumerico, type PropsCampoNumerico } from './CampoNumerico';
 export { CapaModal, type PropsCapaModal } from './CapaModal';
 export { Chip, type EstadoChip, type PropsChip } from './Chip';
 export {

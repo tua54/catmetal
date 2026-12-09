@@ -10,6 +10,7 @@ export interface ItemCatalogo {
   familia: string | null;
   unidad: string | null;
   activo: number;
+  orden?: number;
 }
 export interface FilaConsolidado {
   product_id: string;
