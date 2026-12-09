@@ -49,13 +49,6 @@ test.describe('v3: la colada y el requerimiento', () => {
         },
       ],
     });
-    const catalogo = await llamarApiOk<{ tipo: string; clave: string; familia: string | null }[]>(
-      request,
-      coordinador,
-      'GET',
-      '/catalogs',
-    );
-    const material = catalogo.find((i) => i.tipo === 'material' && i.familia === 'aceros')!.clave;
 
     const sup = await paginaNueva(browser);
     await iniciarSesionPorUI(sup.page, supervisor);
@@ -69,8 +62,13 @@ test.describe('v3: la colada y el requerimiento', () => {
     await sup.page.getByLabel('Cuba').selectOption('acero_300');
     await sup.page.getByLabel('Familia').selectOption('aceros');
     await sup.page.getByLabel('Clase').selectOption('inox_304');
-    await sup.page.getByLabel('Material').selectOption(material);
-    await sup.page.getByLabel('Kilogramos').fill('100');
+    // v3.2: una fila fija por material de la familia (sin repetidos ni lista desplegable).
+    await expect(sup.page.getByRole('textbox', { name: 'chatarra HR' })).toHaveCount(1);
+    await expect(sup.page.getByRole('textbox', { name: 'grafito', exact: true })).toHaveCount(1);
+    await expect(sup.page.getByRole('textbox', { name: 'chatarra CR' })).toHaveCount(0);
+    await sup.page.getByRole('textbox', { name: 'chatarra HR' }).fill('100');
+    await expect(sup.page.getByTestId('peso-bruto')).toContainText('100 kg');
+    await sup.page.getByRole('textbox', { name: 'Termocuplas' }).fill('2');
     await sup.page.getByLabel(new RegExp(`^Buenas · ${producto.codigo}`)).fill('10');
     await sup.page.getByLabel(new RegExp(`^Malas · ${producto.codigo}`)).fill('1');
     await analizar(sup.page, 'Supervisor · Nueva colada');
