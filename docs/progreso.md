@@ -343,9 +343,12 @@ Base: v3.1. Misión: `docs/referencia/v3/PROMPT-V3.2.md`. Hallazgos H1–H3. Res
 v3.2 terminada (ver `docs/INFORME-V3.2.md`). Equipo humano: CI completo, push y PR.
 
 
-## Sesión v3.3 (en curso)
+## Sesión v3.3 (terminada)
 
 Base: v3.2. Misión: `docs/referencia/v3/PROMPT-V3.3.md` (H4: menú del supervisor simple). Restricción: una cosa a la vez, workers=1, sin suites completas.
 
+- F1 hecho: interruptor `VITE_ETAPAS_COMPLETAS` (ADR 0065). Menú Qué producir / Nueva colada / Mis coladas; direcciones viejas redirigen; responsable y asignación ocultos en las pantallas del coordinador/indicadores; Mis coladas (abiertas de hoy con Continuar/Cerrar, cerradas con Solicitar corrección); Qué producir con filtro de familia que preselecciona la familia en Nueva colada.
+- Autoauditoría: sin cambios de servidor ni de permisos; sin escrituras nuevas (Continuar usa `PUT /pours/:id/items` y Cerrar la cola `colada3.cerrar`, ambos ya auditados); Cerrar funciona sin conexión, Continuar requiere conexión; supuesto: el interruptor es de compilación (como el del consumo). Las pruebas de pantallas ocultas corren con el interruptor encendido en vitest; las E2E de pantallas ocultas se saltan por defecto y corren con `E2E_ETAPAS_COMPLETAS=true`.
+
 ## Siguiente paso
-F1: prueba de regresión del menú; menú Qué producir / Nueva colada / Mis coladas; redirecciones; ocultar asignación y responsable.
+v3.3 terminada (ver `docs/INFORME-V3.3.md`). Equipo humano: CI completo (incluida una corrida con `E2E_ETAPAS_COMPLETAS=true`), push y PR.
