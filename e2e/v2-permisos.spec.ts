@@ -115,9 +115,9 @@ test.describe('v2: permisos por rol en la UI', () => {
     // Ve su propia navegación completa...
     const nav = page
       .getByRole('navigation')
-      .filter({ has: page.getByRole('link', { name: 'Productos' }) });
+      .filter({ has: page.getByRole('link', { name: 'Productos', exact: true }) });
     await expect(nav.getByRole('link', { name: 'Órdenes de compra' })).toBeVisible();
-    await expect(nav.getByRole('link', { name: 'Productos' })).toBeVisible();
+    await expect(nav.getByRole('link', { name: 'Productos', exact: true })).toBeVisible();
     // v2.2 (B4): los indicadores e informes son solo del administrador.
     await expect(nav.getByRole('link', { name: 'Indicadores' })).toHaveCount(0);
     // ...pero nada de la administración.
