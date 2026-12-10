@@ -1,16 +1,20 @@
 # CLAUDE.md — Catmetal S.A.S. · Seguimiento de producción por etapas (100% Cloudflare)
 
-## Misión de esta sesión: v3.3 — menú del supervisor simple
+## Misión de esta sesión: v3.4 — hallazgos H5 a H10 de la prueba del usuario
 
-La misión completa está en `docs/referencia/v3/PROMPT-V3.3.md` y el detalle en el hallazgo H4 de `docs/referencia/v3/HALLAZGOS-V3.2.md`: el supervisor ve solo **Qué producir** (inicio), **Nueva colada** y **Mis coladas**; lo demás queda oculto detrás del interruptor, sin borrar nada. Todo lo de v3, v3.1 y v3.2 sigue vigente. **Rama: `feat/v3-coladas`** (no crear otra; nada en `main`).
+La misión completa está en `docs/referencia/v3/PROMPT-V3.4.md` y el detalle en H5–H10 de `docs/referencia/v3/HALLAZGOS-V3.2.md`. Tareas: G1 claves de caché (H10) · G2 nombres reales (H8) · G3 buscador de productos en la colada (H5) · G4 colada en dos momentos (H9) · G5 corrección solo del supervisor (H7) · G6 menú del administrador (H6) · G7 menú del coordinador. Principio: "entre más práctico, mejor". Todo lo de v3–v3.3 sigue vigente. **Rama: `feat/v3-coladas`** (no crear otra; nada en `main`).
 
-- Unidades en kg, salvo termocuplas y cápsulas (unidades). No cambiar permisos del servidor. Prueba de regresión primero. Las pruebas guardianas se completan, nunca se debilitan.
+- Unidades en kg, salvo termocuplas y cápsulas (unidades). Prueba de regresión primero. Las pruebas guardianas se completan, nunca se debilitan. Contratos de API/outbox compatibles con las tablets.
 
 **Restricción de memoria del PC**: una sola cosa a la vez; `vitest --maxWorkers=1`; `playwright --workers=1`; NO correr `pnpm test` ni `pnpm test:e2e` completos (los verifica el CI); solo los archivos tocados. Antes de cada corrida, comprobar que no hay procesos node/wrangler/workerd/vitest/playwright colgados.
 
-**Archivo final**: `docs/INFORME-V3.3.md`, commit `docs: informe de la v3.3` y tag anotado local `v3.3.0-rc1`. Sin push. Commits con `Fase: v3.3`.
+**Archivo final**: `docs/INFORME-V3.4.md`, commit `docs: informe de la v3.4` y tag anotado local `v3.4.0-rc1`. Sin push. Commits con `Fase: v3.4`.
 
-**Después de una compactación o reinicio**, lee `docs/progreso.md` (sección "Sesión v3.3") y retoma desde "Siguiente paso".
+**Después de una compactación o reinicio**, lee `docs/progreso.md` (sección "Sesión v3.4") y retoma desde "Siguiente paso".
+
+### Misión v3.3 (resumen conservado)
+
+H4 menú del supervisor: Qué producir · Nueva colada · Mis coladas; lo demás tras `VITE_ETAPAS_COMPLETAS`. Detalle en `docs/INFORME-V3.3.md`.
 
 ### Misión v3.2 (resumen conservado)
 
@@ -78,7 +82,7 @@ En este repositorio, las siguientes reglas del proyecto reemplazan a las de `~/.
 - **Sesión autónoma**: no pidas aclaraciones al usuario durante la sesión. Ante requisitos faltantes, aplica el supuesto más conservador, regístralo en `docs/preguntas-abiertas.md` o en un ADR y continúa.
 - **Migraciones**: aplicar migraciones y el seed **contra la D1 local** (`--local` o el estado de `wrangler dev`) está autorizado y es parte del trabajo. Nunca contra D1 remota.
 - **Operaciones destructivas**: borrar y recrear el estado local de desarrollo (`.wrangler/`, bases locales de prueba) está autorizado. Todo lo remoto y lo que reescriba el historial de git sigue prohibido.
-- **Marcador de cierre** `ESTADO: FINALIZADO`: úsalo solo en la respuesta final, después de crear `docs/INFORME-V3.3.md`. Nunca con `BLOQUEO.md` ni con `PAUSA.md`.
+- **Marcador de cierre** `ESTADO: FINALIZADO`: úsalo solo en la respuesta final, después de crear `docs/INFORME-V3.4.md`. Nunca con `BLOQUEO.md` ni con `PAUSA.md`.
 - **Idioma**: la comunicación, los documentos y los mensajes de commit van en español. Los identificadores del dominio siguen los nombres de la spec (`consumptions.estado`, `cantidad`, etc.). Los nombres técnicos genéricos pueden ir en inglés.
 
 Ante dudas sobre APIs o configuración de Cloudflare, Drizzle, Hono, Vite PWA, Dexie, Playwright o Claude Code, consulta la documentación oficial antes de suponer. Anota las particularidades de plataforma que descubras en `docs/notas-plataforma.md`.
@@ -136,7 +140,7 @@ Ante dudas sobre APIs o configuración de Cloudflare, Drizzle, Hono, Vite PWA, D
 
 ## Cuándo sí detenerse
 
-Un hook no te deja terminar la sesión mientras no exista uno de estos archivos: `docs/INFORME-V3.3.md`, `docs/BLOQUEO.md` o `docs/PAUSA.md`. Los informes de rondas anteriores no cuentan.
+Un hook no te deja terminar la sesión mientras no exista uno de estos archivos: `docs/INFORME-V3.4.md`, `docs/BLOQUEO.md` o `docs/PAUSA.md`. Los informes de rondas anteriores no cuentan.
 
 - **Terminaste F0–F8**: escribe `docs/INFORME-V2.md` (ver al final) y termina.
 - **Bloqueo total**: el siguiente paso requiere un recurso remoto, credenciales o una cuenta que no tienes, o el entorno impide continuar. Antes de rendirte, avanza todo lo que no dependa del bloqueo. Luego escribe `docs/BLOQUEO.md` con: qué intentaste, el error exacto, qué necesitas del equipo y el estado en que queda el repo. Haz commit y termina.

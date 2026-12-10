@@ -352,3 +352,12 @@ Base: v3.2. Misión: `docs/referencia/v3/PROMPT-V3.3.md` (H4: menú del supervis
 
 ## Siguiente paso
 v3.3 terminada (ver `docs/INFORME-V3.3.md`). Equipo humano: CI completo (incluida una corrida con `E2E_ETAPAS_COMPLETAS=true`), push y PR.
+
+## Sesión v3.4
+
+Base: v3.3. Misión: `docs/referencia/v3/PROMPT-V3.4.md` (H5–H10). Restricción: una cosa a la vez, workers=1, sin suites completas.
+
+- G0 hecho: misión en CLAUDE.md. El arreglo manual de `CorreccionesPage.tsx`, HALLAZGOS y PROMPT-V3.4 ya estaban en el commit 7023c88.
+
+## Siguiente paso (v3.4)
+G1 (H10 claves de caché).
