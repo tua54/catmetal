@@ -69,8 +69,9 @@ test.describe('v3: la colada y el requerimiento', () => {
     await sup.page.getByRole('textbox', { name: 'chatarra HR' }).fill('100');
     await expect(sup.page.getByTestId('peso-bruto')).toContainText('100 kg');
     await sup.page.getByRole('textbox', { name: 'Termocuplas' }).fill('2');
-    await sup.page.getByLabel(new RegExp(`^Buenas · ${producto.codigo}`)).fill('10');
-    await sup.page.getByLabel(new RegExp(`^Malas · ${producto.codigo}`)).fill('1');
+    // v3.4 (H5-bis): la tabla «Qué se produjo» nombra los campos «Buenas de CÓDIGO» / «Malas de CÓDIGO».
+    await sup.page.getByLabel(`Buenas de ${producto.codigo}`).fill('10');
+    await sup.page.getByLabel(`Malas de ${producto.codigo}`).fill('1');
     await analizar(sup.page, 'Supervisor · Nueva colada');
     await sup.page.getByRole('button', { name: 'Guardar colada' }).click();
     await expect(sup.page).toHaveURL(/\/supervisor$/);

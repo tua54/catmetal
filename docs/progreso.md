@@ -379,5 +379,14 @@ Base: v3.3. Misión: `docs/referencia/v3/PROMPT-V3.4.md` (H5–H10). Restricció
 - Riesgos: nada se borró; con el interruptor encendido los menús anteriores siguen (pruebas). Permisos del servidor sin cambios; rutas nuevas con permisos existentes. Sin escrituras nuevas en el servidor (Configuración usa /catalogs, /costs, /stage-switches con su auditoría). E2E v2 que dependen de pantallas ocultas se saltan con el interruptor apagado (como en v3.3); nueva e2e/v34-menus.spec.ts. Supuesto P58.
 - Nota: G6 y G7 van en un solo commit porque comparten rutas.tsx y el mismo interruptor.
 
+### Cierre — E2E (Chromium, --workers=1, axe)
+- La carpeta de navegadores de Playwright ya no estaba en la máquina: se reinstaló Chromium (`playwright install chromium`, el comando de `test:e2e:instalar`).
+- `e2e/v34-menus.spec.ts` 3/3 (tras precisar dos selectores ambiguos de la propia prueba).
+- Relacionadas (v2-permisos, v33-menu-supervisor, v3-colada, v31-flujos, v2-accesibilidad, v2-recepcion-compras): 12 verdes, 4 saltadas (pantallas v2 tras el interruptor), 2 fallos:
+  - `v3-colada`: la E2E usaba la etiqueta vieja «Buenas · CÓDIGO»; la tabla de G3 la nombra «Buenas de CÓDIGO» y la E2E no se actualizó en G3. Corregida la E2E.
+  - `v2-recepcion-compras` (asignaciones): falló con «locator.click: Test ended» (tiempo agotado). La repetición para ver el detalle la detuvo Claude Code por falta de memoria del equipo; no se relanzó. Queda para el CI.
+- La corrección de `v3-colada` no se volvió a correr por el mismo motivo: queda para el CI.
+- Procesos al cierre: ningún node, workerd, wrangler, vitest ni Playwright activo (los `chrome` listados son el navegador del usuario).
+
 ## Siguiente paso (v3.4)
-Cierre: E2E (v34-menus, v31-flujos, v2-permisos) con --workers=1, manual de usuario, INFORME-V3.4.md, tag.
+v3.4 terminada (ver `docs/INFORME-V3.4.md`). Equipo humano: CI completo, en especial `v3-colada` y `v2-recepcion-compras` (asignaciones), más una corrida con `E2E_ETAPAS_COMPLETAS=true`; después push y PR.

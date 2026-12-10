@@ -87,7 +87,8 @@ test.describe('v3.4: menús y corrección de toda la colada', () => {
       ['Configuración', 'Configuración'],
     ] as const) {
       await nav.getByRole('link', { name: enlace, exact: true }).click();
-      await expect(page.getByRole('heading', { name: titulo, level: 2 })).toBeVisible();
+      // Devoluciones repite el título en su tarjeta: basta el primero.
+      await expect(page.getByRole('heading', { name: titulo, level: 2 }).first()).toBeVisible();
       await analizar(page, `Admin v3.4 · ${titulo}`);
     }
     // Las direcciones de la v2 llevan a Informes.
@@ -114,7 +115,7 @@ test.describe('v3.4: menús y corrección de toda la colada', () => {
       'Productos',
     ]);
     await expect(page.getByRole('heading', { name: 'Tablero', level: 1 })).toBeVisible();
-    await expect(page.getByText('Indicador del día')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Indicador del día' })).toBeVisible();
     await analizar(page, 'Coordinador v3.4 · Tablero');
     await nav.getByRole('link', { name: 'Aprobar coladas' }).click();
     await expect(

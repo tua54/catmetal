@@ -130,3 +130,32 @@ El menú del supervisor tiene tres opciones, en este orden: **Qué producir** (l
 ### Administrador
 - **Correcciones de coladas**: bandeja con vista antes/después (los cambios resaltados); **Aprobar** o **Rechazar** con motivo. Fuera del mes, solo el administrador reabre.
 - **Informes de coladas**: filtros de período (mes por defecto o rango), familia, clase, cuba, producto y cliente (este último, para devoluciones). Secciones con totales: por colada (bruto, neto bueno, neto malo y dos eficiencias), por clase con gráfico, tendencia por mes, consumo de materiales, cubas y campañas, sinterización aparte, productos, costo de reproceso, rechazos y devoluciones con el costo de reposición no cobrable. Cada sección baja a Excel. Números con punto de miles y coma decimal; kg o t según la magnitud; porcentajes con un decimal.
+
+## v3.4: menos pestañas, colada en dos momentos y corrección completa
+
+Principio: lo más práctico para cada perfil. Lo que la v3 no usa queda oculto (no se borró nada) y se reactiva compilando con `VITE_ETAPAS_COMPLETAS=true`. Las direcciones viejas llevan al inicio de cada perfil. En todas las listas se ven los **nombres** del catálogo («Hierro 300 kg», «CL30», «Aprobada»), no las claves internas.
+
+### Supervisor
+Menú: **Qué producir** · **Nueva colada** · **Mis coladas**.
+
+- **Nueva colada en dos momentos**: al fundir, guarde la colada solo con cuba, familia, clase, carga y consumibles (sin piezas). Queda abierta en Mis coladas como **Falta registrar piezas** (en rojo si es de un día anterior).
+- **Qué se produjo**: la tabla muestra los productos de las **órdenes de producción pendientes** de la clase elegida (sin buscador). Los de otras clases de la misma familia están en **Otras clases** (desplegable). Si no hay nada pendiente, pida al coordinador que cree la orden. La fila de total suma piezas y kg.
+- **Continuar** (al desmoldar, también **sin conexión**): escriba las piezas buenas y malas; se envían solas al volver la conexión.
+- **Cerrar colada**: exige al menos un producto con piezas o marcar **Colada sin piezas buenas** (todo es pérdida) con una observación obligatoria. El cierre automático de las 3:00 a. m. no cierra una colada sin piezas.
+- **Solicitar corrección** (Mis coladas, coladas cerradas): solo el supervisor la pide, dentro del mes, o fuera del mes si el administrador **reabrió** la colada. Corrige **toda la colada**: carga (kg en las mismas filas fijas), consumibles, piezas buenas y malas y observación, con un motivo obligatorio. Queda pendiente hasta que el administrador la decida.
+
+### Coordinador
+Menú: **Tablero** (inicio) · **Órdenes de compra** · **Requerimiento** · **Aprobar coladas** · **Devoluciones** · **Productos**.
+
+- **Tablero**: el **indicador del día** (coladas, kg y piezas buenas de hoy; piezas y kg pendientes; órdenes urgentes; piezas por devolución), un aviso rojo **Colada sin piezas de ayer** con las coladas que siguen sin piezas, y el consolidado de lo que falta producir (antes «Pendientes»).
+- **Productos sin clase**: botón dentro de **Productos**.
+- Ocultos: Órdenes de producción por etapas (lista, nueva y detalle), Tablero de etapas y rechazos y Pendientes.
+
+### Administrador
+Menú: **Informes** (inicio) · **Correcciones de coladas** · **Coladas** · **Devoluciones** · **Órdenes de compra** · **Historial** · **Usuarios** · **Configuración**.
+
+- **Informes**: un solo informe, el de las coladas (antes «Informes de coladas»).
+- **Correcciones de coladas**: el administrador **no solicita** correcciones; ve el antes/después de las piezas, de la carga y consumibles (material por material, «nuevo» o «se quita») y de la observación, y **Aprueba** o **Rechaza** con motivo. Al aprobar, lo que sobra de la carga queda anulado (nada se borra) y todo queda en el historial.
+- **Coladas**: consulta de solo lectura de todas las coladas (abiertas, cerradas y aprobadas) con filtros por fecha, familia, clase y cuba; al abrir una se ve la carga, los consumibles, las piezas y la observación. Fuera del mes, **Reabrir** deja que el supervisor pida la corrección; la reapertura termina cuando usted decide esa corrección.
+- **Configuración**: por familia, las **clases** con su **eficiencia por defecto** (%), los **materiales** (kg) y **consumibles** (unidades) —activar, desactivar o agregar—, el **costo de producción por kg** con fecha de vigencia y los **interruptores de etapas**.
+- Ocultos: Tablero general, Aprobaciones, Correcciones de órdenes de la v2 y los informes de la v2.2.
