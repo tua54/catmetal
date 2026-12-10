@@ -103,7 +103,7 @@ async function cargar(
   const { results: cargasTodas } = await db
     .prepare(
       `SELECT c.pour_id, c.tipo, c.clave, c.nombre, c.cantidad, c.unidad FROM pour_charges c JOIN pours o ON o.id = c.pour_id
-       WHERE o.fecha BETWEEN ? AND ? ${soloAprobadas ? "AND o.aprobacion = 'aprobada'" : ''}`,
+       WHERE c.anulada = 0 AND o.fecha BETWEEN ? AND ? ${soloAprobadas ? "AND o.aprobacion = 'aprobada'" : ''}`,
     )
     .bind(desde, hasta)
     .all<FilaCarga>();

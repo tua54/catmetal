@@ -27,6 +27,7 @@ import {
 import {
   decidirCorreccion,
   listarCorrecciones,
+  reabrirPour,
   solicitarCorreccion,
 } from '../dominio/correcciones-pour';
 import { ejecutarReporteIdempotente } from '../dominio/etapas';
@@ -67,8 +68,10 @@ export function crearRutasPours(): Hono<AppEnv> {
     c.json(await listarCorrecciones(c.env.DB, 'pendiente')),
   );
 
+  // v3.4 (H7): la corrección la pide solo el supervisor; el administrador aprueba o rechaza.
   rutas.post(
     '/:id/corrections',
+    requierePermiso('produccion.reportar'),
     validar('param', idParamSchema),
     validar('json', solicitarCorreccionPourSchema),
     async (c) => {
@@ -89,6 +92,19 @@ export function crearRutasPours(): Hono<AppEnv> {
       const { id } = c.req.valid('param');
       const cuerpo = c.req.valid('json');
       await ejecutarPlan(ctx.db, await decidirCorreccion(ctx, id, cuerpo.aprobar, cuerpo.motivo));
+      return c.json(await leerPour(ctx.db, id));
+    },
+  );
+
+  // v3.4 (H7): «Reabrir» del administrador (fuera del mes) para que el supervisor pida la corrección.
+  rutas.post(
+    '/:id/reopen',
+    requierePermiso('correcciones.registrar'),
+    validar('param', idParamSchema),
+    async (c) => {
+      const ctx = contextoDesdeHono(c);
+      const { id } = c.req.valid('param');
+      await ejecutarPlan(ctx.db, await reabrirPour(ctx, id));
       return c.json(await leerPour(ctx.db, id));
     },
   );

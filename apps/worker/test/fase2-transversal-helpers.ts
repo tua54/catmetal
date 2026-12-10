@@ -1423,9 +1423,17 @@ export const FILAS: readonly FilaDeRuta[] = [
   ...filasV3(
     'POST',
     '/pours/:id/corrections',
-    'V3 corrección: solicita el supervisor (cuerpo inválido → 400)',
-    [400, 400, 400],
+    // v3.4 (H7): antes coordinador y administrador llegaban a validar el cuerpo (400); ahora la ruta
+    // exige produccion.reportar: solo el supervisor la pide (corrección de una falla).
+    'V3 corrección: solicita SOLO el supervisor (cuerpo inválido → 400)',
+    [400, 403, 403],
     {},
+  ),
+  ...filasV3(
+    'POST',
+    '/pours/:id/reopen',
+    'V3.4 reabrir una colada fuera del mes: solo el administrador (inexistente → 404)',
+    [403, 403, 404],
   ),
   ...filasV3(
     'POST',

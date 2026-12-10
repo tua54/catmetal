@@ -68,6 +68,37 @@ export function cargasDeValores(
   return salida;
 }
 
+/** v3.4 (H7): la carga guardada de una colada, en filas fijas, para corregirla. */
+export function valoresDeCargas(
+  cargas: readonly {
+    tipo: string;
+    clave: string;
+    nombre?: string | null;
+    cantidad: number;
+    unidad: string;
+  }[],
+): ValoresCarga {
+  const v: ValoresCarga = { material: {}, consumible: {}, adicional: null };
+  for (const c of cargas) {
+    if (c.tipo === 'material') v.material[c.clave] = String(c.cantidad);
+    else if (c.tipo === 'consumible') v.consumible[c.clave] = String(c.cantidad);
+    else v.adicional = { nombre: c.nombre ?? '', cantidad: String(c.cantidad), unidad: c.unidad };
+  }
+  return v;
+}
+
+/** Misma carga (sin importar el orden): para no enviar una corrección de carga que no cambia nada. */
+export function mismaCarga(
+  a: readonly { tipo: string; clave: string; cantidad: number }[],
+  b: readonly { tipo: string; clave: string; cantidad: number }[],
+): boolean {
+  const k = (x: { tipo: string; clave: string; cantidad: number }) =>
+    `${x.tipo}|${x.clave}|${String(x.cantidad)}`;
+  const sa = a.map(k).sort();
+  const sb = b.map(k).sort();
+  return sa.length === sb.length && sa.every((x, i) => x === sb[i]);
+}
+
 /** Hay algo escrito (para pedir confirmación antes de limpiar al cambiar de familia). */
 export function hayCarga(v: ValoresCarga): boolean {
   const lleno = (r: Record<string, string>) => Object.values(r).some((t) => t.trim() !== '');

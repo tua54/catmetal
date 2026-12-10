@@ -1,6 +1,7 @@
 // v3 · V4 (ADR 0057): corrección de una colada cerrada con aprobación del administrador; antes y
 // después; mismo mes para el supervisor; el inventario se actualiza solo al aprobar; el administrador
-// ve el listado pendiente; permisos.
+// ve el listado pendiente; permisos. v3.4 (H7, ADR 0067): la pide solo el supervisor y cubre toda la
+// colada (carga, consumibles, piezas y observación); fuera del mes, el administrador la «reabre».
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access -- las respuestas JSON de la API se leen sin tipar en esta prueba de contrato */
 import { uuidv7 } from '@catmetal/shared';
 import { env } from 'cloudflare:workers';
@@ -115,7 +116,7 @@ describe('corrección con aprobación', () => {
     );
   });
 
-  it('fuera del mes solo el administrador; una colada abierta no se corrige', async () => {
+  it('fuera del mes: el supervisor pide solo si el administrador la reabrió; una colada abierta no se corrige', async () => {
     // Colada de un mes anterior sembrada por SQL (la fecha de una colada nunca cambia por la API).
     const id = uuidv7();
     const item = uuidv7();
@@ -139,9 +140,36 @@ describe('corrección con aprobación', () => {
       422,
       'FUERA_DE_MES',
     );
+    // v3.4 (H7): el administrador ya no solicita correcciones (antes sí, P52); reabre.
+    await esperarError(
+      await api(`/pours/${id}/corrections`, { token: a.admin.token, body: corr(item, 4) }),
+      403,
+      'PERMISO_DENEGADO',
+    );
+    await esperarError(
+      await api(`/pours/${id}/reopen`, { token: a.supervisor.token, method: 'POST' }),
+      403,
+      'PERMISO_DENEGADO',
+    );
+    const reabierta = await api(`/pours/${id}/reopen`, { token: a.admin.token, method: 'POST' });
+    expect(reabierta.status).toBe(200);
+    expect((await reabierta.json<any>()).reabierta_at).toEqual(expect.any(String));
     expect(
-      (await api(`/pours/${id}/corrections`, { token: a.admin.token, body: corr(item, 4) })).status,
+      (await api(`/pours/${id}/corrections`, { token: a.supervisor.token, body: corr(item, 4) }))
+        .status,
     ).toBe(201);
+    // Al decidir, la reapertura termina.
+    const decidida = await api(`/pours/${id}/corrections/decide`, {
+      token: a.admin.token,
+      body: { aprobar: false, motivo: 'no procede' },
+    });
+    expect((await decidida.json<any>()).reabierta_at).toBeNull();
+    const aud = await env.DB.prepare(
+      "SELECT count(*) AS n FROM audit_log WHERE entidad_id = ? AND accion = 'colada3.reabrir'",
+    )
+      .bind(id)
+      .first<{ n: number }>();
+    expect(aud?.n).toBe(1);
     const abierta = uuidv7();
     await api('/pours', {
       token: a.supervisor.token,
@@ -163,5 +191,119 @@ describe('corrección con aprobación', () => {
       422,
       'COLADA_NO_CERRADA',
     );
+  });
+});
+
+describe('corrección de toda la colada (v3.4, H7)', () => {
+  it('carga, consumibles, piezas y observación: antes/después y, al aprobar, la colada cambia sin borrar nada', async () => {
+    const id = uuidv7();
+    const item = uuidv7();
+    await api('/pours', {
+      token: a.supervisor.token,
+      body: {
+        id,
+        client_created_at: new Date().toISOString(),
+        cuba: 'hierro_300',
+        familia: 'gris',
+        clase: 'cl20',
+        cargas: [
+          { tipo: 'material', clave: 'chatarra_hr', cantidad: 800, unidad: 'kg' },
+          { tipo: 'material', clave: 'retorno', cantidad: 100, unidad: 'kg' },
+          { tipo: 'consumible', clave: 'termocuplas', cantidad: 2, unidad: 'und' },
+        ],
+        renglones: [{ id: item, product_id: prod.id, buenas: 10, malas: 0 }],
+      },
+    });
+    await api(`/pours/${id}/close`, { token: a.supervisor.token, body: {} });
+    const cargas = [
+      { tipo: 'material', clave: 'chatarra_hr', cantidad: 750, unidad: 'kg' },
+      { tipo: 'consumible', clave: 'termocuplas', cantidad: 3, unidad: 'und' },
+      { tipo: 'material', clave: 'grafito', cantidad: 50, unidad: 'kg' },
+    ];
+    const r = await api(`/pours/${id}/corrections`, {
+      token: a.supervisor.token,
+      body: {
+        id: uuidv7(),
+        motivo: 'báscula mal leída',
+        renglones: [{ id: item, product_id: prod.id, buenas: 9, malas: 1 }],
+        cargas,
+        observacion: 'Se corrigió la carga',
+      },
+    });
+    expect(r.status).toBe(201);
+    const pend = (
+      await (await api('/pours/corrections/list', { token: a.admin.token })).json<any[]>()
+    ).find((c) => c.pour_id === id);
+    expect(pend.antes_cargas).toHaveLength(3);
+    expect(pend.despues_cargas).toEqual(cargas.map((c) => ({ ...c, nombre: null })));
+    expect(pend.antes_observacion).toBeNull();
+    expect(pend.despues_observacion).toBe('Se corrigió la carga');
+    const seq = (await env.DB.prepare('SELECT max(seq) AS s FROM audit_log').first<{ s: number }>())
+      ?.s;
+    const d = await api(`/pours/${id}/corrections/decide`, {
+      token: a.admin.token,
+      body: { aprobar: true },
+    });
+    expect(d.status).toBe(200);
+    const p = await d.json<any>();
+    expect(p.bruto_kg).toBe(800);
+    expect(p.observacion).toBe('Se corrigió la carga');
+    expect(p.renglones[0]).toMatchObject({ buenas: 9, malas: 1 });
+    const cargasP = p.cargas as { clave: string; cantidad: number }[];
+    expect(cargasP.map((c) => [c.clave, c.cantidad]).sort()).toEqual([
+      ['chatarra_hr', 750],
+      ['grafito', 50],
+      ['termocuplas', 3],
+    ]);
+    // El retorno no se borra: queda anulado por la corrección.
+    const retorno = await env.DB.prepare(
+      "SELECT anulada, correccion_id FROM pour_charges WHERE pour_id = ? AND clave = 'retorno'",
+    )
+      .bind(id)
+      .first<{ anulada: number; correccion_id: string }>();
+    expect(retorno).toEqual({ anulada: 1, correccion_id: pend.id });
+    const acciones = (
+      await env.DB.prepare('SELECT accion FROM audit_log WHERE seq > ? ORDER BY seq')
+        .bind(seq)
+        .all<{ accion: string }>()
+    ).results.map((x) => x.accion);
+    expect(acciones.filter((x) => x === 'colada3.correccion_carga')).toHaveLength(3);
+    expect(acciones).toContain('colada3.correccion_carga_nueva');
+    expect(acciones).toContain('colada3.correccion_aplicada');
+  });
+
+  it('solo la carga: la corrección sin renglones deja las piezas igual', async () => {
+    const { id } = await coladaCerrada(4);
+    const r = await api(`/pours/${id}/corrections`, {
+      token: a.supervisor.token,
+      body: {
+        id: uuidv7(),
+        motivo: 'kg',
+        cargas: [{ tipo: 'material', clave: 'chatarra_hr', cantidad: 790, unidad: 'kg' }],
+      },
+    });
+    expect(r.status).toBe(201);
+    const p = await (
+      await api(`/pours/${id}/corrections/decide`, {
+        token: a.admin.token,
+        body: { aprobar: true },
+      })
+    ).json<any>();
+    expect(p.bruto_kg).toBe(790);
+    expect(p.renglones[0].buenas).toBe(4);
+  });
+
+  it('una carga no cambia por SQL sin una corrección aprobada (trigger 0020)', async () => {
+    const { id } = await coladaCerrada(2);
+    await expect(
+      env.DB.prepare('UPDATE pour_charges SET cantidad = 1 WHERE pour_id = ?').bind(id).run(),
+    ).rejects.toThrow(/solo cambia por corrección aprobada/);
+    await expect(
+      env.DB.prepare(
+        "UPDATE pour_charges SET anulada = 1, correccion_id = ?, updated_at = '2026-01-01T00:00:00.000Z' WHERE pour_id = ?",
+      )
+        .bind(uuidv7(), id)
+        .run(),
+    ).rejects.toThrow();
   });
 });

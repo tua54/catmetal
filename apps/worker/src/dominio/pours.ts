@@ -41,6 +41,8 @@ export interface FilaPour {
   cerrada_at: string | null;
   aprobada_at: string | null;
   correccion_pendiente: number;
+  /** v3.4 (H7): el administrador la reabrió para que el supervisor pida la corrección fuera del mes. */
+  reabierta_at: string | null;
   version: number;
   created_at: string;
   updated_at: string;
@@ -87,7 +89,7 @@ export interface ResultadoPour {
 }
 
 const COLUMNAS_POUR =
-  'id, fecha, numero, cuba, familia, clase, sinterizacion, campana, estado, aprobacion, observacion, motivo_devolucion, registrada_por, cerrada_at, aprobada_at, correccion_pendiente, version, created_at, updated_at';
+  'id, fecha, numero, cuba, familia, clase, sinterizacion, campana, estado, aprobacion, observacion, motivo_devolucion, registrada_por, cerrada_at, aprobada_at, correccion_pendiente, reabierta_at, version, created_at, updated_at';
 
 /** Identificador legible: fecha + número del día (07/12/2026 · C3). */
 export function identificadorPour(fecha: string, numero: number): string {
@@ -157,7 +159,8 @@ export async function leerPour(db: D1Database, id: string): Promise<DetallePour 
   }
   const { results: cargas } = await db
     .prepare(
-      'SELECT id, tipo, clave, nombre, cantidad, unidad FROM pour_charges WHERE pour_id = ? ORDER BY created_at, id',
+      // v3.4 (H7): una carga anulada por una corrección aprobada ya no cuenta.
+      'SELECT id, tipo, clave, nombre, cantidad, unidad FROM pour_charges WHERE pour_id = ? AND anulada = 0 ORDER BY created_at, id',
     )
     .bind(id)
     .all<DetallePour['cargas'][number]>();
@@ -256,6 +259,28 @@ function datosPour(p: {
   return p;
 }
 
+/** Las cargas (salvo «adicional») son del catálogo de la familia, con su unidad (V2). */
+export async function validarCargas(
+  db: D1Database,
+  familia: string,
+  cargas: readonly { tipo: string; clave: string; unidad: string }[],
+): Promise<void> {
+  for (const c of cargas) {
+    if (c.tipo === 'adicional') {
+      continue;
+    }
+    const ok = await db
+      .prepare(
+        'SELECT unidad FROM catalog_items WHERE tipo = ? AND clave = ? AND familia = ? AND activo = 1',
+      )
+      .bind(c.tipo, c.clave, familia)
+      .first<{ unidad: string }>();
+    if (ok === null || ok.unidad !== c.unidad) {
+      throw new ErrorApi('CARGA_NO_VALIDA', { tipo: c.tipo, clave: c.clave });
+    }
+  }
+}
+
 /** `POST /pours` y mutación `colada3.registrar` (idempotente por `id`). */
 export async function registrarPour(
   ctx: Contexto,
@@ -295,20 +320,7 @@ export async function registrarPour(
   if (cuba === null) {
     throw new ErrorApi('CUBA_NO_VALIDA', { cuba: entrada.cuba });
   }
-  for (const c of entrada.cargas) {
-    if (c.tipo === 'adicional') {
-      continue;
-    }
-    const ok = await ctx.db
-      .prepare(
-        'SELECT unidad FROM catalog_items WHERE tipo = ? AND clave = ? AND familia = ? AND activo = 1',
-      )
-      .bind(c.tipo, c.clave, entrada.familia)
-      .first<{ unidad: string }>();
-    if (ok === null || ok.unidad !== c.unidad) {
-      throw new ErrorApi('CARGA_NO_VALIDA', { tipo: c.tipo, clave: c.clave });
-    }
-  }
+  await validarCargas(ctx.db, entrada.familia, entrada.cargas);
   const productos = await productosDe(
     ctx.db,
     entrada.renglones.map((r) => r.product_id),
@@ -464,6 +476,7 @@ export async function registrarPour(
         cerrada_at: null,
         aprobada_at: null,
         correccion_pendiente: 0,
+        reabierta_at: null,
         version: 1,
         created_at: ctx.ahora,
         updated_at: ctx.ahora,

@@ -188,6 +188,13 @@ export interface RenglonCorreccion {
   buenas: number;
   malas: number;
 }
+export interface CargaCorreccion {
+  tipo: string;
+  clave: string;
+  nombre?: string | null;
+  cantidad: number;
+  unidad: string;
+}
 export interface CorreccionPour {
   id: string;
   pour_id: string;
@@ -196,6 +203,11 @@ export interface CorreccionPour {
   solicitada_por: string;
   antes: RenglonCorreccion[];
   despues: RenglonCorreccion[];
+  /** v3.4 (H7): carga y observación (null/undefined si la corrección no las cambia). */
+  antes_cargas?: CargaCorreccion[] | null;
+  despues_cargas?: CargaCorreccion[] | null;
+  antes_observacion?: string | null;
+  despues_observacion?: string | null;
   created_at: string;
 }
 export interface RenglonPour {
@@ -226,6 +238,9 @@ export interface PourDetalle {
   clase: string;
   estado: string;
   aprobacion: string;
+  observacion?: string | null;
+  reabierta_at?: string | null;
+  cargas?: CargaCorreccion[];
   renglones: RenglonPour[];
 }
 export type TipoDecision = 'aprobar' | 'reproceso' | 'rechazo';
@@ -268,8 +283,15 @@ export function crearApiV3(api: ClienteApi = clienteApi) {
     editarRenglones: (pourId: string, renglones: RenglonColadaEdicion[]) =>
       enviar<PourDetalle>(`/pours/${pourId}/items`, { renglones }, 'PUT'),
     correccionesPendientes: () => get<CorreccionPour[]>('/pours/corrections/list'),
-    solicitarCorreccion: (pourId: string, motivo: string, renglones: RenglonCorreccion[]) =>
-      enviar(`/pours/${pourId}/corrections`, { id: uuidv7(), motivo, renglones }),
+    /** v3.4 (H7): toda la colada; `cargas` y `observacion` solo si cambian. */
+    solicitarCorreccion: (
+      pourId: string,
+      motivo: string,
+      renglones: RenglonCorreccion[],
+      extra: { cargas?: CargaCorreccion[]; observacion?: string } = {},
+    ) => enviar(`/pours/${pourId}/corrections`, { id: uuidv7(), motivo, renglones, ...extra }),
+    /** v3.4 (H7): el administrador reabre una colada fuera del mes. */
+    reabrir: (pourId: string) => enviar<PourDetalle>(`/pours/${pourId}/reopen`, {}),
     decidirCorreccion: (pourId: string, aprobar: boolean, motivo?: string) =>
       enviar(`/pours/${pourId}/corrections/decide`, {
         aprobar,

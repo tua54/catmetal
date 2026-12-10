@@ -210,11 +210,47 @@ export const anularDevolucionSchema = z.object({ motivo: textoCorto(500) });
 
 export const interruptorEtapaSchema = z.object({ activa: z.boolean() });
 
-export const solicitarCorreccionPourSchema = z.object({
-  id: uuidV7Schema,
-  motivo: textoCorto(500),
-  renglones: z.array(renglonColadaSchema).min(1).max(60),
-});
+/**
+ * Solicitud de corrección de una colada cerrada (V4). v3.4 (H7): cubre toda la colada. `renglones` es
+ * la lista completa de piezas después del cambio; `cargas` (opcional) la lista completa de carga y
+ * consumibles después del cambio; `observacion` (opcional) la nueva observación. Debe cambiar algo.
+ */
+export const solicitarCorreccionPourSchema = z
+  .object({
+    id: uuidV7Schema,
+    motivo: textoCorto(500),
+    renglones: z.array(renglonColadaSchema).max(60).default([]),
+    cargas: z.array(cargaColadaSchema).min(1).max(60).optional(),
+    observacion: z.string().trim().max(1000).optional(),
+  })
+  .superRefine((v, ctx) => {
+    if (v.renglones.length === 0 && v.cargas === undefined && v.observacion === undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['renglones'],
+        message: 'La corrección no cambia nada.',
+      });
+    }
+    if (v.cargas !== undefined) {
+      const kg = v.cargas.filter((c) => c.tipo === 'material').reduce((a, c) => a + c.cantidad, 0);
+      if (kg <= 0) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['cargas'],
+          message: 'La colada necesita carga en kg.',
+        });
+      }
+      const vistas = new Set<string>();
+      for (const c of v.cargas) {
+        const k = `${c.tipo}|${c.clave}`;
+        if (vistas.has(k)) {
+          ctx.addIssue({ code: 'custom', path: ['cargas'], message: 'Material repetido.' });
+        }
+        vistas.add(k);
+      }
+    }
+  });
+export type SolicitarCorreccionPour = z.infer<typeof solicitarCorreccionPourSchema>;
 export const decidirCorreccionPourSchema = z.object({
   aprobar: z.boolean(),
   motivo: z.string().trim().max(500).optional(),

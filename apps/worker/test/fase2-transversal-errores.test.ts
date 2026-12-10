@@ -624,6 +624,8 @@ describe('JSON mal formado: 400 VALIDACION en cada ruta que recibe un cuerpo JSO
     'POST /orders/:id/start',
     'PUT /evidences/:id',
     'PUT /returns/:id/evidence',
+    // v3.4 (H7): reabrir no lleva cuerpo.
+    'POST /pours/:id/reopen',
   ];
 
   const filas = FILAS.filter((f) => f.variante === undefined && f.metodo !== 'GET');

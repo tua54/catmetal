@@ -2,7 +2,13 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Boton, Tarjeta, TextoCargando, useAvisos } from '../../components/ui';
 import { mensajeDeError } from '../../features/admin/errores';
-import { apiV3, type CorreccionPour, type RenglonCorreccion } from '../../features/v3/api';
+import {
+  apiV3,
+  type CargaCorreccion,
+  type CorreccionPour,
+  type RenglonCorreccion,
+} from '../../features/v3/api';
+import { useEtiquetas } from '../../features/v3/useEtiquetas';
 
 function Celda({ antes, despues }: { antes: number; despues: number }) {
   return antes === despues ? (
@@ -11,6 +17,43 @@ function Celda({ antes, despues }: { antes: number; despues: number }) {
     <td className="cifras bg-warning-100 font-bold" data-cambio="si">
       <span className="line-through">{antes}</span> → {despues}
     </td>
+  );
+}
+
+/** v3.4 (H7): antes y después de la carga y los consumibles (una fila por material). */
+function CargasAntesDespues({ c }: { c: CorreccionPour }) {
+  const et = useEtiquetas();
+  if (c.despues_cargas === null || c.despues_cargas === undefined) return null;
+  const k = (x: CargaCorreccion) => `${x.tipo}|${x.clave}`;
+  const antes = new Map((c.antes_cargas ?? []).map((x) => [k(x), x] as const));
+  const despues = new Map(c.despues_cargas.map((x) => [k(x), x] as const));
+  const claves = [...new Set([...antes.keys(), ...despues.keys()])];
+  return (
+    <table className="mt-4 w-full text-left text-base">
+      <caption className="sr-only">Cambios de la carga</caption>
+      <thead>
+        <tr>
+          <th scope="col">Carga y consumibles</th>
+          <th scope="col">Cantidad (antes → después)</th>
+        </tr>
+      </thead>
+      <tbody>
+        {claves.map((clave) => {
+          const a = antes.get(clave);
+          const d = despues.get(clave);
+          const x = d ?? a;
+          return (
+            <tr key={clave}>
+              <td>
+                {x?.tipo === 'adicional' ? (x.nombre ?? 'Adicional') : et(x?.clave)} ({x?.unidad})
+                {a === undefined ? ' (nuevo)' : d === undefined ? ' (se quita)' : ''}
+              </td>
+              <Celda antes={a?.cantidad ?? 0} despues={d?.cantidad ?? 0} />
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
   );
 }
 
@@ -83,6 +126,14 @@ export function CorreccionesColadasPage() {
         q.data.map((c) => (
           <Tarjeta key={c.id} titulo={`Colada ${c.pour_id.slice(-8)} · ${c.motivo}`}>
             <AntesDespues c={c} />
+            <CargasAntesDespues c={c} />
+            {c.despues_observacion !== undefined && c.despues_observacion !== null && (
+              <p className="mt-4 text-base" data-cambio="si">
+                <strong>Observación:</strong>{' '}
+                <span className="line-through">{c.antes_observacion ?? '(sin observación)'}</span> →{' '}
+                {c.despues_observacion}
+              </p>
+            )}
             <div className="mt-4 flex flex-wrap items-end gap-3">
               <Boton
                 onClick={() => {

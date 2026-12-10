@@ -367,5 +367,10 @@ Base: v3.3. Misión: `docs/referencia/v3/PROMPT-V3.4.md` (H5–H10). Restricció
 
 - G4 hecho (H9, ADR 0066): guardar la colada solo con la carga; Mis coladas muestra todas las abiertas con «Falta registrar piezas» (rojo si es de un día anterior); «Continuar» por la cola local (`colada3.piezas`) con la tabla de G3; cerrar exige piezas o «Colada sin piezas buenas» con observación (`COLADA_SIN_PIEZAS`); el cierre automático no cierra coladas sin piezas; `/day-indicator` trae `coladas_sin_piezas` (se muestra en el tablero del coordinador en G7). Guardianas completadas: `TIPOS_MUTACION` (shared) y `POST /pours/:id/close` pasa a CON_JSON en la prueba transversal. La prueba del cierre automático cambió con la regla (ahora verifica las dos ramas). Autoauditoría: cada escritura con su auditoría en el mismo batch (reusa `editarRenglones`/`planEstado`); permisos sin cambios (`produccion.reportar`); compatible con tablets viejas (`{ id }` válido); P56 actualizado.
 
+### G5 (H7) — autoauditoría
+- Criterio: solo el supervisor solicita (admin 403 en ruta y dominio); la corrección cubre carga, consumibles, piezas y observación; el admin aprueba/rechaza y «Reabre» fuera del mes. Cumplido (worker v3-api-correcciones 7/7, rojo 3 con el código anterior; web CorreccionesColadas 8/8, rojo 5).
+- Integridad: migración 0020 hacia adelante; trigger de pour_charges angostado (solo cantidad/anulada con corrección aprobada del mismo instante), probado por SQL; sin DELETE (lo que sobra se anula). Cada cambio con auditoría en el mismo batch (colada3.correccion_carga, _carga_nueva, reabrir).
+- Permisos: matriz completada (corrections [400,403,403]; reopen [403,403,404]); CSRF 41 rutas. Sin conexión: no aplica (requiere conexión, como antes). Supuesto: P52 cambia (ADR 0067).
+
 ## Siguiente paso (v3.4)
-G5 (H7 corrección solo del supervisor, toda la colada).
+G6 (H6 menú del administrador).

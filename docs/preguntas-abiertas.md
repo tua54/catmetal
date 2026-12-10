@@ -87,7 +87,7 @@ Supuestos adicionales del orquestador:
 |---|---|---|
 | P50 | Fecha de entrega y prioridad de una línea creada desde una orden de compra | Fecha de la línea, o fecha de envío, o fecha de la OC + 30 días; prioridad 2. |
 | P51 | «En reposición» de una línea de devolución | Se muestra como parcial. |
-| P52 | ¿El administrador puede pedir y aprobar su propia corrección de colada? | Sí (única excepción a «nadie aprueba lo propio»); queda auditado. |
+| P52 | ¿El administrador puede pedir y aprobar su propia corrección de colada? | ~~Sí~~ **v3.4 (H7, ADR 0067): No.** Solo el supervisor la pide; el administrador aprueba o rechaza y, fuera del mes, «Reabre». |
 | P53 | Una colada devuelta por el coordinador | El supervisor edita solo los renglones; las cargas no cambian. |
 | P54 | Costo de una reposición | El costo vigente en la fecha de la asignación. |
 | P55 | Excel del consolidado y del requerimiento | Exportación en el cliente (sin generador en el servidor). |
