@@ -9,7 +9,7 @@ import {
   type ListaOrdenesProduccion,
   type OrdenCompra,
 } from '@catmetal/shared';
-import { screen } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { detalleDe, ordenProduccion, saldosDe } from '../../../features/logistica/pruebas/fabricas';
@@ -279,5 +279,23 @@ describe('correcciones v2.2: datos de una colada', () => {
     await usuario.click(screen.getByRole('button', { name: 'Registrar corrección' }));
     expect(await screen.findByText(/valor nuevo no es válido/i)).toBeInTheDocument();
     expect(servidor.peticionesA('POST', '/corrections')).toHaveLength(0);
+  });
+});
+
+// v3.4 · G1 (H10): Correcciones y Órdenes de compra compartían la clave de caché
+// `CLAVES_COMPRAS.lista('')` (una con useQuery y la otra con useInfiniteQuery). Al pasar de una a
+// otra en la misma sesión, Órdenes de compra mostraba «Algo salió mal» hasta refrescar.
+describe('claves de caché (H10)', () => {
+  it('visitar Correcciones y luego Órdenes de compra muestra la lista sin error', async () => {
+    servirTodo();
+    await entrarEnLinea(servidor, 'admin');
+    const { router } = renderizarApp('/admin/correcciones');
+    await screen.findByRole('heading', { name: 'Corregir un dato' });
+    // Espera a que la consulta de órdenes de compra de Correcciones llene la caché.
+    await screen.findByRole('option', { name: 'LOTE-001' });
+    await waitFor(() => expect(servidor.peticionesA('GET', '/purchase-orders').length).toBe(1));
+    await act(() => router.navigate('/coordinador/ordenes-compra'));
+    expect(await screen.findByText('OC-100')).toBeInTheDocument();
+    expect(screen.queryByText('Algo salió mal')).not.toBeInTheDocument();
   });
 });

@@ -359,5 +359,7 @@ Base: v3.3. Misión: `docs/referencia/v3/PROMPT-V3.4.md` (H5–H10). Restricció
 
 - G0 hecho: misión en CLAUDE.md. El arreglo manual de `CorreccionesPage.tsx`, HALLAZGOS y PROMPT-V3.4 ya estaban en el commit 7023c88.
 
+- G1 hecho (H10): regresión en `correcciones-v22.test.tsx` (Correcciones → Órdenes de compra; roja con la clave vieja) y prueba estática `lib/claves-cache.test.ts` (resuelve cada queryKey y exige que ninguna de useInfiniteQuery pueda coincidir con una de useQuery; roja con la clave vieja). Revisión de `apps/web/src`: no hay otros choques. Autoauditoría: solo pruebas, sin escrituras ni permisos.
+
 ## Siguiente paso (v3.4)
-G1 (H10 claves de caché).
+G2 (H8 nombres reales).
