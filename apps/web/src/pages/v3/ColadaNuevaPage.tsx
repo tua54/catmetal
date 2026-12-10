@@ -83,7 +83,7 @@ export function ColadaNuevaPage() {
       .filter((r) => r.buenas + r.malas > 0);
     const faltas: string[] = [];
     if (cuba === '' || familia === '' || clase === '') faltas.push('Elija cuba, familia y clase.');
-    if (renglones.length === 0) faltas.push('Registre piezas de al menos un producto.');
+    // v3.4 (H9): la colada se puede guardar solo con la carga; las piezas se registran al desmoldar.
     const cargas = cargasDeValores(carga, items, familia);
     if (!cargas.some((c) => c.tipo === 'material'))
       faltas.push('Indique los kilogramos de al menos un material.');
@@ -106,7 +106,10 @@ export function ColadaNuevaPage() {
     avisos.mostrar({
       tono: 'exito',
       titulo: 'Colada guardada',
-      mensaje: 'Se enviará cuando haya conexión.',
+      mensaje:
+        renglones.length === 0
+          ? 'Falta registrar piezas: use «Continuar» en Mis coladas al desmoldar.'
+          : 'Se enviará cuando haya conexión.',
     });
     void navegar('/supervisor');
   };

@@ -53,6 +53,7 @@ describe('dominio', () => {
       'colada.registrar',
       'colada3.registrar',
       'colada3.cerrar',
+      'colada3.piezas',
     ]);
     expect(MIMES_EVIDENCIA).toEqual(['image/jpeg', 'image/png', 'image/webp']);
   });

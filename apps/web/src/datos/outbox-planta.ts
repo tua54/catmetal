@@ -29,6 +29,7 @@ import {
 import { claveEntidad, db, tablasDeDatos } from './db';
 import { ErrorValidacionLocal, construirMutacion, encolar, prepararFotos } from './outbox';
 import type { FotoPreparada } from './outbox';
+import { mutacionesEnColaDeUsuario } from './derivar';
 import { registrarEvento } from './trazabilidad';
 import type { AccionTrazabilidad, TablaMutable } from './tipos';
 
@@ -368,10 +369,17 @@ export async function registrarColada3Local(
   return { id, mutation_id: mutacion.mutation_id };
 }
 
-/** Cierra una colada v3 (`colada3.cerrar`), también sin conexión. */
-export async function cerrarColada3Local(userId: string, id: string): Promise<ColadaRegistrada> {
+/**
+ * Cierra una colada v3 (`colada3.cerrar`), también sin conexión. v3.4 (H9): una colada sin piezas
+ * se cierra solo como «Colada sin piezas buenas», con observación.
+ */
+export async function cerrarColada3Local(
+  userId: string,
+  id: string,
+  cierre?: { sin_piezas: true; observacion: string },
+): Promise<ColadaRegistrada> {
   const ahora = ahoraIso();
-  const mutacion = construirMutacion('colada3.cerrar', { id }, ahora);
+  const mutacion = construirMutacion('colada3.cerrar', { id, ...cierre }, ahora);
   await guardarYEncolar(
     userId,
     mutacion,
@@ -388,6 +396,52 @@ export async function cerrarColada3Local(userId: string, id: string): Promise<Co
     ahora,
   );
   return { id, mutation_id: mutacion.mutation_id };
+}
+
+/**
+ * v3.4 (H9): «Continuar» una colada abierta, también sin conexión (`colada3.piezas`). Los renglones
+ * nuevos llevan un id generado aquí; los existentes conservan el suyo.
+ */
+export async function registrarPiezasColada3Local(
+  userId: string,
+  id: string,
+  renglones: { id?: string; product_id: string; buenas: number; malas: number }[],
+): Promise<ColadaRegistrada> {
+  const ahora = ahoraIso();
+  const mutacion = construirMutacion(
+    'colada3.piezas',
+    { id, renglones: renglones.map((r) => ({ ...r, id: r.id ?? uuidv7() })) },
+    ahora,
+  );
+  await guardarYEncolar(
+    userId,
+    mutacion,
+    [],
+    {
+      tabla: 'coladas',
+      entidad_id: id,
+      dependencia: id,
+      claves: [claveEntidad(userId, 'coladas', id)],
+      novedad_id: null,
+      order_id: null,
+      accion: 'colada.registrada',
+    },
+    ahora,
+  );
+  return { id, mutation_id: mutacion.mutation_id };
+}
+
+/** v3.4 (H9): coladas con piezas aún en la cola local (para no pedir «sin piezas» al cerrar). */
+export async function coladasConPiezasEnCola(userId: string): Promise<Set<string>> {
+  const enCola = await mutacionesEnColaDeUsuario(userId);
+  return new Set(
+    enCola.flatMap((m) =>
+      m.tipo === 'colada3.piezas' ||
+      (m.tipo === 'colada3.registrar' && m.payload.renglones.length > 0)
+        ? [m.payload.id]
+        : [],
+    ),
+  );
 }
 
 /**

@@ -57,7 +57,7 @@ import {
   MAX_INTENTOS,
   registrarConsumo,
 } from '../dominio/consumos';
-import { cerrarPour, registrarPour } from '../dominio/pours';
+import { cerrarPour, editarRenglones, registrarPour } from '../dominio/pours';
 import { registrarColada } from '../dominio/coladas';
 import type { Actor, Contexto } from '../dominio/contexto';
 import { corregirNovedadEtapa, crearNovedadEtapa, registrarReporteEtapa } from '../dominio/etapas';
@@ -138,6 +138,7 @@ const TIPOS_MUTACION_PRODUCCION = [
   'colada.registrar',
   'colada3.registrar',
   'colada3.cerrar',
+  'colada3.piezas',
 ] as const;
 type MutacionProduccion = Extract<Mutacion, { tipo: (typeof TIPOS_MUTACION_PRODUCCION)[number] }>;
 
@@ -161,6 +162,7 @@ function consumoDelQueDepende(m: Mutacion): string | null {
     case 'colada.registrar':
     case 'colada3.registrar':
     case 'colada3.cerrar':
+    case 'colada3.piezas':
       return null;
   }
 }
@@ -328,8 +330,12 @@ function planDe(ctx: Contexto, m: Mutacion): Promise<PlanDeEscritura<unknown>> {
       return registrarColada(ctx, m.payload);
     case 'colada3.registrar':
       return registrarPour(ctx, m.payload);
-    case 'colada3.cerrar':
-      return cerrarPour(ctx, m.payload.id);
+    case 'colada3.cerrar': {
+      const { id, ...cierre } = m.payload;
+      return cerrarPour(ctx, id, cierre);
+    }
+    case 'colada3.piezas':
+      return editarRenglones(ctx, m.payload.id, m.payload.renglones, m.payload.observacion);
   }
 }
 
@@ -522,6 +528,7 @@ async function aplicadaPorClaveNatural(
     case 'colada.registrar':
     case 'colada3.registrar':
     case 'colada3.cerrar':
+    case 'colada3.piezas':
       // Los comandos de `etapa.reportar` y `colada.registrar` ya reconocen por sí mismos el registro
       // repetido (mismo id y mismos datos).
       return null;

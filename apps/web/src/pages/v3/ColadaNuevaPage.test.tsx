@@ -233,4 +233,13 @@ describe('Nueva colada · qué se produjo (H5-bis)', () => {
       await screen.findByText(/No hay órdenes de producción pendientes para esta familia/),
     ).toBeInTheDocument();
   });
+
+  it('v3.4 (H9): se guarda solo con la carga; las piezas se registran después', async () => {
+    const u = userEvent.setup();
+    await preparar(u);
+    await u.click(screen.getByRole('button', { name: 'Guardar colada' }));
+    await waitFor(() => expect(guardadas.lista).toHaveLength(1));
+    expect((guardadas.lista[0] as { renglones: unknown[] }).renglones).toEqual([]);
+    expect(await screen.findByText(/Falta registrar piezas/)).toBeInTheDocument();
+  });
 });

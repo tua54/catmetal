@@ -3,6 +3,7 @@
 // (el coordinador). Consultar: `produccion.ver`.
 
 import {
+  cerrarPourSchema,
   decidirCorreccionPourSchema,
   decisionPourSchema,
   devolverPourSchema,
@@ -109,10 +110,12 @@ export function crearRutasPours(): Hono<AppEnv> {
     '/:id/close',
     requierePermiso('produccion.reportar'),
     validar('param', idParamSchema),
+    // v3.4 (H9): cuerpo opcional («Colada sin piezas buenas» + observación); sin cuerpo vale {}.
+    validar('json', cerrarPourSchema),
     async (c) => {
       const ctx = contextoDesdeHono(c);
       const { id } = c.req.valid('param');
-      await ejecutarPlan(ctx.db, await cerrarPour(ctx, id));
+      await ejecutarPlan(ctx.db, await cerrarPour(ctx, id, c.req.valid('json')));
       return c.json(await leerPour(ctx.db, id));
     },
   );

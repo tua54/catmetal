@@ -305,10 +305,28 @@ export async function indicadorDelDia(db: D1Database, ahora: string, fecha?: str
     grupos.set(k, g);
   }
   pendiente.por_clase = [...grupos.values()];
+  // v3.4 (H9): coladas abiertas de días anteriores sin piezas (el cierre automático no las cierra).
+  const { results: sinPiezas } = await db
+    .prepare(
+      `SELECT p.id, p.fecha, p.numero, p.cuba, p.familia, p.clase FROM pours AS p
+       WHERE p.estado = 'abierta' AND p.fecha < ?
+         AND NOT EXISTS (SELECT 1 FROM pour_items AS i WHERE i.pour_id = p.id)
+       ORDER BY p.fecha, p.numero LIMIT 100`,
+    )
+    .bind(diaBogota(ahora))
+    .all<{
+      id: string;
+      fecha: string;
+      numero: number;
+      cuba: string;
+      familia: string;
+      clase: string;
+    }>();
   return {
     fecha: dia,
     producido: { total: totalizar(filas), por_clase: filas, coladas_en_curso: enCurso[0]?.n ?? 0 },
     pendiente,
+    coladas_sin_piezas: sinPiezas,
   };
 }
 

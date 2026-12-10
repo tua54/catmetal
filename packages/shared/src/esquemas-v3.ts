@@ -98,6 +98,35 @@ export const editarRenglonesSchema = z.object({
   observacion: z.string().trim().max(1000).optional(),
 });
 
+/** v3.4 (H9): mutación `colada3.piezas` («Continuar» sin conexión) = edición de renglones + id. */
+export const piezasPourMutacionSchema = editarRenglonesSchema.extend({ id: uuidV7Schema });
+
+/**
+ * v3.4 (H9): cierre de una colada. Sin piezas se exige «Colada sin piezas buenas» (todo queda como
+ * pérdida) con observación. Un cuerpo vacío (tablets anteriores) sigue siendo válido.
+ */
+export const camposCierrePour = {
+  sin_piezas: z.boolean().optional(),
+  observacion: z.string().trim().max(1000).optional(),
+};
+const exigirObservacionSinPiezas = (
+  v: { sin_piezas?: boolean | undefined; observacion?: string | undefined },
+  ctx: z.RefinementCtx,
+) => {
+  if (v.sin_piezas === true && (v.observacion ?? '') === '') {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['observacion'],
+      message: 'Escriba por qué la colada no tiene piezas buenas.',
+    });
+  }
+};
+export const cerrarPourSchema = z.object(camposCierrePour).superRefine(exigirObservacionSinPiezas);
+export const cerrarPourMutacionSchema = z
+  .object({ id: uuidV7Schema, ...camposCierrePour })
+  .superRefine(exigirObservacionSinPiezas);
+export type CerrarPour = z.infer<typeof cerrarPourSchema>;
+
 export const TIPOS_DECISION = [
   'aprobar',
   'reproceso',

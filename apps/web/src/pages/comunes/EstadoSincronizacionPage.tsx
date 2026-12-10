@@ -48,6 +48,8 @@ const NOMBRE_MUTACION: Readonly<Record<MutacionOutbox['tipo'], string>> = {
   'colada.registrar': 'Colada',
   // v3 (ADR 0051)
   'colada3.registrar': 'Colada (v3)',
+  // v3.4 (H9)
+  'colada3.piezas': 'Piezas de la colada',
   'colada3.cerrar': 'Cierre de colada',
 };
 

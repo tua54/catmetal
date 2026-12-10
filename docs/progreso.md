@@ -365,5 +365,7 @@ Base: v3.3. Misión: `docs/referencia/v3/PROMPT-V3.4.md` (H5–H10). Restricció
 
 - G3 hecho (H5 + H5-bis del usuario, 2026-12-10): «Qué se produjo» como tabla (encabezados una vez, kg buenos/malos y total) con los productos pendientes de la clase elegida y, plegable, «Otras clases» de la familia con la nota de la clase; sin buscador ni «Agregar producto». Supuesto P57 (todas las pendientes, no solo las impresas). Pruebas: `ColadaNuevaPage.test.tsx` (3 nuevas, rojas con el código anterior) y servidor `v3-api-pours.test.ts` (producto de otra clase de la familia, el servidor ya lo aceptaba). Autoauditoría: sin cambios de contrato ni del outbox; mismo `registrarColada3Local`.
 
+- G4 hecho (H9, ADR 0066): guardar la colada solo con la carga; Mis coladas muestra todas las abiertas con «Falta registrar piezas» (rojo si es de un día anterior); «Continuar» por la cola local (`colada3.piezas`) con la tabla de G3; cerrar exige piezas o «Colada sin piezas buenas» con observación (`COLADA_SIN_PIEZAS`); el cierre automático no cierra coladas sin piezas; `/day-indicator` trae `coladas_sin_piezas` (se muestra en el tablero del coordinador en G7). Guardianas completadas: `TIPOS_MUTACION` (shared) y `POST /pours/:id/close` pasa a CON_JSON en la prueba transversal. La prueba del cierre automático cambió con la regla (ahora verifica las dos ramas). Autoauditoría: cada escritura con su auditoría en el mismo batch (reusa `editarRenglones`/`planEstado`); permisos sin cambios (`produccion.reportar`); compatible con tablets viejas (`{ id }` válido); P56 actualizado.
+
 ## Siguiente paso (v3.4)
-G4 (H9 colada en dos momentos).
+G5 (H7 corrección solo del supervisor, toda la colada).

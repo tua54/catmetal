@@ -128,6 +128,27 @@ describe('indicador del día', () => {
   });
 });
 
+describe('indicador del día: coladas sin piezas (v3.4, H9)', () => {
+  it('lista las coladas abiertas de días anteriores sin piezas, no las de hoy ni las con piezas', async () => {
+    const t = new Date().toISOString();
+    const vieja = uuidv7();
+    await env.DB.prepare(
+      `INSERT INTO pours (id, fecha, numero, cuba, familia, clase, sinterizacion, campana, estado, aprobacion, registrada_por,
+         client_created_at, server_received_at, version, created_at, updated_at)
+       VALUES (?, '2021-05-04', 1, 'hierro_300', 'gris', 'cl20', 0, 1, 'abierta', 'pendiente', ?, ?, ?, 1, ?, ?)`,
+    )
+      .bind(vieja, a.supervisor.usuario.id, t, t, t, t)
+      .run();
+    const d = await (
+      await api('/day-indicator', { token: a.coordinador.token })
+    ).json<{
+      coladas_sin_piezas: { id: string; fecha: string }[];
+    }>();
+    expect(d.coladas_sin_piezas.map((c) => c.id)).toContain(vieja);
+    expect(d.coladas_sin_piezas.every((c) => c.fecha < t.slice(0, 10))).toBe(true);
+  });
+});
+
 describe('indicador de devoluciones', () => {
   it('lo ven coordinador y administrador; el supervisor no', async () => {
     for (const t of [a.coordinador.token, a.admin.token]) {

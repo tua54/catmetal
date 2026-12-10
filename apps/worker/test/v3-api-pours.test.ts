@@ -267,34 +267,88 @@ describe('cierre y decisiones del coordinador', () => {
   });
 });
 
+describe('colada en dos momentos (v3.4, H9)', () => {
+  it('se guarda sin piezas, no se cierra sin piezas y se cierra «sin piezas buenas» con observación', async () => {
+    const c = cuerpo({}, []);
+    const r = await api('/pours', { token: a.supervisor.token, body: c });
+    expect(r.status).toBe(201);
+    expect((await r.json<{ pour: { estado: string } }>()).pour.estado).toBe('abierta');
+    await esperarError(
+      await api(`/pours/${c.id}/close`, { token: a.supervisor.token, body: {} }),
+      422,
+      'COLADA_SIN_PIEZAS',
+    );
+    await esperarError(
+      await api(`/pours/${c.id}/close`, { token: a.supervisor.token, body: { sin_piezas: true } }),
+      400,
+      'VALIDACION',
+    );
+    const ok = await api(`/pours/${c.id}/close`, {
+      token: a.supervisor.token,
+      body: { sin_piezas: true, observacion: 'Colada fría' },
+    });
+    expect(ok.status).toBe(200);
+    expect(await ok.json()).toMatchObject({ estado: 'cerrada', aprobacion: 'aprobada' });
+  });
+
+  it('las piezas se agregan después con «Continuar» y entonces se cierra', async () => {
+    const c = cuerpo({}, []);
+    await api('/pours', { token: a.supervisor.token, body: c });
+    const put = await api(`/pours/${c.id}/items`, {
+      token: a.supervisor.token,
+      method: 'PUT',
+      body: { renglones: [{ id: uuidv7(), product_id: producto.id, buenas: 3, malas: 0 }] },
+    });
+    expect(put.status).toBe(200);
+    // Sin cuerpo (como las tablets anteriores).
+    const cierre = await api(`/pours/${c.id}/close`, { token: a.supervisor.token, method: 'POST' });
+    expect(cierre.status).toBe(200);
+    expect(await cierre.json()).toMatchObject({ estado: 'cerrada', aprobacion: 'pendiente' });
+  });
+});
+
 describe('cierre automático al terminar el día (V4)', () => {
-  it('cierra las coladas abiertas de días anteriores y deja su auditoría; las de hoy siguen abiertas', async () => {
+  it('cierra las coladas abiertas de días anteriores y deja su auditoría; las de hoy siguen abiertas; las sin piezas no se cierran (H9)', async () => {
     const { cerrarVencidas } = await import('../src/dominio/pours');
-    const id = uuidv7();
     const t = new Date().toISOString();
+    const insertar = async (id: string, numero: number) =>
+      env.DB.prepare(
+        `INSERT INTO pours (id, fecha, numero, cuba, familia, clase, sinterizacion, campana, estado, aprobacion, registrada_por,
+           client_created_at, server_received_at, version, created_at, updated_at)
+         VALUES (?, '2021-03-01', ?, 'hierro_300', 'gris', 'cl20', 0, 1, 'abierta', 'pendiente', ?, ?, ?, 1, ?, ?)`,
+      )
+        .bind(id, numero, a.supervisor.usuario.id, t, t, t, t)
+        .run();
+    const conPiezas = uuidv7();
+    const sinPiezas = uuidv7();
+    await insertar(conPiezas, 1);
+    await insertar(sinPiezas, 2);
     await env.DB.prepare(
-      `INSERT INTO pours (id, fecha, numero, cuba, familia, clase, sinterizacion, campana, estado, aprobacion, registrada_por,
-         client_created_at, server_received_at, version, created_at, updated_at)
-       VALUES (?, '2021-03-01', 1, 'hierro_300', 'gris', 'cl20', 0, 1, 'abierta', 'pendiente', ?, ?, ?, 1, ?, ?)`,
+      `INSERT INTO pour_items (id, pour_id, product_id, buenas, malas, peso_kg, clase_producto, created_at, updated_at)
+       VALUES (?, ?, ?, 2, 0, 5, 'cl20', ?, ?)`,
     )
-      .bind(id, a.supervisor.usuario.id, t, t, t, t)
+      .bind(uuidv7(), conPiezas, producto.id, t, t)
       .run();
     const hoy = await api('/pours', { token: a.supervisor.token, body: cuerpo() });
     const hoyId = (await hoy.json<{ pour: { id: string } }>()).pour.id;
     expect(await cerrarVencidas(env.DB, t)).toBeGreaterThanOrEqual(1);
-    const fila = await env.DB.prepare('SELECT estado, aprobacion FROM pours WHERE id = ?')
-      .bind(id)
-      .first<{ estado: string; aprobacion: string }>();
-    expect(fila).toEqual({ estado: 'cerrada', aprobacion: 'aprobada' }); // sin renglones: nada que aprobar
-    const abierta = await env.DB.prepare('SELECT estado FROM pours WHERE id = ?')
-      .bind(hoyId)
-      .first<{ estado: string }>();
-    expect(abierta?.estado).toBe('abierta');
-    const aud = await env.DB.prepare(
-      "SELECT count(*) AS n FROM audit_log WHERE entidad_id = ? AND accion = 'colada3.cerrar_auto'",
-    )
-      .bind(id)
-      .first<{ n: number }>();
-    expect(aud?.n).toBe(1);
+    const estado = async (id: string) =>
+      env.DB.prepare('SELECT estado, aprobacion FROM pours WHERE id = ?')
+        .bind(id)
+        .first<{ estado: string; aprobacion: string }>();
+    expect(await estado(conPiezas)).toEqual({ estado: 'cerrada', aprobacion: 'pendiente' });
+    // Sin piezas: queda abierta (marcada en Mis coladas y en el tablero del coordinador).
+    expect(await estado(sinPiezas)).toEqual({ estado: 'abierta', aprobacion: 'pendiente' });
+    expect((await estado(hoyId))?.estado).toBe('abierta');
+    const aud = async (id: string) =>
+      (
+        await env.DB.prepare(
+          "SELECT count(*) AS n FROM audit_log WHERE entidad_id = ? AND accion = 'colada3.cerrar_auto'",
+        )
+          .bind(id)
+          .first<{ n: number }>()
+      )?.n;
+    expect(await aud(conPiezas)).toBe(1);
+    expect(await aud(sinPiezas)).toBe(0);
   });
 });

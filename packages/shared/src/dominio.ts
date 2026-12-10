@@ -49,6 +49,8 @@ export const TIPOS_MUTACION = [
   // v3 (ADR 0051): colada del supervisor sin conexión.
   'colada3.registrar',
   'colada3.cerrar',
+  // v3.4 (H9): piezas de una colada abierta («Continuar»), también sin conexión.
+  'colada3.piezas',
 ] as const;
 export type TipoMutacion = (typeof TIPOS_MUTACION)[number];
 

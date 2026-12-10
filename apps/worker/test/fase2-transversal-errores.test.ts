@@ -602,6 +602,8 @@ describe('JSON mal formado: 400 VALIDACION en cada ruta que recibe un cuerpo JSO
     'POST /req-lines/import',
     'POST /req-lines/print',
     'POST /pours',
+    // v3.4 (H9): el cierre acepta un cuerpo opcional («Colada sin piezas buenas»).
+    'POST /pours/:id/close',
     'PUT /pours/:id/items',
     'POST /pours/:id/return',
     'POST /pours/:id/decisions',
@@ -621,7 +623,6 @@ describe('JSON mal formado: 400 VALIDACION en cada ruta que recibe un cuerpo JSO
     'POST /auth/logout',
     'POST /orders/:id/start',
     'PUT /evidences/:id',
-    'POST /pours/:id/close',
     'PUT /returns/:id/evidence',
   ];
 

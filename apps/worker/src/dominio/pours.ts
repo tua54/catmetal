@@ -537,8 +537,15 @@ function planEstado(
   };
 }
 
-/** `POST /pours/:id/close`: el supervisor cierra la colada (solo lectura desde ahí). */
-export async function cerrarPour(ctx: Contexto, id: string): Promise<PlanDeEscritura<null>> {
+/**
+ * `POST /pours/:id/close`: el supervisor cierra la colada (solo lectura desde ahí). v3.4 (H9): sin
+ * piezas solo se cierra marcando «Colada sin piezas buenas» con observación (todo queda como pérdida).
+ */
+export async function cerrarPour(
+  ctx: Contexto,
+  id: string,
+  cierre: { sin_piezas?: boolean | undefined; observacion?: string | undefined } = {},
+): Promise<PlanDeEscritura<null>> {
   if (!tienePermiso(ctx.actor.rol, 'produccion.reportar')) {
     throw new ErrorApi('PERMISO_DENEGADO');
   }
@@ -550,19 +557,33 @@ export async function cerrarPour(ctx: Contexto, id: string): Promise<PlanDeEscri
     .prepare('SELECT count(*) AS n FROM pour_items WHERE pour_id = ?')
     .bind(id)
     .first<{ n: number }>();
+  const sinPiezas = (n?.n ?? 0) === 0;
+  const observacion = cierre.observacion ?? '';
+  if (sinPiezas && (cierre.sin_piezas !== true || observacion === '')) {
+    throw new ErrorApi('COLADA_SIN_PIEZAS');
+  }
   // Sin piezas no hay nada que aprobar: queda aprobada al cerrar.
-  const aprobacion = (n?.n ?? 0) === 0 ? 'aprobada' : 'pendiente';
+  const aprobacion = sinPiezas ? 'aprobada' : 'pendiente';
   return planEstado(
     ctx,
     p,
-    "estado = 'cerrada', aprobacion = ?, cerrada_at = ?, cerrada_por = ?, aprobada_at = CASE WHEN ? = 'aprobada' THEN ? ELSE NULL END, motivo_devolucion = NULL",
-    [aprobacion, ctx.ahora, ctx.actor.id, aprobacion, ctx.ahora],
+    "estado = 'cerrada', aprobacion = ?, cerrada_at = ?, cerrada_por = ?, aprobada_at = CASE WHEN ? = 'aprobada' THEN ? ELSE NULL END, motivo_devolucion = NULL, observacion = CASE WHEN ? = '' THEN observacion ELSE ? END",
+    [aprobacion, ctx.ahora, ctx.actor.id, aprobacion, ctx.ahora, observacion, observacion],
     'colada3.cerrar',
-    { estado: 'cerrada', aprobacion, cerrada_at: ctx.ahora, cerrada_por: ctx.actor.id },
+    {
+      estado: 'cerrada',
+      aprobacion,
+      cerrada_at: ctx.ahora,
+      cerrada_por: ctx.actor.id,
+      ...(sinPiezas ? { sin_piezas: 1, observacion } : {}),
+    },
   );
 }
 
-/** Cierre automático al terminar el día de Bogotá (V4): coladas abiertas de días anteriores. */
+/**
+ * Cierre automático al terminar el día de Bogotá (V4): coladas abiertas de días anteriores. v3.4
+ * (H9): una colada sin piezas NO se cierra; queda abierta y marcada («colada sin piezas de ayer»).
+ */
 export async function cerrarVencidas(db: D1Database, ahora: string): Promise<number> {
   const hoy = diaBogota(ahora);
   const { results } = await db
@@ -576,7 +597,10 @@ export async function cerrarVencidas(db: D1Database, ahora: string): Promise<num
       .prepare('SELECT count(*) AS n FROM pour_items WHERE pour_id = ?')
       .bind(id)
       .first<{ n: number }>();
-    const aprobacion = (n?.n ?? 0) === 0 ? 'aprobada' : 'pendiente';
+    if ((n?.n ?? 0) === 0) {
+      continue;
+    }
+    const aprobacion = 'pendiente';
     const ctx = {
       db,
       actor: { id: p.registrada_por, rol: 'supervisor' as const },

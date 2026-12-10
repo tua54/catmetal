@@ -72,6 +72,7 @@ const LISTA_CODIGOS_ERROR = [
   'COLADA_ORDEN_SIN_FUNDICION',
   'NETO_EXCEDE_BRUTO',
   'COLADA_CERRADA',
+  'COLADA_SIN_PIEZAS',
   'COLADA_NO_CERRADA',
   'COLADA_YA_APROBADA',
   'CLASE_NO_ES_DE_FAMILIA',
@@ -208,6 +209,8 @@ export const MENSAJES_ERROR: Readonly<Record<CodigoError, string>> = {
   NETO_EXCEDE_BRUTO:
     'El peso neto de las piezas supera el peso bruto de la colada. Revise las cantidades y los pesos.',
   COLADA_CERRADA: 'La colada está cerrada: ya no admite cambios.',
+  COLADA_SIN_PIEZAS:
+    'Para cerrar la colada registre las piezas de al menos un producto o marque «Colada sin piezas buenas» con una observación.',
   COLADA_NO_CERRADA: 'La colada debe estar cerrada para aprobar o decidir su inventario.',
   COLADA_YA_APROBADA: 'La colada ya fue aprobada.',
   CLASE_NO_ES_DE_FAMILIA: 'La clase elegida no pertenece a la familia de la colada.',
@@ -304,6 +307,7 @@ export const ESTADO_HTTP_POR_CODIGO: Readonly<Record<CodigoError, number>> = {
   COLADA_ORDEN_SIN_FUNDICION: 422,
   NETO_EXCEDE_BRUTO: 422,
   COLADA_CERRADA: 409,
+  COLADA_SIN_PIEZAS: 422,
   COLADA_NO_CERRADA: 422,
   COLADA_YA_APROBADA: 409,
   CLASE_NO_ES_DE_FAMILIA: 422,

@@ -28,7 +28,11 @@ import {
 } from './dominio';
 import { esCaracterRepetido, esContrasenaComun } from './contrasenas';
 import { CODIGOS_ERROR } from './errores';
-import { registrarPourSchema } from './esquemas-v3';
+import {
+  cerrarPourMutacionSchema,
+  piezasPourMutacionSchema,
+  registrarPourSchema,
+} from './esquemas-v3';
 import { esUuidV7, REGEX_UUID_V7 } from './uuid';
 
 // Efecto global intencional: todos los mensajes genéricos de Zod en español, en la PWA y en el Worker.
@@ -739,7 +743,12 @@ export const mutacionSchema = z.discriminatedUnion(
     z.object({
       ...baseMutacion,
       tipo: z.literal('colada3.cerrar'),
-      payload: z.object({ id: uuidV7Schema }),
+      payload: cerrarPourMutacionSchema,
+    }),
+    z.object({
+      ...baseMutacion,
+      tipo: z.literal('colada3.piezas'),
+      payload: piezasPourMutacionSchema,
     }),
   ],
   { error: 'El tipo de mutación no es válido.' },

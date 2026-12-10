@@ -1395,8 +1395,9 @@ export const FILAS: readonly FilaDeRuta[] = [
   ...filasV3(
     'POST',
     '/pours/:id/close',
-    'V3 colada: la cierra el supervisor (inexistente → 404)',
+    'V3 colada: la cierra el supervisor (inexistente → 404); v3.4: cuerpo opcional (sin piezas)',
     [404, 403, 403],
+    {},
   ),
   ...filasV3(
     'PUT',
