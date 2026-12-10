@@ -2,7 +2,7 @@ import type { Permiso } from '@catmetal/shared';
 import { Link, Outlet, useLocation } from 'react-router';
 import { useSesion } from '../../auth';
 import { cx } from '../../components/ui/clases';
-import { moduloConsumoActivo } from '../../lib/modulos';
+import { etapasCompletasActivo, moduloConsumoActivo } from '../../lib/modulos';
 import { tienePermisoCacheado } from '../../rutas/acceso';
 
 interface Seccion {
@@ -14,6 +14,51 @@ interface Seccion {
   permiso: Permiso;
 }
 
+/**
+ * v3.4 (G7, ADR 0068): menú del coordinador con la v3. Tablero (inicio: consolidado + indicador del
+ * día) · Órdenes de compra · Requerimiento · Aprobar coladas · Devoluciones · Productos. «Productos sin
+ * clase» se abre desde Productos. Las pantallas de la v2 quedan tras `VITE_ETAPAS_COMPLETAS`.
+ */
+const SECCIONES_V34: readonly Seccion[] = [
+  {
+    ruta: '/coordinador',
+    texto: 'Tablero',
+    prefijos: [],
+    permiso: 'ordenes_produccion.gestionar',
+  },
+  {
+    ruta: '/coordinador/ordenes-compra',
+    texto: 'Órdenes de compra',
+    prefijos: ['/coordinador/ordenes-compra'],
+    permiso: 'ordenes_compra.ver',
+  },
+  {
+    ruta: '/coordinador/requerimiento',
+    texto: 'Requerimiento',
+    prefijos: ['/coordinador/requerimiento'],
+    permiso: 'ordenes_produccion.gestionar',
+  },
+  {
+    ruta: '/coordinador/coladas-por-aprobar',
+    texto: 'Aprobar coladas',
+    prefijos: ['/coordinador/coladas-por-aprobar'],
+    permiso: 'ordenes_produccion.gestionar',
+  },
+  {
+    ruta: '/coordinador/devoluciones',
+    texto: 'Devoluciones',
+    prefijos: ['/coordinador/devoluciones'],
+    permiso: 'ordenes_compra.ver',
+  },
+  {
+    ruta: '/coordinador/productos',
+    texto: 'Productos',
+    prefijos: ['/coordinador/productos'],
+    permiso: 'productos.gestionar',
+  },
+];
+
+/** Menú completo con las etapas de la v2 (interruptor encendido): el de antes de la v3.4. */
 const SECCIONES: readonly Seccion[] = [
   {
     ruta: '/coordinador',
@@ -89,8 +134,9 @@ export function CoordinadorLayout() {
   const { pathname } = useLocation();
   const usuario = useSesion((estado) => estado.usuario);
   const permisos = useSesion((estado) => estado.permisos);
-  const secciones = (moduloConsumoActivo() ? [...SECCIONES, SECCION_CONSUMO] : SECCIONES).filter(
-    (s) => tienePermisoCacheado({ usuario, permisos }, s.permiso),
+  const base = etapasCompletasActivo() ? SECCIONES : SECCIONES_V34;
+  const secciones = (moduloConsumoActivo() ? [...base, SECCION_CONSUMO] : base).filter((s) =>
+    tienePermisoCacheado({ usuario, permisos }, s.permiso),
   );
 
   return (

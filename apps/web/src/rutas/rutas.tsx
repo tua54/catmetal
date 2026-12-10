@@ -275,14 +275,38 @@ export function crearRutas({ diseno }: OpcionesRutas): RouteObject[] {
                             {
                               element: <RequierePermiso permiso="ordenes_produccion.gestionar" />,
                               children: [
-                                {
-                                  index: true,
-                                  lazy: async () => ({
-                                    Component: (await import('../pages/coordinador'))
-                                      .OrdenesProduccionPage,
-                                  }),
-                                },
-                                {
+                                // v3.4 (G7, ADR 0068): sin el interruptor de etapas, el inicio del
+                                // coordinador es el Tablero (consolidado + indicador del día); las
+                                // órdenes de producción y el tablero de etapas de la v2 quedan ocultos
+                                // (no se borró nada) y sus direcciones llevan al Tablero.
+                                etapas
+                                  ? {
+                                      index: true,
+                                      lazy: async () => ({
+                                        Component: (await import('../pages/coordinador'))
+                                          .OrdenesProduccionPage,
+                                      }),
+                                    }
+                                  : {
+                                      index: true,
+                                      handle: {
+                                        titulo: 'Tablero',
+                                        subtitulo: 'Coordinación · Consolidado e indicador del día',
+                                      } satisfies HandleRuta,
+                                      lazy: async () => ({
+                                        Component: (await import('../pages/v3'))
+                                          .TableroCoordinadorPage,
+                                      }),
+                                    },
+                                ...(etapas
+                                  ? []
+                                  : [
+                                      ir('produccion/nueva', '/coordinador'),
+                                      ir('produccion/:id', '/coordinador'),
+                                      ir('tablero', '/coordinador'),
+                                      ir('pendientes', '/coordinador'),
+                                    ]),
+                                ...si(etapas, {
                                   path: 'produccion/nueva',
                                   handle: {
                                     titulo: 'Nueva orden de producción',
@@ -292,8 +316,8 @@ export function crearRutas({ diseno }: OpcionesRutas): RouteObject[] {
                                     Component: (await import('../pages/coordinador'))
                                       .NuevaOrdenProduccionPage,
                                   }),
-                                },
-                                {
+                                }),
+                                ...si(etapas, {
                                   path: 'produccion/:id',
                                   handle: {
                                     titulo: 'Detalle de orden',
@@ -303,8 +327,8 @@ export function crearRutas({ diseno }: OpcionesRutas): RouteObject[] {
                                     Component: (await import('../pages/coordinador'))
                                       .DetalleOrdenProduccionPage,
                                   }),
-                                },
-                                {
+                                }),
+                                ...si(etapas, {
                                   path: 'tablero',
                                   handle: {
                                     titulo: 'Tablero de etapas y rechazos',
@@ -314,7 +338,7 @@ export function crearRutas({ diseno }: OpcionesRutas): RouteObject[] {
                                     Component: (await import('../pages/coordinador'))
                                       .TableroEtapasPage,
                                   }),
-                                },
+                                }),
                               ],
                             },
                             {
@@ -340,7 +364,7 @@ export function crearRutas({ diseno }: OpcionesRutas): RouteObject[] {
                                     Component: (await import('../pages/v3')).AprobacionColadasPage,
                                   }),
                                 },
-                                {
+                                ...si(etapas, {
                                   path: 'pendientes',
                                   handle: {
                                     titulo: 'Pendientes por producir',
@@ -349,7 +373,7 @@ export function crearRutas({ diseno }: OpcionesRutas): RouteObject[] {
                                   lazy: async () => ({
                                     Component: (await import('../pages/v3')).ConsolidadoPage,
                                   }),
-                                },
+                                }),
                               ],
                             },
                             {
@@ -538,21 +562,45 @@ export function crearRutas({ diseno }: OpcionesRutas): RouteObject[] {
                             Component: (await import('../pages/admin')).AdminLayout,
                           }),
                           children: [
-                            {
-                              index: true,
-                              handle: {
-                                titulo: 'Administración',
-                                subtitulo: 'Tablero general de producción',
-                              } satisfies HandleRuta,
-                              lazy: async () => ({
-                                Component: (await import('../pages/admin')).TableroGeneralPage,
-                              }),
-                            },
+                            // v3.4 (H6, ADR 0068): sin el interruptor de etapas, el inicio del
+                            // administrador es Informes; el Tablero general queda oculto (no se borró).
+                            etapas
+                              ? {
+                                  index: true,
+                                  handle: {
+                                    titulo: 'Administración',
+                                    subtitulo: 'Tablero general de producción',
+                                  } satisfies HandleRuta,
+                                  lazy: async () => ({
+                                    Component: (await import('../pages/admin')).TableroGeneralPage,
+                                  }),
+                                }
+                              : {
+                                  // v3.4 (H6): un solo «Informes», con el contenido de la v3, como inicio.
+                                  index: true,
+                                  handle: {
+                                    titulo: 'Informes',
+                                    subtitulo: 'Administración · Coladas, consumo y devoluciones',
+                                  } satisfies HandleRuta,
+                                  lazy: async () => {
+                                    const { InformeV3Page } = await import('../pages/v3');
+                                    return { Component: () => <InformeV3Page incrustado /> };
+                                  },
+                                },
+                            ...(etapas
+                              ? []
+                              : [
+                                  ir('novedades', '/admin'),
+                                  ir('correcciones', '/admin'),
+                                  ir('informes', '/admin'),
+                                  ir('informes/rechazos', '/admin'),
+                                  ir('informes/coladas', '/admin'),
+                                ]),
                             {
                               // v2.2 (ADR 0049): los informes los ve solo el administrador.
                               element: <RequierePermiso permiso="indicadores.ver" />,
                               children: [
-                                {
+                                ...si(etapas, {
                                   path: 'informes',
                                   handle: {
                                     titulo: 'Informes',
@@ -581,10 +629,84 @@ export function crearRutas({ diseno }: OpcionesRutas): RouteObject[] {
                                       }),
                                     },
                                   ],
+                                }),
+                              ],
+                            },
+                            // v3.4 (H6): pantallas de la colada y de consulta dentro de la Administración.
+                            {
+                              element: <RequierePermiso permiso="correcciones.registrar" />,
+                              children: [
+                                {
+                                  path: 'correcciones-coladas',
+                                  handle: {
+                                    titulo: 'Correcciones de coladas',
+                                    subtitulo: 'Administración · Aprobar o rechazar',
+                                  } satisfies HandleRuta,
+                                  lazy: async () => ({
+                                    Component: (await import('../pages/v3'))
+                                      .CorreccionesColadasPage,
+                                  }),
                                 },
                               ],
                             },
                             {
+                              element: <RequierePermiso permiso="produccion.ver" />,
+                              children: [
+                                {
+                                  path: 'coladas',
+                                  handle: {
+                                    titulo: 'Coladas',
+                                    subtitulo: 'Administración · Solo lectura',
+                                  } satisfies HandleRuta,
+                                  lazy: async () => ({
+                                    Component: (await import('../pages/v3')).ConsultaColadasPage,
+                                  }),
+                                },
+                              ],
+                            },
+                            {
+                              element: <RequierePermiso permiso="ordenes_compra.ver" />,
+                              children: [
+                                {
+                                  path: 'devoluciones',
+                                  handle: {
+                                    titulo: 'Devoluciones',
+                                    subtitulo: 'Administración · Indicador',
+                                  } satisfies HandleRuta,
+                                  lazy: async () => ({
+                                    Component: (await import('../pages/v3')).DevolucionesPage,
+                                  }),
+                                },
+                                {
+                                  path: 'ordenes-compra',
+                                  handle: {
+                                    titulo: 'Órdenes de compra',
+                                    subtitulo: 'Administración · Solo consulta',
+                                  } satisfies HandleRuta,
+                                  lazy: async () => ({
+                                    Component: (await import('../pages/coordinador'))
+                                      .OrdenesCompraPage,
+                                  }),
+                                },
+                              ],
+                            },
+                            {
+                              element: <RequierePermiso permiso="admin.gestionar" />,
+                              children: [
+                                {
+                                  path: 'configuracion',
+                                  handle: {
+                                    titulo: 'Configuración',
+                                    subtitulo: 'Administración · Catálogos, costos y etapas',
+                                  } satisfies HandleRuta,
+                                  lazy: async () => ({
+                                    Component: (await import('../pages/v3')).ConfiguracionPage,
+                                  }),
+                                },
+                              ],
+                            },
+                            // v3.4 (H6): Aprobaciones y Correcciones de órdenes de la v2, solo con el interruptor.
+                            ...si(etapas, {
                               element: <RequierePermiso permiso="novedades.decidir" />,
                               children: [
                                 {
@@ -598,8 +720,8 @@ export function crearRutas({ diseno }: OpcionesRutas): RouteObject[] {
                                   }),
                                 },
                               ],
-                            },
-                            {
+                            }),
+                            ...si(etapas, {
                               element: <RequierePermiso permiso="correcciones.registrar" />,
                               children: [
                                 {
@@ -613,7 +735,7 @@ export function crearRutas({ diseno }: OpcionesRutas): RouteObject[] {
                                   }),
                                 },
                               ],
-                            },
+                            }),
                             {
                               element: <RequierePermiso permiso="auditoria.ver_todo" />,
                               children: [

@@ -9,3 +9,6 @@ export { DevolucionesPage } from './DevolucionesPage';
 export { ColadasPage } from './ColadasPage';
 export { CorreccionesColadasPage } from './CorreccionesColadasPage';
 export { MisColadasPage } from './MisColadasPage';
+export { ConsultaColadasPage } from './ConsultaColadasPage';
+export { ConfiguracionPage } from './ConfiguracionPage';
+export { TableroCoordinadorPage } from './TableroCoordinadorPage';

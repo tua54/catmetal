@@ -261,6 +261,8 @@ export function ProductosPage() {
         <h1 className="text-2xl font-bold text-ink-950">Productos</h1>
         <div className="flex flex-wrap gap-3">
           <EnlaceBoton to="/coordinador/productos/importar">Importar desde Excel o CSV</EnlaceBoton>
+          {/* v3.4 (G7): «Productos sin clase» ya no es pestaña; se abre desde aquí. */}
+          <EnlaceBoton to="/coordinador/productos/clases">Productos sin clase</EnlaceBoton>
           <Boton
             variante="secundario"
             disabled={!enLinea}

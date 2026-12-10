@@ -1,10 +1,11 @@
 import { diaBogota } from '@catmetal/shared';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
-import { Boton, Campo, Tarjeta, TextoCargando } from '../../components/ui';
+import { Campo, Tarjeta, TextoCargando } from '../../components/ui';
 import { GraficoBarras } from '../../features/informes-v3/GraficoBarras';
 import { SeccionTabla } from '../../features/informes-v3/SeccionTabla';
 import { formatear } from '../../features/informes-v3/formato';
+import { SeccionEtapas } from '../../features/v3/SeccionEtapas';
 import { apiV3, type InformeV3 } from '../../features/v3/api';
 import { etiqueta, indiceDeNombres } from '../../lib/etiquetas';
 
@@ -18,8 +19,11 @@ const FAMILIAS = [
 const selectCls = 'mt-1 block w-full rounded border border-ink-300 p-2';
 
 /** Informes de la colada del administrador (V5, ADR 0053/0064): filtros, secciones con totales, gráficos y Excel. */
-export function InformeV3Page() {
-  const cliente = useQueryClient();
+/**
+ * `incrustado` (v3.4, H6): dentro de la Administración es «Informes» (h2, bajo el h1 del layout) y
+ * sin los interruptores de etapas, que pasaron a Configuración.
+ */
+export function InformeV3Page({ incrustado = false }: { incrustado?: boolean } = {}) {
   const hoy = diaBogota(new Date().toISOString());
   const [desde, setDesde] = useState(`${hoy.slice(0, 8)}01`);
   const [hasta, setHasta] = useState(hoy);
@@ -39,12 +43,6 @@ export function InformeV3Page() {
     queryFn: () => apiV3.indicadorDevoluciones(desde, hasta, f.cliente),
   });
   const catalogos = useQuery({ queryKey: ['v3', 'catalogos'], queryFn: apiV3.catalogos });
-  const sw = useQuery({ queryKey: ['v3', 'switches'], queryFn: apiV3.interruptores });
-  const fijar = useMutation({
-    mutationFn: (v: { etapa: string; activa: boolean }) =>
-      apiV3.fijarInterruptor(v.etapa, v.activa),
-    onSuccess: () => void cliente.invalidateQueries({ queryKey: ['v3'] }),
-  });
   const clases = (catalogos.data ?? []).filter(
     (c) => c.tipo === 'clase' && c.activo === 1 && (f.familia === '' || c.familia === f.familia),
   );
@@ -66,7 +64,11 @@ export function InformeV3Page() {
 
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-2xl font-bold text-ink-950">Informes de coladas</h1>
+      {incrustado ? (
+        <h2 className="text-2xl font-bold text-ink-950">Informes</h2>
+      ) : (
+        <h1 className="text-2xl font-bold text-ink-950">Informes de coladas</h1>
+      )}
       <Tarjeta titulo="Filtros">
         <div className="grid gap-3 md:grid-cols-4">
           <Campo
@@ -388,27 +390,8 @@ export function InformeV3Page() {
         </>
       )}
 
-      <Tarjeta titulo="Etapas posteriores a la fundición">
-        <ul className="flex flex-col gap-2">
-          {(sw.data ?? []).map((s) => (
-            <li key={s.etapa} className="flex items-center justify-between gap-3 text-base">
-              <span>
-                {et(s.etapa)} · {s.activa === 1 ? 'encendida' : 'apagada'}
-              </span>
-              {s.etapa !== 'fundicion' && (
-                <Boton
-                  variante="secundario"
-                  onClick={() => {
-                    fijar.mutate({ etapa: s.etapa, activa: s.activa !== 1 });
-                  }}
-                >
-                  {s.activa === 1 ? 'Apagar' : 'Encender'}
-                </Boton>
-              )}
-            </li>
-          ))}
-        </ul>
-      </Tarjeta>
+      {/* v3.4 (H6): los interruptores de etapas pasaron a Configuración. */}
+      {!incrustado && <SeccionEtapas />}
     </div>
   );
 }

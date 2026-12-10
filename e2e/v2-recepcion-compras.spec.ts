@@ -29,6 +29,7 @@ import {
   adjuntarFoto,
   filaDeNovedad,
 } from './apoyo/v2-ui';
+import { ETAPAS_COMPLETAS_ACTIVO } from './apoyo/modulo';
 
 const NOMBRE_TIPO_DIFERENCIA = 'Diferencia en recepción';
 const DESCRIPCION_LINEA = 'Buje de bronce E2E (línea)';
@@ -38,6 +39,8 @@ test.describe('v2: recepción con diferencia y órdenes de compra', () => {
     browser,
     request,
   }) => {
+    // v3.4 (G7, H6): el detalle de la orden de producción y Aprobaciones de la v2 quedan tras el interruptor.
+    test.skip(!ETAPAS_COMPLETAS_ACTIVO, 'Pantallas de la v2 ocultas por defecto (v3.4)');
     test.setTimeout(180_000);
     const { supervisor, coordinador, admin } = await crearActores(request, 'Diferencia');
     const producto = await crearProductoApi(request, coordinador);

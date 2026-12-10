@@ -72,6 +72,12 @@ test.describe('Accesibilidad v2 (axe, WCAG 2.1 AA)', () => {
     browser,
     request,
   }) => {
+    // v3.4 (H6): Tablero general, Aprobaciones y Correcciones de órdenes quedan tras el interruptor; el
+    // menú nuevo del administrador se analiza en v34-menus.spec.ts.
+    test.skip(
+      !ETAPAS_COMPLETAS_ACTIVO,
+      'Pantallas de la v2 del administrador ocultas por defecto (v3.4, H6)',
+    );
     test.setTimeout(150_000);
     const { supervisor, coordinador, admin } = await crearActores(request, 'AxeAdm');
     const tipo = await crearTipoNovedadApi(request, supervisor, false);
@@ -152,6 +158,12 @@ test.describe('Accesibilidad v2 (axe, WCAG 2.1 AA)', () => {
     browser,
     request,
   }) => {
+    // v3.4 (G7): las órdenes de producción y el tablero de etapas de la v2 quedan tras el interruptor; el
+    // menú nuevo del coordinador se analiza en v34-menus.spec.ts.
+    test.skip(
+      !ETAPAS_COMPLETAS_ACTIVO,
+      'Pantallas de la v2 del coordinador ocultas por defecto (v3.4, G7)',
+    );
     test.setTimeout(240_000);
     const { supervisor, coordinador, admin } = await crearActores(request, 'AxeCoord');
     const tipo = await crearTipoNovedadApi(request, supervisor, false);

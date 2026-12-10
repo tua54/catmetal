@@ -17,7 +17,7 @@ const TEXTO = { verde: 'En plazo', amarillo: 'Próxima', rojo: 'Urgente' } as co
  * Qué producir (V1b; inicio del supervisor desde la v3.3): consolidado de lo que falta producir por producto, con
  * filtro por familia. «Nueva colada» abre el formulario con la familia elegida. El supervisor no ve órdenes ni clientes.
  */
-export function ConsolidadoPage() {
+export function ConsolidadoPage({ incrustado = false }: { incrustado?: boolean } = {}) {
   const q = useQuery({ queryKey: ['v3', 'consolidado'], queryFn: apiV3.consolidado });
   const et = useEtiquetas();
   const [familia, setFamilia] = useState('');
@@ -27,17 +27,22 @@ export function ConsolidadoPage() {
   const filas = (q.data ?? []).filter((f) => familia === '' || f.familia === familia);
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <h1 className="text-2xl font-bold text-ink-950">Qué producir</h1>
-        <Link
-          to={
-            familia === '' ? '/supervisor/coladas/v3' : `/supervisor/coladas/v3?familia=${familia}`
-          }
-          className="inline-flex min-h-12 items-center rounded-md bg-brand-600 px-5 text-base font-semibold text-white"
-        >
-          Nueva colada
-        </Link>
-      </div>
+      {/* v3.4 (G7): dentro del Tablero del coordinador va solo el consolidado (sin «Nueva colada»). */}
+      {!incrustado && (
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <h1 className="text-2xl font-bold text-ink-950">Qué producir</h1>
+          <Link
+            to={
+              familia === ''
+                ? '/supervisor/coladas/v3'
+                : `/supervisor/coladas/v3?familia=${familia}`
+            }
+            className="inline-flex min-h-12 items-center rounded-md bg-brand-600 px-5 text-base font-semibold text-white"
+          >
+            Nueva colada
+          </Link>
+        </div>
+      )}
       {familias.length > 0 && (
         <div className="max-w-xs">
           <SelectCorto

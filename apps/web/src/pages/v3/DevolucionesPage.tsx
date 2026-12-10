@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import {
+  TituloPantalla,
   Boton,
   Campo,
   CampoNumerico,
@@ -158,7 +159,7 @@ export function DevolucionesPage() {
   const ind = indicador.data;
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-2xl font-bold text-ink-950">Devoluciones</h1>
+      <TituloPantalla>Devoluciones</TituloPantalla>
       {ind !== undefined && (
         <Tarjeta titulo="Devoluciones del mes">
           <dl className="grid gap-3 text-base md:grid-cols-5">

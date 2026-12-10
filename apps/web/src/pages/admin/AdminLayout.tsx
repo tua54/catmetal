@@ -2,8 +2,25 @@ import { NavLink, Outlet } from 'react-router';
 import { Aviso } from '../../components/ui';
 import { cx } from '../../components/ui/clases';
 import { useEnLinea } from '../../features/admin/formularios';
-import { moduloConsumoActivo } from '../../lib/modulos';
+import { etapasCompletasActivo, moduloConsumoActivo } from '../../lib/modulos';
 
+/**
+ * v3.4 (H6): menú del administrador, en este orden. Un solo «Informes» (inicio) con el contenido de la
+ * v3; las pantallas de la v2 (Tablero general, Aprobaciones, Correcciones de órdenes e informes de la
+ * v2.2) quedan tras `VITE_ETAPAS_COMPLETAS` (ADR 0068) y sus direcciones redirigen a Informes.
+ */
+const SECCIONES_V34 = [
+  { ruta: '/admin', texto: 'Informes', exacta: true },
+  { ruta: '/admin/correcciones-coladas', texto: 'Correcciones de coladas', exacta: false },
+  { ruta: '/admin/coladas', texto: 'Coladas', exacta: false },
+  { ruta: '/admin/devoluciones', texto: 'Devoluciones', exacta: false },
+  { ruta: '/admin/ordenes-compra', texto: 'Órdenes de compra', exacta: false },
+  { ruta: '/admin/historial', texto: 'Historial', exacta: false },
+  { ruta: '/admin/usuarios', texto: 'Usuarios', exacta: false },
+  { ruta: '/admin/configuracion', texto: 'Configuración', exacta: false },
+] as const;
+
+/** Menú completo con las etapas de la v2 (interruptor encendido): el de antes de la v3.4. */
 const SECCIONES = [
   { ruta: '/admin', texto: 'Tablero general', exacta: true },
   { ruta: '/admin/novedades', texto: 'Aprobaciones', exacta: false },
@@ -36,7 +53,8 @@ const SECCIONES_CONSUMO = [
  */
 export function AdminLayout() {
   const enLinea = useEnLinea();
-  const secciones = moduloConsumoActivo() ? [...SECCIONES, ...SECCIONES_CONSUMO] : SECCIONES;
+  const base = etapasCompletasActivo() ? SECCIONES : SECCIONES_V34;
+  const secciones = moduloConsumoActivo() ? [...base, ...SECCIONES_CONSUMO] : base;
   return (
     <div className="flex flex-col gap-6">
       <h1 className="text-2xl font-bold text-ink-950">Administración</h1>

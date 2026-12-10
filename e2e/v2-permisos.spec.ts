@@ -176,13 +176,19 @@ test.describe('v2: permisos por rol en la UI', () => {
 
     // Ve la administración: aprobaciones, correcciones e historial.
     const nav = page.getByRole('navigation', { name: 'Secciones de administración' });
-    for (const nombre of [
-      'Tablero general',
-      'Aprobaciones',
-      'Correcciones',
-      'Historial',
-      'Usuarios',
-    ]) {
+    // v3.4 (H6): sin el interruptor de etapas, el menú nuevo (sin las pantallas de la v2).
+    for (const nombre of ETAPAS_COMPLETAS_ACTIVO
+      ? ['Tablero general', 'Aprobaciones', 'Correcciones', 'Historial', 'Usuarios']
+      : [
+          'Informes',
+          'Correcciones de coladas',
+          'Coladas',
+          'Devoluciones',
+          'Órdenes de compra',
+          'Historial',
+          'Usuarios',
+          'Configuración',
+        ]) {
       await expect(nav.getByRole('link', { name: nombre, exact: true })).toBeVisible();
     }
     // No tiene el tablero de planta del supervisor ni las pantallas de gestión del coordinador.

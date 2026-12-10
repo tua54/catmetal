@@ -3,6 +3,7 @@ import { useInfiniteQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useSesion } from '../../../auth';
 import {
+  TituloPantalla,
   Boton,
   Campo,
   EnlaceBoton,
@@ -132,7 +133,7 @@ export function OrdenesCompraPage() {
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold text-ink-950">Órdenes de compra</h1>
+        <TituloPantalla>Órdenes de compra</TituloPantalla>
         {puedeCrear && (
           <EnlaceBoton to="/coordinador/ordenes-compra/nueva" variante="primario">
             Nueva orden de compra

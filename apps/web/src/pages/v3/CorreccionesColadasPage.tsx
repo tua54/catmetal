@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Boton, Tarjeta, TextoCargando, useAvisos } from '../../components/ui';
+import { TituloPantalla, Boton, Tarjeta, TextoCargando, useAvisos } from '../../components/ui';
 import { mensajeDeError } from '../../features/admin/errores';
 import {
   apiV3,
@@ -115,7 +115,7 @@ export function CorreccionesColadasPage() {
   });
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-2xl font-bold text-ink-950">Correcciones de coladas</h1>
+      <TituloPantalla>Correcciones de coladas</TituloPantalla>
       {q.isPending ? (
         <TextoCargando texto="Cargando…" />
       ) : q.isError ? (

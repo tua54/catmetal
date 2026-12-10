@@ -61,3 +61,14 @@ export function etiqueta(
   if (clave === null || clave === undefined || clave === '') return '—';
   return nombres.get(clave) ?? FIJAS[clave] ?? humanizar(clave);
 }
+
+/** Clave interna a partir del nombre: minúsculas, sin tildes, con guion bajo («Chatarra HR» → chatarra_hr). */
+export function claveDeNombre(nombre: string): string {
+  return nombre
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .slice(0, 60);
+}

@@ -9,8 +9,17 @@ export interface ItemCatalogo {
   nombre: string;
   familia: string | null;
   unidad: string | null;
+  /** Clase: eficiencia por defecto (%). */
+  valor?: number | null;
   activo: number;
   orden?: number;
+}
+export interface CostoKg {
+  id: string;
+  familia: string;
+  clase: string;
+  costo_kg: number;
+  vigente_desde: string;
 }
 export interface FilaConsolidado {
   product_id: string;
@@ -188,6 +197,28 @@ export interface RenglonCorreccion {
   buenas: number;
   malas: number;
 }
+/** Indicador del día (GET /day-indicator); v3.4 (H9): coladas sin piezas de días anteriores. */
+export interface IndicadorDia {
+  fecha: string;
+  producido: {
+    total: { coladas: number; buenas: number; malas: number; kg_buenos: number; kg_bruto: number };
+    coladas_en_curso: number;
+  };
+  pendiente: {
+    piezas: number;
+    kg_netos: number;
+    lineas_en_rojo: number;
+    piezas_devolucion: number;
+  };
+  coladas_sin_piezas?: {
+    id: string;
+    fecha: string;
+    numero: number;
+    cuba: string;
+    familia: string;
+    clase: string;
+  }[];
+}
 export interface CargaCorreccion {
   tipo: string;
   clave: string;
@@ -241,6 +272,7 @@ export interface PourDetalle {
   observacion?: string | null;
   reabierta_at?: string | null;
   cargas?: CargaCorreccion[];
+  bruto_kg?: number;
   renglones: RenglonPour[];
 }
 export type TipoDecision = 'aprobar' | 'reproceso' | 'rechazo';
@@ -255,6 +287,21 @@ export function crearApiV3(api: ClienteApi = clienteApi) {
     clasificar: (id: string, familia: string, clase: string) =>
       enviar(`/product-classes/${id}`, { familia, clase }, 'PUT'),
     catalogos: () => get<ItemCatalogo[]>('/catalogs'),
+    /** v3.4 (H6): Configuración del administrador. */
+    guardarCatalogo: (item: {
+      tipo: string;
+      clave: string;
+      nombre: string;
+      familia?: string;
+      unidad?: string;
+      valor?: number;
+      activo: boolean;
+    }) => enviar<ItemCatalogo>('/catalogs', item),
+    costos: () => get<CostoKg[]>('/costs'),
+    crearCosto: (c: Omit<CostoKg, 'id'>) => enviar('/costs', { id: uuidv7(), ...c }),
+    /** v3.4 (H6): consulta de coladas del administrador (las últimas 200, o las de un día). */
+    poursTodas: (fecha?: string) =>
+      get<PourDetalle[]>(fecha === undefined || fecha === '' ? '/pours' : `/pours?fecha=${fecha}`),
     consolidado: () => get<FilaConsolidado[]>('/consolidated'),
     lineas: () => get<LineaReq[]>('/req-lines'),
     crearLinea: (cuerpo: unknown) => enviar('/req-lines', cuerpo),
@@ -313,7 +360,7 @@ export function crearApiV3(api: ClienteApi = clienteApi) {
       get<InformeV3>(
         `/reports/v3?${new URLSearchParams({ desde, hasta, ...Object.fromEntries(Object.entries(filtros).filter(([, v]) => v !== '')) }).toString()}`,
       ),
-    indicadorDia: () => get<Record<string, unknown>>('/day-indicator'),
+    indicadorDia: () => get<IndicadorDia>('/day-indicator'),
   };
 }
 export const apiV3 = crearApiV3();

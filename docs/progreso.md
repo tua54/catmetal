@@ -372,5 +372,12 @@ Base: v3.3. Misión: `docs/referencia/v3/PROMPT-V3.4.md` (H5–H10). Restricció
 - Integridad: migración 0020 hacia adelante; trigger de pour_charges angostado (solo cantidad/anulada con corrección aprobada del mismo instante), probado por SQL; sin DELETE (lo que sobra se anula). Cada cambio con auditoría en el mismo batch (colada3.correccion_carga, _carga_nueva, reabrir).
 - Permisos: matriz completada (corrections [400,403,403]; reopen [403,403,404]); CSRF 41 rutas. Sin conexión: no aplica (requiere conexión, como antes). Supuesto: P52 cambia (ADR 0067).
 
+### G6 (H6) y G7 — autoauditoría
+- Criterio H6: menú del administrador en el orden pedido, un solo «Informes» (inicio en /admin, contenido v3), Coladas de solo lectura con filtros y «Reabrir», Configuración (clases con eficiencia, materiales, consumibles, costos/kg, interruptores de etapas). Tablero general, Aprobaciones, Correcciones v2 e informes v2.2 tras VITE_ETAPAS_COMPLETAS; direcciones viejas → Informes. Cumplido (menu-admin-v34 12/12, admin-v34 5/5).
+- Criterio G7: Tablero (indicador del día + aviso rojo «Colada sin piezas de ayer» + consolidado) · Órdenes de compra · Requerimiento · Aprobar coladas · Devoluciones · Productos. Ocultos: Órdenes de producción (lista, nueva, detalle), Tablero de etapas y rechazos, Pendientes (dentro del Tablero), Productos sin clase (botón en Productos). Cumplido (menu-coordinador-v34 7/7, TableroCoordinador 2/2).
+- Antes → después. Admin (11 → 8): Tablero general · Aprobaciones · Correcciones · Historial · Usuarios · Órdenes de compra · Devoluciones · Informes · Correcciones de coladas · Coladas cerradas · Informes de coladas → Informes · Correcciones de coladas · Coladas · Devoluciones · Órdenes de compra · Historial · Usuarios · Configuración. Coordinador (9 → 6): Órdenes de producción · Requerimiento · Coladas por aprobar · Pendientes · Tablero de etapas y rechazos · Productos · Productos sin clase · Órdenes de compra · Devoluciones → Tablero · Órdenes de compra · Requerimiento · Aprobar coladas · Devoluciones · Productos.
+- Riesgos: nada se borró; con el interruptor encendido los menús anteriores siguen (pruebas). Permisos del servidor sin cambios; rutas nuevas con permisos existentes. Sin escrituras nuevas en el servidor (Configuración usa /catalogs, /costs, /stage-switches con su auditoría). E2E v2 que dependen de pantallas ocultas se saltan con el interruptor apagado (como en v3.3); nueva e2e/v34-menus.spec.ts. Supuesto P58.
+- Nota: G6 y G7 van en un solo commit porque comparten rutas.tsx y el mismo interruptor.
+
 ## Siguiente paso (v3.4)
-G6 (H6 menú del administrador).
+Cierre: E2E (v34-menus, v31-flujos, v2-permisos) con --workers=1, manual de usuario, INFORME-V3.4.md, tag.

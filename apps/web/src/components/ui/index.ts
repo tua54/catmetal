@@ -40,6 +40,7 @@ export { ProveedorAvisos } from './ProveedorAvisos';
 export { SelectBuscable, type OpcionBuscable, type PropsSelectBuscable } from './SelectBuscable';
 export { SelectCorto, type OpcionSelectCorto, type PropsSelectCorto } from './SelectCorto';
 export { Tarjeta, type PropsTarjeta } from './Tarjeta';
+export { TituloPantalla } from './TituloPantalla';
 export { VisorImagen, type PropsVisorImagen } from './VisorImagen';
 export { useAvisos } from './useAvisos';
 export {
