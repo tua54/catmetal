@@ -216,7 +216,9 @@ export function CorreccionesPage() {
   });
   const compras = useQuery({
     retry: reintentarConsulta,
-    queryKey: CLAVES_COMPRAS.lista(''),
+    // Clave propia: CLAVES_COMPRAS.lista('') la usa la lista paginada (useInfiniteQuery) de
+    // Órdenes de compra; compartirla dejaba en caché una forma sin `pages` y esa pantalla fallaba.
+    queryKey: [...CLAVES_COMPRAS.todas, 'opciones-correccion'] as const,
     queryFn: () => apiCompras.listar(''),
     enabled: enLinea && (tipo === 'compra' || tipo === 'produccion'),
   });
