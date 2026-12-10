@@ -6,7 +6,6 @@ import { useSesion } from '../../auth';
 import {
   Aviso,
   Boton,
-  CampoNumerico,
   DialogoConfirmacion,
   SelectCorto,
   Tarjeta,
@@ -21,10 +20,17 @@ import {
   type ValoresCarga,
 } from '../../features/coladas/carga';
 import { SeccionCarga } from '../../features/coladas/SeccionCarga';
+import { productosDeLaColada, type PiezasPorProducto } from '../../features/coladas/produccion';
+import { TablaProduccion } from '../../features/coladas/TablaProduccion';
+import { useEtiquetas } from '../../features/v3/useEtiquetas';
 import { apiV3 } from '../../features/v3/api';
 import { numeroDeTexto, validarNumero } from '../../lib/numero';
 
-/** Nueva colada v3: cuba, familia, clase, cargas y piezas buenas/malas por producto. Sin conexión (outbox). */
+/**
+ * Nueva colada v3: cuba, familia, clase, cargas y piezas buenas/malas por producto. Sin conexión
+ * (outbox). Los productos salen de las órdenes pendientes (H5-bis): primero la clase elegida y
+ * aparte las demás clases de la familia.
+ */
 export function ColadaNuevaPage() {
   const avisos = useAvisos();
   const navegar = useNavigate();
@@ -47,7 +53,8 @@ export function ColadaNuevaPage() {
   const [sinter, setSinter] = useState(false);
   const [carga, setCarga] = useState<ValoresCarga>(CARGA_VACIA);
   const [familiaPendiente, setFamiliaPendiente] = useState<string | null>(null);
-  const [piezas, setPiezas] = useState<Record<string, { buenas: string; malas: string }>>({});
+  const [piezas, setPiezas] = useState<PiezasPorProducto>({});
+  const et = useEtiquetas();
   const [errores, setErrores] = useState<string[]>([]);
   const items = cat.data?.filter((i) => i.activo === 1) ?? [];
   const op = (tipo: string, fam?: string) =>
@@ -56,7 +63,8 @@ export function ColadaNuevaPage() {
         (i) => i.tipo === tipo && (fam === undefined || i.familia === null || i.familia === fam),
       )
       .map((i) => ({ valor: i.clave, etiqueta: i.nombre }));
-  const productos = (pend.data ?? []).filter((p) => p.clase === clase);
+  const { deLaClase, otras } = productosDeLaColada(pend.data ?? [], familia, clase);
+  const productos = [...deLaClase, ...otras];
 
   const cambiarFamilia = (nueva: string) => {
     setFamilia(nueva);
@@ -139,57 +147,14 @@ export function ColadaNuevaPage() {
         </label>
       </Tarjeta>
       <SeccionCarga catalogo={items} familia={familia} valores={carga} onCambio={setCarga} />
-      <Tarjeta titulo="Qué se produjo">
-        {clase === '' ? (
-          <p className="text-base text-ink-700">
-            Elija la clase para ver los productos pendientes.
-          </p>
-        ) : productos.length === 0 ? (
-          <p className="text-base text-ink-700">No hay productos pendientes de esta clase.</p>
-        ) : (
-          <ul className="flex flex-col divide-y divide-line-200">
-            {productos.map((p) => (
-              <li
-                key={p.product_id}
-                className="grid items-end gap-3 py-3 md:grid-cols-[2fr_1fr_1fr]"
-              >
-                <span className="text-base">
-                  <span className="cifras font-semibold">{p.codigo}</span> · {p.pendientes}{' '}
-                  pendientes
-                </span>
-                <CampoNumerico
-                  etiqueta={`Buenas · ${p.codigo}`}
-                  tipo="entero"
-                  value={piezas[p.product_id]?.buenas ?? ''}
-                  onValor={(t) =>
-                    setPiezas((x) => ({
-                      ...x,
-                      [p.product_id]: {
-                        buenas: t,
-                        malas: x[p.product_id]?.malas ?? '',
-                      },
-                    }))
-                  }
-                />
-                <CampoNumerico
-                  etiqueta={`Malas · ${p.codigo}`}
-                  tipo="entero"
-                  value={piezas[p.product_id]?.malas ?? ''}
-                  onValor={(t) =>
-                    setPiezas((x) => ({
-                      ...x,
-                      [p.product_id]: {
-                        malas: t,
-                        buenas: x[p.product_id]?.buenas ?? '',
-                      },
-                    }))
-                  }
-                />
-              </li>
-            ))}
-          </ul>
-        )}
-      </Tarjeta>
+      <TablaProduccion
+        pendientes={pend.data ?? []}
+        familia={familia}
+        clase={clase}
+        valores={piezas}
+        onCambio={setPiezas}
+        nombreClase={et}
+      />
       {errores.length > 0 && (
         <Aviso tono="error" anunciar titulo="Revise la colada">
           <ul className="list-disc pl-5">

@@ -92,3 +92,4 @@ Supuestos adicionales del orquestador:
 | P54 | Costo de una reposición | El costo vigente en la fecha de la asignación. |
 | P55 | Excel del consolidado y del requerimiento | Exportación en el cliente (sin generador en el servidor). |
 | P56 | Cierre automático de coladas | Al terminar el día en Bogotá, en el cron de las 03:00; una colada sin renglones se cierra aprobada. |
+| P57 | v3.4 (H5-bis): ¿«Qué se produjo» muestra solo las órdenes activas (impresas) o todas las pendientes? | Todas las pendientes no anuladas (nuevas y activas), las mismas del consolidado «Qué producir»: así el supervisor ve en la colada lo mismo que en su inicio. El descuento a las líneas sigue automático. |

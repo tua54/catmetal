@@ -37,6 +37,9 @@ vi.mock('../../features/v3/api', () => ({
         cat('f2', 'familia', 'gris', 'Hierro gris', null, 1, null),
         cat('b1', 'cuba', 'hierro_300', 'Hierro 300', null, 0, null),
         cat('c1', 'clase', 'cl20', 'CL20', 'gris', 0, null),
+        cat('c2', 'clase', 'cl30', 'CL30', 'gris', 1, null),
+        cat('f3', 'familia', 'aceros', 'Aceros', null, 2, null),
+        cat('c3', 'clase', 'inox_304', 'Inoxidable 304', 'aceros', 0, null),
         cat('m1', 'material', 'chatarra_hr', 'chatarra HR', 'nodular', 0),
         cat('m2', 'material', 'grafito', 'grafito', 'nodular', 1),
         cat('m3', 'material', 'chatarra_hr', 'chatarra HR', 'gris', 0),
@@ -45,7 +48,39 @@ vi.mock('../../features/v3/api', () => ({
       ]),
     consolidado: () =>
       Promise.resolve([
-        { product_id: 'p1', codigo: 'P-1', clase: 'cl20', pendientes: 30, descripcion: 'x' },
+        {
+          product_id: 'p1',
+          codigo: 'P-1',
+          familia: 'gris',
+          clase: 'cl20',
+          peso_kg: 2.5,
+          pendientes: 30,
+          descripcion: 'Rodillo',
+          fecha_mas_cercana: '2026-12-12',
+          semaforo: 'rojo',
+        },
+        {
+          product_id: 'p2',
+          codigo: 'P-2',
+          familia: 'gris',
+          clase: 'cl30',
+          peso_kg: 4,
+          pendientes: 8,
+          descripcion: 'Tapa',
+          fecha_mas_cercana: '2027-01-30',
+          semaforo: 'verde',
+        },
+        {
+          product_id: 'p3',
+          codigo: 'P-3',
+          familia: 'nodular',
+          clase: 'ferritico',
+          peso_kg: 1,
+          pendientes: 5,
+          descripcion: 'Buje',
+          fecha_mas_cercana: '2027-01-30',
+          semaforo: 'verde',
+        },
       ]),
   },
 }));
@@ -118,7 +153,7 @@ describe('Nueva colada · carga en filas fijas', () => {
     await elegir(u, 'Familia', 'gris');
     await elegir(u, 'Cuba', 'hierro_300');
     await elegir(u, 'Clase', 'cl20');
-    await u.type(await screen.findByRole('textbox', { name: 'Buenas · P-1' }), '5');
+    await u.type(await screen.findByRole('textbox', { name: 'Buenas de P-1' }), '5');
     await u.click(screen.getByRole('button', { name: 'Guardar colada' }));
     expect(await screen.findByText(/al menos un material/i)).toBeInTheDocument();
     expect(guardadas.lista).toHaveLength(0);
@@ -139,8 +174,63 @@ describe('Nueva colada · carga en filas fijas', () => {
     pantalla();
     await elegir(u, 'Familia', 'gris');
     await elegir(u, 'Clase', 'cl20');
-    const buenas = await screen.findByRole('textbox', { name: 'Buenas · P-1' });
+    const buenas = await screen.findByRole('textbox', { name: 'Buenas de P-1' });
     await u.type(buenas, 'ed3,7');
     expect(buenas).toHaveValue('37');
+  });
+});
+
+// v3.4 · G3 (H5 y H5-bis): los productos salen solos de las órdenes pendientes, en una tabla con
+// encabezados una vez; primero la clase elegida y, plegable, las otras clases de la familia.
+describe('Nueva colada · qué se produjo (H5-bis)', () => {
+  async function preparar(u: ReturnType<typeof userEvent.setup>) {
+    pantalla();
+    await elegir(u, 'Familia', 'gris');
+    await elegir(u, 'Cuba', 'hierro_300');
+    await elegir(u, 'Clase', 'cl20');
+    await u.type(screen.getByRole('textbox', { name: 'chatarra HR' }), '300');
+  }
+
+  it('tabla con encabezados una vez, kg al lado y total abajo; sin buscador ni Agregar', async () => {
+    const u = userEvent.setup();
+    await preparar(u);
+    const buenas = await screen.findByRole('textbox', { name: 'Buenas de P-1' });
+    expect(screen.getAllByRole('columnheader', { name: 'Buenas' })).toHaveLength(2);
+    expect(screen.queryByText(/Buenas · /)).toBeNull();
+    expect(screen.queryByRole('button', { name: /Agregar producto/ })).toBeNull();
+    expect(screen.queryByRole('searchbox')).toBeNull();
+    // Entrega en rojo si vence en 5 días o menos.
+    expect(screen.getByText('2026-12-12')).toHaveClass('text-danger-700');
+    await u.type(buenas, '4');
+    await u.type(screen.getByRole('textbox', { name: 'Malas de P-1' }), '1');
+    expect(screen.getByRole('row', { name: /P-1/ })).toHaveTextContent('10 kg');
+    expect(screen.getByTestId('total-produccion')).toHaveTextContent(
+      'Total: piezas buenas 4 · kg buenos 10 · kg malos 2,5',
+    );
+  });
+
+  it('las otras clases de la familia van aparte, con nota, y se guardan con su producto', async () => {
+    const u = userEvent.setup();
+    await preparar(u);
+    await u.click(await screen.findByText('Otras clases (1)'));
+    expect(screen.getByText('Se contará en la clase CL30')).toBeInTheDocument();
+    // La otra familia no aparece.
+    expect(screen.queryByText('P-3')).toBeNull();
+    await u.type(screen.getByRole('textbox', { name: 'Buenas de P-2' }), '3');
+    await u.click(screen.getByRole('button', { name: 'Guardar colada' }));
+    await waitFor(() => expect(guardadas.lista).toHaveLength(1));
+    const guardada = guardadas.lista[0] as { clase: string; renglones: { product_id: string }[] };
+    expect(guardada.clase).toBe('cl20');
+    expect(guardada.renglones.map((r) => r.product_id)).toEqual(['p2']);
+  });
+
+  it('sin pendientes en la familia lo explica', async () => {
+    const u = userEvent.setup();
+    pantalla();
+    await elegir(u, 'Familia', 'aceros');
+    await elegir(u, 'Clase', 'inox_304');
+    expect(
+      await screen.findByText(/No hay órdenes de producción pendientes para esta familia/),
+    ).toBeInTheDocument();
   });
 });

@@ -363,5 +363,7 @@ Base: v3.3. Misión: `docs/referencia/v3/PROMPT-V3.4.md` (H5–H10). Restricció
 
 - G2 hecho (H8): `lib/etiquetas.ts` (catálogo → estados fijos → humanizar; nunca guion bajo) y `features/v3/useEtiquetas.ts`. Aplicado en Coladas, Mis coladas, Aprobar coladas, Qué producir, Requerimiento (y su Excel), Consolidado diario (Excel), Devoluciones (motivo) e Informes (tablas, gráficas y Excel). Prueba `pages/v3/etiquetas-v3.test.tsx` (7 pantallas sin claves con guion bajo + Excel); roja con el código anterior. Autoauditoría: solo presentación; sin escrituras ni permisos; sin conexión se humaniza la clave si no hay catálogo en caché.
 
+- G3 hecho (H5 + H5-bis del usuario, 2026-12-10): «Qué se produjo» como tabla (encabezados una vez, kg buenos/malos y total) con los productos pendientes de la clase elegida y, plegable, «Otras clases» de la familia con la nota de la clase; sin buscador ni «Agregar producto». Supuesto P57 (todas las pendientes, no solo las impresas). Pruebas: `ColadaNuevaPage.test.tsx` (3 nuevas, rojas con el código anterior) y servidor `v3-api-pours.test.ts` (producto de otra clase de la familia, el servidor ya lo aceptaba). Autoauditoría: sin cambios de contrato ni del outbox; mismo `registrarColada3Local`.
+
 ## Siguiente paso (v3.4)
-G3 (H5 + H5-bis: productos de las órdenes pendientes, sin buscador).
+G4 (H9 colada en dos momentos).

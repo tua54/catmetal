@@ -92,6 +92,18 @@ describe('registrar una colada', () => {
     );
   });
 
+  it('v3.4 (H5): una colada puede sacar piezas de un producto de otra clase de la familia', async () => {
+    const otro = await nuevoProducto(a, { material: 'GRIS', peso_kg: 3 });
+    await clasificar(otro.id, 'gris', 'cl30');
+    const r = await api('/pours', {
+      token: a.supervisor.token,
+      body: cuerpo({}, [{ id: uuidv7(), product_id: otro.id, buenas: 4, malas: 1 }]),
+    });
+    expect(r.status).toBe(201);
+    const { pour } = await r.json<{ pour: Record<string, unknown> }>();
+    expect(pour).toMatchObject({ clase: 'cl20', neto_bueno_kg: 12, neto_malo_kg: 3 });
+  });
+
   it('solo el supervisor registra', async () => {
     await esperarError(
       await api('/pours', { token: a.coordinador.token, body: cuerpo() }),
