@@ -18,6 +18,7 @@ import { hojaOrdenes } from '../../features/requerimiento/exportar';
 import { ImportarRequerimiento } from '../../features/requerimiento/ImportarRequerimiento';
 import { descargarXlsx } from '../../features/requerimiento/xlsx-escribir';
 import { apiV3, type ResultadoImpresion } from '../../features/v3/api';
+import { useEtiquetas } from '../../features/v3/useEtiquetas';
 
 /** Requerimiento de producción (V1): líneas con prioridad y fecha, cumplimiento por cascada e impresión. */
 const apiLogistica = crearApiLogistica();
@@ -26,6 +27,7 @@ export function RequerimientoPage() {
   const avisos = useAvisos();
   const cliente = useQueryClient();
   const q = useQuery({ queryKey: ['v3', 'lineas'], queryFn: apiV3.lineas });
+  const et = useEtiquetas();
   const productos = useQuery({
     queryKey: ['v3', 'productos-activos'],
     queryFn: () => apiLogistica.productosActivos(),
@@ -79,7 +81,7 @@ export function RequerimientoPage() {
       if (v.formato === 'excel') {
         descargarXlsx(
           `ordenes-lote-${String(r.lote?.numero ?? 0)}${r.copia ? '-COPIA' : ''}.xlsx`,
-          [hojaOrdenes(r.lineas, etiqueta)],
+          [hojaOrdenes(r.lineas, etiqueta, et)],
         );
       } else {
         setParaImprimir(r);
@@ -171,7 +173,9 @@ export function RequerimientoPage() {
               <Boton
                 variante="secundario"
                 onClick={() => {
-                  descargarXlsx('ordenes-de-produccion.xlsx', [hojaOrdenes(visibles)]);
+                  descargarXlsx('ordenes-de-produccion.xlsx', [
+                    hojaOrdenes(visibles, undefined, et),
+                  ]);
                 }}
               >
                 Descargar Excel
@@ -201,8 +205,8 @@ export function RequerimientoPage() {
                       {formatearCantidad(l.cumplidas)} / {formatearCantidad(l.unidades)}
                     </td>
                     <td className="cifras">{l.fecha_entrega}</td>
-                    <td>{l.semaforo ?? ''}</td>
-                    <td>{l.estado}</td>
+                    <td>{l.semaforo === undefined ? '' : et(l.semaforo)}</td>
+                    <td>{et(l.estado)}</td>
                   </tr>
                 ))}
               </tbody>

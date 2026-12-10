@@ -7,6 +7,7 @@ import { Boton, CampoNumerico, Tarjeta, TextoCargando, useAvisos } from '../../c
 import { cerrarColada3Local } from '../../datos/outbox-planta';
 import { mensajeDeError } from '../../features/admin/errores';
 import { apiV3, type PourDetalle } from '../../features/v3/api';
+import { useEtiquetas } from '../../features/v3/useEtiquetas';
 import { numeroDeTexto } from '../../lib/numero';
 import { ColadasPage } from './ColadasPage';
 
@@ -15,6 +16,7 @@ import { ColadasPage } from './ColadasPage';
  * (requiere conexión) o cerrarlas (también sin conexión). Abajo, las cerradas, con «Solicitar corrección».
  */
 export function MisColadasPage() {
+  const et = useEtiquetas();
   const avisos = useAvisos();
   const cliente = useQueryClient();
   const { cambioLocal } = useSincronizacion();
@@ -87,7 +89,7 @@ export function MisColadasPage() {
                   <span className="cifras font-semibold">
                     {p.identificador ?? `${p.fecha} · C${String(p.numero)}`}
                   </span>{' '}
-                  · {p.cuba} · {p.clase}
+                  · {et(p.cuba)} · {et(p.clase)}
                 </span>
                 <span className="flex gap-3">
                   <Boton

@@ -361,5 +361,7 @@ Base: v3.3. Misión: `docs/referencia/v3/PROMPT-V3.4.md` (H5–H10). Restricció
 
 - G1 hecho (H10): regresión en `correcciones-v22.test.tsx` (Correcciones → Órdenes de compra; roja con la clave vieja) y prueba estática `lib/claves-cache.test.ts` (resuelve cada queryKey y exige que ninguna de useInfiniteQuery pueda coincidir con una de useQuery; roja con la clave vieja). Revisión de `apps/web/src`: no hay otros choques. Autoauditoría: solo pruebas, sin escrituras ni permisos.
 
+- G2 hecho (H8): `lib/etiquetas.ts` (catálogo → estados fijos → humanizar; nunca guion bajo) y `features/v3/useEtiquetas.ts`. Aplicado en Coladas, Mis coladas, Aprobar coladas, Qué producir, Requerimiento (y su Excel), Consolidado diario (Excel), Devoluciones (motivo) e Informes (tablas, gráficas y Excel). Prueba `pages/v3/etiquetas-v3.test.tsx` (7 pantallas sin claves con guion bajo + Excel); roja con el código anterior. Autoauditoría: solo presentación; sin escrituras ni permisos; sin conexión se humaniza la clave si no hay catálogo en caché.
+
 ## Siguiente paso (v3.4)
-G2 (H8 nombres reales).
+G3 (H5 + H5-bis: productos de las órdenes pendientes, sin buscador).

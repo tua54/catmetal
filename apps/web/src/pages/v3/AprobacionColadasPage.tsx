@@ -8,6 +8,7 @@ import {
   type RenglonPour,
   type TipoDecision,
 } from '../../features/v3/api';
+import { useEtiquetas } from '../../features/v3/useEtiquetas';
 
 const ETIQUETA: Record<TipoDecision, string> = {
   aprobar: 'Aprobar buenas',
@@ -17,6 +18,7 @@ const ETIQUETA: Record<TipoDecision, string> = {
 
 /** Aprobación del inventario por el coordinador (V3b): por renglón, aprobar, reproceso o rechazo. */
 export function AprobacionColadasPage() {
+  const et = useEtiquetas();
   const avisos = useAvisos();
   const cliente = useQueryClient();
   const q = useQuery({
@@ -54,7 +56,10 @@ export function AprobacionColadasPage() {
         <p className="text-base text-ink-700">No hay coladas pendientes de aprobación.</p>
       ) : (
         q.data.map((p) => (
-          <Tarjeta key={p.id} titulo={`Colada ${p.fecha} · N.º ${String(p.numero)} · ${p.clase}`}>
+          <Tarjeta
+            key={p.id}
+            titulo={`Colada ${p.fecha} · N.º ${String(p.numero)} · ${et(p.clase)}`}
+          >
             <ul className="flex flex-col divide-y divide-line-200">
               {p.renglones.map((r) => (
                 <li key={r.id} className="flex flex-wrap items-center justify-between gap-3 py-3">

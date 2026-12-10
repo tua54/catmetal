@@ -13,6 +13,7 @@ import { useSesion } from '../../auth';
 import { mensajeDeError } from '../../features/admin/errores';
 import { numeroDeTexto } from '../../lib/numero';
 import { apiV3, type PourDetalle } from '../../features/v3/api';
+import { useEtiquetas } from '../../features/v3/useEtiquetas';
 
 /**
  * Coladas cerradas (V4): el supervisor solicita la corrección de las del mes; el administrador puede
@@ -24,6 +25,7 @@ export function ColadasPage({ conTitulo = true }: { conTitulo?: boolean } = {}) 
   const cliente = useQueryClient();
   const esAdmin = useSesion((e) => e.permisos.includes('correcciones.registrar'));
   const q = useQuery({ queryKey: ['v3', 'coladas-cerradas'], queryFn: apiV3.poursCerradas });
+  const et = useEtiquetas();
   const mes = diaBogota(new Date().toISOString()).slice(0, 7);
   const [elegida, setElegida] = useState<PourDetalle | null>(null);
   const [valores, setValores] = useState<Record<string, { buenas: string; malas: string }>>({});
@@ -98,9 +100,9 @@ export function ColadasPage({ conTitulo = true }: { conTitulo?: boolean } = {}) 
                     <td className="cifras">
                       {p.identificador ?? `${p.fecha} · C${String(p.numero)}`}
                     </td>
-                    <td>{p.cuba}</td>
-                    <td>{p.clase}</td>
-                    <td>{p.aprobacion}</td>
+                    <td>{et(p.cuba)}</td>
+                    <td>{et(p.clase)}</td>
+                    <td>{et(p.aprobacion)}</td>
                     <td>
                       {p.correccion_pendiente === 1 ? (
                         <strong className="text-warning-700">Corrección pendiente</strong>

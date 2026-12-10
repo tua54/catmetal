@@ -1,11 +1,12 @@
 import { diaBogota } from '@catmetal/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Boton, Campo, Tarjeta, TextoCargando } from '../../components/ui';
 import { GraficoBarras } from '../../features/informes-v3/GraficoBarras';
 import { SeccionTabla } from '../../features/informes-v3/SeccionTabla';
 import { formatear } from '../../features/informes-v3/formato';
-import { apiV3 } from '../../features/v3/api';
+import { apiV3, type InformeV3 } from '../../features/v3/api';
+import { etiqueta, indiceDeNombres } from '../../lib/etiquetas';
 
 const FAMILIAS = [
   ['', 'Todas'],
@@ -51,7 +52,13 @@ export function InformeV3Page() {
   const set = (k: keyof typeof f, v: string) => {
     setF((p) => ({ ...p, [k]: v }));
   };
-  const d = informe.data;
+  // H8: cubas, familias, clases y materiales con su nombre del catálogo (pantalla y Excel).
+  const nombres = useMemo(() => indiceDeNombres(catalogos.data ?? []), [catalogos.data]);
+  const et = (clave: string | null | undefined) => etiqueta(clave, nombres);
+  const d = useMemo(
+    () => (informe.data === undefined ? undefined : nombrarInforme(informe.data, nombres)),
+    [informe.data, nombres],
+  );
   const totalEfTotal =
     d !== undefined && d.total.kg_bruto > 0
       ? ((d.total.kg_buenos + d.total.kg_malos) / d.total.kg_bruto) * 100
@@ -258,7 +265,7 @@ export function InformeV3Page() {
           <SeccionTabla
             titulo="Consumo de materiales"
             archivo="informe-consumo"
-            filas={d.consumo.map((c) => ({ ...c, material: c.nombre ?? c.clave }))}
+            filas={d.consumo.map((c) => ({ ...c, material: c.nombre ?? et(c.clave) }))}
             columnas={[
               { clave: 'material', etiqueta: 'Material' },
               { clave: 'unidad', etiqueta: 'Unidad' },
@@ -386,7 +393,7 @@ export function InformeV3Page() {
           {(sw.data ?? []).map((s) => (
             <li key={s.etapa} className="flex items-center justify-between gap-3 text-base">
               <span>
-                {s.etapa} · {s.activa === 1 ? 'encendida' : 'apagada'}
+                {et(s.etapa)} · {s.activa === 1 ? 'encendida' : 'apagada'}
               </span>
               {s.etapa !== 'fundicion' && (
                 <Boton
@@ -404,4 +411,21 @@ export function InformeV3Page() {
       </Tarjeta>
     </div>
   );
+}
+
+/** H8: el informe con nombres del catálogo en vez de claves internas (cuba, familia, clase). */
+function nombrarInforme(d: InformeV3, nombres: ReadonlyMap<string, string>): InformeV3 {
+  const et = (clave: string) => etiqueta(clave, nombres);
+  return {
+    ...d,
+    por_colada: d.por_colada.map((c) => ({
+      ...c,
+      cuba: et(c.cuba),
+      familia: et(c.familia),
+      clase: et(c.clase),
+    })),
+    por_clase: d.por_clase.map((c) => ({ ...c, familia: et(c.familia), clase: et(c.clase) })),
+    por_cuba: d.por_cuba.map((c) => ({ ...c, cuba: et(c.cuba) })),
+    campanas: d.campanas.map((c) => ({ ...c, cuba: et(c.cuba) })),
+  };
 }

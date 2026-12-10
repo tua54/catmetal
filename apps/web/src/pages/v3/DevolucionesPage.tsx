@@ -14,6 +14,7 @@ import {
 import { numeroDeTexto } from '../../lib/numero';
 import { mensajeDeError } from '../../features/admin/errores';
 import { crearApiCompras } from '../../features/compras/api';
+import { useEtiquetas } from '../../features/v3/useEtiquetas';
 import { apiV3, type Devolucion } from '../../features/v3/api';
 import { useSesion } from '../../auth';
 
@@ -40,6 +41,7 @@ export function DevolucionesPage() {
     queryFn: () => apiV3.indicadorDevoluciones(`${hoy.slice(0, 8)}01`, hoy),
   });
   const catalogos = useQuery({ queryKey: ['v3', 'catalogos'], queryFn: apiV3.catalogos });
+  const et = useEtiquetas();
   const motivos = (catalogos.data ?? []).filter(
     (c) => c.tipo === 'motivo_devolucion' && c.activo === 1,
   );
@@ -409,7 +411,7 @@ export function DevolucionesPage() {
                   <td className="cifras">{d.numero_oc}</td>
                   <td className="cifras">{d.codigo}</td>
                   <td className="cifras">{formatearCantidad(d.cantidad)}</td>
-                  <td>{d.motivo}</td>
+                  <td>{et(d.motivo)}</td>
                   <td>
                     {REPOSICION[d.reposicion]}
                     {d.req_codigo !== null && ` · ${d.req_codigo} (Devolución)`}

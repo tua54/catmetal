@@ -3,12 +3,14 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Boton, Campo, Tarjeta, TextoCargando } from '../../components/ui';
 import { apiV3 } from '../v3/api';
+import { useEtiquetas } from '../v3/useEtiquetas';
 import { hojaConsolidadoDiario } from './exportar';
 import { descargarXlsx } from './xlsx-escribir';
 
 /** Consolidado diario: solo las líneas con producción ese día, con selector de fecha y Excel. */
 export function ConsolidadoDiario() {
   const [fecha, setFecha] = useState(() => diaBogota(new Date().toISOString()));
+  const et = useEtiquetas();
   const q = useQuery({
     queryKey: ['v3', 'consolidado-diario', fecha],
     queryFn: () => apiV3.consolidadoDiario(fecha),
@@ -30,7 +32,9 @@ export function ConsolidadoDiario() {
           disabled={q.data === undefined || q.data.length === 0}
           onClick={() => {
             if (q.data !== undefined) {
-              descargarXlsx(`consolidado-${fecha}.xlsx`, [hojaConsolidadoDiario(q.data, fecha)]);
+              descargarXlsx(`consolidado-${fecha}.xlsx`, [
+                hojaConsolidadoDiario(q.data, fecha, et),
+              ]);
             }
           }}
         >

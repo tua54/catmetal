@@ -1,7 +1,13 @@
 // Contenido de los Excel del requerimiento: lista de órdenes (con filtros y semáforo) y consolidado
 // diario (mismo formato de la planilla + código de orden + lo producido ese día).
 
+import { etiqueta } from '../../lib/etiquetas';
 import type { HojaXlsx } from './xlsx-escribir';
+
+/** H8: convierte claves internas (familia, clase, estado) en nombres; sin catálogo, las humaniza. */
+export type Nombrar = (clave: string | null | undefined) => string;
+const nulo = (et: Nombrar, v: string | null | undefined) =>
+  v === null || v === undefined ? null : et(v);
 
 export interface LineaExportable {
   codigo: string;
@@ -30,7 +36,11 @@ export const SEMAFORO_TEXTO: Readonly<Record<string, string>> = {
   verde: 'Verde (a tiempo)',
 };
 
-export function hojaOrdenes(lineas: readonly LineaExportable[], marca?: string): HojaXlsx {
+export function hojaOrdenes(
+  lineas: readonly LineaExportable[],
+  marca?: string,
+  et: Nombrar = etiqueta,
+): HojaXlsx {
   return {
     nombre: 'Órdenes de producción',
     filas: [
@@ -61,8 +71,8 @@ export function hojaOrdenes(lineas: readonly LineaExportable[], marca?: string):
         l.cliente,
         l.producto_codigo,
         l.producto_descripcion ?? null,
-        l.familia ?? null,
-        l.clase ?? null,
+        nulo(et, l.familia),
+        nulo(et, l.clase),
         l.peso_kg ?? null,
         l.unidades,
         l.peso_total_kg ?? null,
@@ -70,7 +80,7 @@ export function hojaOrdenes(lineas: readonly LineaExportable[], marca?: string):
         l.pendientes ?? Math.max(0, l.unidades - l.cumplidas),
         l.fecha_entrega,
         l.semaforo === undefined ? null : (SEMAFORO_TEXTO[l.semaforo] ?? l.semaforo),
-        l.estado,
+        et(l.estado),
         l.observacion ?? null,
       ]),
     ],
@@ -98,7 +108,11 @@ export interface FilaDiaria {
   coladas_dia: number;
 }
 
-export function hojaConsolidadoDiario(filas: readonly FilaDiaria[], fecha: string): HojaXlsx {
+export function hojaConsolidadoDiario(
+  filas: readonly FilaDiaria[],
+  fecha: string,
+  et: Nombrar = etiqueta,
+): HojaXlsx {
   return {
     nombre: `Consolidado ${fecha}`,
     filas: [
@@ -129,8 +143,8 @@ export function hojaConsolidadoDiario(filas: readonly FilaDiaria[], fecha: strin
         f.codigo_producto,
         f.descripcion,
         f.material,
-        f.familia,
-        f.clase,
+        nulo(et, f.familia),
+        nulo(et, f.clase),
         f.peso_kg,
         f.unidades,
         f.peso_total_kg,

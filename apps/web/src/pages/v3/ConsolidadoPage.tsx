@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 import { SelectCorto, Tarjeta, TextoCargando } from '../../components/ui';
 import { apiV3 } from '../../features/v3/api';
+import { useEtiquetas } from '../../features/v3/useEtiquetas';
 
 const CLASE = {
   verde: 'text-green-700',
@@ -18,6 +19,7 @@ const TEXTO = { verde: 'En plazo', amarillo: 'Próxima', rojo: 'Urgente' } as co
  */
 export function ConsolidadoPage() {
   const q = useQuery({ queryKey: ['v3', 'consolidado'], queryFn: apiV3.consolidado });
+  const et = useEtiquetas();
   const [familia, setFamilia] = useState('');
   const familias = [
     ...new Set((q.data ?? []).flatMap((f) => (f.familia === null ? [] : [f.familia]))),
@@ -41,7 +43,7 @@ export function ConsolidadoPage() {
           <SelectCorto
             etiqueta="Familia"
             textoVacio="Todas"
-            opciones={familias.map((f) => ({ valor: f, etiqueta: f }))}
+            opciones={familias.map((f) => ({ valor: f, etiqueta: et(f) }))}
             value={familia}
             onChange={(e) => {
               setFamilia(e.target.value);
@@ -86,7 +88,7 @@ export function ConsolidadoPage() {
                       </details>
                     )}
                   </td>
-                  <td>{f.clase ?? 'Sin clase'}</td>
+                  <td>{f.clase === null ? 'Sin clase' : et(f.clase)}</td>
                   <td className="cifras">{formatearCantidad(f.pendientes)}</td>
                   <td className="cifras">{formatearCantidad(f.por_aprobar)}</td>
                   <td className="cifras">{f.fecha_mas_cercana}</td>
