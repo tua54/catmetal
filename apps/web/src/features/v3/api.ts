@@ -21,6 +21,14 @@ export interface CostoKg {
   costo_kg: number;
   vigente_desde: string;
 }
+export interface ProductoFamilia {
+  product_id: string;
+  codigo: string;
+  descripcion: string;
+  familia: string | null;
+  clase: string | null;
+  peso_kg: number;
+}
 export interface FilaConsolidado {
   product_id: string;
   codigo: string;
@@ -321,6 +329,9 @@ export function crearApiV3(api: ClienteApi = clienteApi) {
     poursTodas: (fecha?: string) =>
       get<PourDetalle[]>(fecha === undefined || fecha === '' ? '/pours' : `/pours?fecha=${fecha}`),
     consolidado: () => get<FilaConsolidado[]>('/consolidated'),
+    /** v3.5 (I3): productos activos de la familia (cualquier clase) para «Agregar producto». */
+    productosFamilia: (familia: string) =>
+      get<ProductoFamilia[]>(`/pour-products?familia=${encodeURIComponent(familia)}`),
     lineas: () => get<LineaReq[]>('/req-lines'),
     crearLinea: (cuerpo: unknown) => enviar('/req-lines', cuerpo),
     importarRequerimiento: (filas: unknown[], confirmar: boolean) =>

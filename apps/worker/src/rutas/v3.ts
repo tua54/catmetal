@@ -94,7 +94,14 @@ export function crearRutasV3(): Hono<AppEnv> {
     r.use(`/${prefijo}`, autenticar);
     r.use(`/${prefijo}/*`, autenticar);
   }
-  for (const ruta of ['/consolidated', '/inventory', '/po-assignments', '/catalogs', '/costs']) {
+  for (const ruta of [
+    '/consolidated',
+    '/pour-products',
+    '/inventory',
+    '/po-assignments',
+    '/catalogs',
+    '/costs',
+  ]) {
     r.use(ruta, autenticar);
   }
 
@@ -166,6 +173,22 @@ export function crearRutasV3(): Hono<AppEnv> {
       const ctx = contextoDesdeHono(c);
       const cuerpo = c.req.valid('json');
       return c.json(await imprimirLineas(ctx, cuerpo.formato, cuerpo.copia_de_lote));
+    },
+  );
+
+  // v3.5 (I3): productos activos de una familia (cualquier clase) para «Agregar producto» en la colada.
+  r.get(
+    '/pour-products',
+    requierePermiso('produccion.ver'),
+    validar('query', z.object({ familia: z.enum(['nodular', 'gris', 'aceros']) })),
+    async (c) => {
+      const { results } = await c.env.DB.prepare(
+        `SELECT id AS product_id, codigo, descripcion, familia3 AS familia, clase, peso_kg
+         FROM products WHERE activo = 1 AND familia3 = ? AND peso_kg IS NOT NULL ORDER BY codigo`,
+      )
+        .bind(c.req.valid('query').familia)
+        .all();
+      return c.json(results);
     },
   );
 

@@ -23,7 +23,7 @@ import { SeccionCarga } from '../../features/coladas/SeccionCarga';
 import { productosDeLaColada, type PiezasPorProducto } from '../../features/coladas/produccion';
 import { TablaProduccion } from '../../features/coladas/TablaProduccion';
 import { useEtiquetas } from '../../features/v3/useEtiquetas';
-import { apiV3 } from '../../features/v3/api';
+import { apiV3, type ProductoFamilia } from '../../features/v3/api';
 import { numeroDeTexto, validarNumero } from '../../lib/numero';
 
 /**
@@ -47,6 +47,15 @@ export function ColadaNuevaPage() {
     queryFn: apiV3.consolidado,
     staleTime: 600_000,
   });
+  // v3.5 (I3): productos de la familia (cualquier clase) para «Agregar producto».
+  const [familiaCat, setFamiliaCat] = useState(params.get('familia') ?? '');
+  const catalogoFamilia = useQuery({
+    queryKey: ['v3', 'productos-familia', familiaCat],
+    queryFn: () => apiV3.productosFamilia(familiaCat),
+    enabled: familiaCat !== '',
+    staleTime: 600_000,
+  });
+  const [agregados, setAgregados] = useState<ProductoFamilia[]>([]);
   const [cuba, setCuba] = useState('');
   const [familia, setFamilia] = useState(params.get('familia') ?? '');
   const [clase, setClase] = useState('');
@@ -64,10 +73,12 @@ export function ColadaNuevaPage() {
       )
       .map((i) => ({ valor: i.clave, etiqueta: i.nombre }));
   const { deLaClase, otras } = productosDeLaColada(pend.data ?? [], familia, clase);
-  const productos = [...deLaClase, ...otras];
+  const productos: { product_id: string }[] = [...deLaClase, ...otras, ...agregados];
 
   const cambiarFamilia = (nueva: string) => {
     setFamilia(nueva);
+    setFamiliaCat(nueva);
+    setAgregados([]);
     setClase('');
     setCarga(CARGA_VACIA);
   };
@@ -157,6 +168,11 @@ export function ColadaNuevaPage() {
         valores={piezas}
         onCambio={setPiezas}
         nombreClase={et}
+        catalogo={catalogoFamilia.data ?? []}
+        agregados={agregados}
+        onAgregar={(p) => {
+          setAgregados((prev) => [...prev, p]);
+        }}
       />
       {errores.length > 0 && (
         <Aviso tono="error" anunciar titulo="Revise la colada">

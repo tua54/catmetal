@@ -104,6 +104,47 @@ describe('registrar una colada', () => {
     expect(pour).toMatchObject({ clase: 'cl20', neto_bueno_kg: 12, neto_malo_kg: 3 });
   });
 
+  it('v3.5 (I3): /pour-products lista los productos activos de la familia, de cualquier clase', async () => {
+    const ferr = await nuevoProducto(a, { material: 'NODULAR', peso_kg: 2 });
+    const perl = await nuevoProducto(a, { material: 'NODULAR', peso_kg: 2 });
+    const inactivo = await nuevoProducto(a, { material: 'NODULAR', peso_kg: 2 });
+    const gris = await nuevoProducto(a, { material: 'GRIS', peso_kg: 2 });
+    await clasificar(ferr.id, 'nodular', 'ferritico');
+    await clasificar(perl.id, 'nodular', 'perlitico');
+    await clasificar(inactivo.id, 'nodular', 'ferritico');
+    await env.DB.prepare('UPDATE products SET activo = 0, version = version + 1 WHERE id = ?')
+      .bind(inactivo.id)
+      .run();
+    await clasificar(gris.id, 'gris', 'cl20');
+    const r = await api('/pour-products?familia=nodular', { token: a.supervisor.token });
+    expect(r.status).toBe(200);
+    const filas = await r.json<{ product_id: string; clase: string; descripcion: string }[]>();
+    const ids = filas.map((f) => f.product_id);
+    expect(ids).toEqual(expect.arrayContaining([ferr.id, perl.id]));
+    expect(ids).not.toContain(inactivo.id);
+    expect(ids).not.toContain(gris.id);
+    expect(new Set(filas.map((f) => f.clase))).toEqual(
+      expect.objectContaining(new Set(['ferritico', 'perlitico'])),
+    );
+    expect(filas[0]).toHaveProperty('descripcion');
+    // Un producto sin orden de producción entra a la colada y se cuenta en su clase.
+    const colada = await api('/pours', {
+      token: a.supervisor.token,
+      body: cuerpo(
+        {
+          familia: 'nodular',
+          clase: 'ferritico',
+          cargas: [{ tipo: 'material', clave: 'chatarra_hr', cantidad: 300, unidad: 'kg' }],
+        },
+        [
+          { id: uuidv7(), product_id: ferr.id, buenas: 90, malas: 0 },
+          { id: uuidv7(), product_id: perl.id, buenas: 10, malas: 0 },
+        ],
+      ),
+    });
+    expect(colada.status).toBe(201);
+  });
+
   it('solo el supervisor registra', async () => {
     await esperarError(
       await api('/pours', { token: a.coordinador.token, body: cuerpo() }),

@@ -1,7 +1,8 @@
 import { formatearCantidad } from '@catmetal/shared';
-import { CampoNumerico, Tarjeta } from '../../components/ui';
+import { useState } from 'react';
+import { Boton, CampoNumerico, SelectBuscable, Tarjeta } from '../../components/ui';
 import { numeroDeTexto } from '../../lib/numero';
-import type { FilaConsolidado } from '../v3/api';
+import type { FilaConsolidado, ProductoFamilia } from '../v3/api';
 import { productosDeLaColada, type PiezasPorProducto } from './produccion';
 
 const fmtKg = new Intl.NumberFormat('es-CO', { maximumFractionDigits: 3 });
@@ -15,6 +16,11 @@ interface Props {
   onCambio: (v: PiezasPorProducto) => void;
   /** Nombre para mostrar de una clase (H8). */
   nombreClase: (clave: string | null) => string;
+  /** v3.5 (I3): productos de la familia, de cualquier clase (para «Agregar producto»). */
+  catalogo?: readonly ProductoFamilia[];
+  /** Productos agregados a mano (sin orden de producción), en el orden en que se agregaron. */
+  agregados?: readonly ProductoFamilia[];
+  onAgregar?: (producto: ProductoFamilia) => void;
 }
 
 const kg = (piezas: string, peso: number | null) => numeroDeTexto(piezas, 'entero') * (peso ?? 0);
@@ -32,7 +38,11 @@ export function TablaProduccion({
   valores,
   onCambio,
   nombreClase,
+  catalogo = [],
+  agregados = [],
+  onAgregar,
 }: Props) {
+  const [agregando, setAgregando] = useState(false);
   if (familia === '' || clase === '') {
     return (
       <Tarjeta titulo="Qué se produjo">
@@ -44,7 +54,8 @@ export function TablaProduccion({
   }
   const { deLaClase, otras } = productosDeLaColada(pendientes, familia, clase);
   const todos = [...deLaClase, ...otras];
-  const total = todos.reduce(
+  const filasTotal = [...todos, ...agregados];
+  const total = filasTotal.reduce(
     (a, p) => {
       const v = valores[p.product_id];
       return {
@@ -59,6 +70,66 @@ export function TablaProduccion({
     const previo = valores[id] ?? { buenas: '', malas: '' };
     onCambio({ ...valores, [id]: { ...previo, [campo]: texto } });
   };
+
+  // v3.5 (I3): productos sin orden de producción, agregados a mano.
+  const tablaAgregados = (
+    <table className="w-full text-left text-base">
+      <caption className="sr-only">Productos agregados sin orden de producción</caption>
+      <thead>
+        <tr className="text-ink-700">
+          <th scope="col">Producto</th>
+          <th scope="col">Buenas</th>
+          <th scope="col">Malas</th>
+          <th scope="col">Kg buenos</th>
+          <th scope="col">Kg malos</th>
+        </tr>
+      </thead>
+      <tbody className="divide-y divide-line-200">
+        {agregados.map((p) => {
+          const v = valores[p.product_id] ?? { buenas: '', malas: '' };
+          return (
+            <tr key={p.product_id} className="align-middle">
+              <th scope="row" className="py-2 pr-3 font-normal">
+                <span className="cifras font-semibold">{p.codigo}</span> · {p.descripcion}
+                <span className="block text-sm text-ink-700">
+                  Sin orden de producción: queda como inventario del producto y se cuenta en la
+                  clase {nombreClase(p.clase)}
+                </span>
+              </th>
+              <td className="w-28 py-2 pr-2">
+                <CampoNumerico
+                  etiqueta={`Buenas de ${p.codigo}`}
+                  etiquetaOculta
+                  tipo="entero"
+                  value={v.buenas}
+                  onValor={(t) => {
+                    cambiar(p.product_id, 'buenas', t);
+                  }}
+                />
+              </td>
+              <td className="w-28 py-2 pr-2">
+                <CampoNumerico
+                  etiqueta={`Malas de ${p.codigo}`}
+                  etiquetaOculta
+                  tipo="entero"
+                  value={v.malas}
+                  onValor={(t) => {
+                    cambiar(p.product_id, 'malas', t);
+                  }}
+                />
+              </td>
+              <td className="cifras">{fmtKg.format(kg(v.buenas, p.peso_kg))} kg</td>
+              <td className="cifras">{fmtKg.format(kg(v.malas, p.peso_kg))} kg</td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
+  );
+
+  // Los que ya están en la tabla o ya se agregaron no se ofrecen otra vez.
+  const yaEstan = new Set([...filasTotal.map((p) => p.product_id)]);
+  const ofrecidos = catalogo.filter((p) => !yaEstan.has(p.product_id));
 
   const tabla = (filas: readonly FilaConsolidado[], titulo: string, otraClase: boolean) => (
     <table className="w-full text-left text-base">
@@ -126,12 +197,13 @@ export function TablaProduccion({
 
   return (
     <Tarjeta titulo="Qué se produjo">
-      {todos.length === 0 ? (
+      {todos.length === 0 && agregados.length === 0 ? (
         <p className="text-base text-ink-700">
           No hay órdenes de producción pendientes para esta familia. Pida al coordinador que cree la
-          orden.
+          orden, o agregue un producto de la familia.
         </p>
-      ) : (
+      ) : null}
+      {todos.length === 0 && agregados.length === 0 ? null : (
         <div className="flex flex-col gap-4 overflow-x-auto">
           {deLaClase.length > 0 ? (
             tabla(deLaClase, 'Productos de la clase elegida', false)
@@ -146,6 +218,7 @@ export function TablaProduccion({
               {tabla(otras, 'Productos de otras clases de la familia', true)}
             </details>
           )}
+          {agregados.length > 0 && tablaAgregados}
           <p
             data-testid="total-produccion"
             aria-live="polite"
@@ -154,6 +227,47 @@ export function TablaProduccion({
             Total: piezas buenas {formatearCantidad(total.buenas)} · kg buenos{' '}
             {fmtKg.format(total.kgBuenos)} · kg malos {fmtKg.format(total.kgMalos)}
           </p>
+        </div>
+      )}
+      {onAgregar !== undefined && (
+        <div className="mt-4 flex flex-col gap-2">
+          {agregando ? (
+            <>
+              <SelectBuscable
+                etiqueta="Agregar producto de la familia"
+                valor={null}
+                opciones={ofrecidos.map((p) => ({
+                  valor: p.product_id,
+                  etiqueta: `${p.codigo} · ${p.descripcion}`,
+                  secundario: nombreClase(p.clase),
+                }))}
+                alCambiar={(v) => {
+                  const p = ofrecidos.find((x) => x.product_id === v);
+                  if (p !== undefined) {
+                    onAgregar(p);
+                    setAgregando(false);
+                  }
+                }}
+                placeholder="Escriba el código o la descripción"
+                textoSinResultados="No hay un producto así en esta familia. Pida al coordinador crear el producto."
+              />
+              <p className="text-sm text-ink-700">
+                Para piezas sin orden de producción: quedan como inventario del producto. Si no
+                aparece, pida al coordinador crear el producto.
+              </p>
+            </>
+          ) : (
+            <div>
+              <Boton
+                variante="secundario"
+                onClick={() => {
+                  setAgregando(true);
+                }}
+              >
+                Agregar producto
+              </Boton>
+            </div>
+          )}
         </div>
       )}
     </Tarjeta>

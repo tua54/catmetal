@@ -46,6 +46,38 @@ vi.mock('../../features/v3/api', () => ({
         cat('m4', 'material', 'retorno', 'retorno', 'gris', 1),
         cat('k1', 'consumible', 'termocuplas', 'Termocuplas', 'gris', 0, 'und'),
       ]),
+    // v3.5 (I3): productos de la familia, de cualquier clase (incluso sin orden de producción).
+    productosFamilia: (familia: string) =>
+      Promise.resolve(
+        familia === 'gris'
+          ? [
+              {
+                product_id: 'p1',
+                codigo: 'P-1',
+                descripcion: 'Rodillo',
+                familia: 'gris',
+                clase: 'cl20',
+                peso_kg: 2.5,
+              },
+              {
+                product_id: 'p2',
+                codigo: 'P-2',
+                descripcion: 'Tapa',
+                familia: 'gris',
+                clase: 'cl30',
+                peso_kg: 4,
+              },
+              {
+                product_id: 'p9',
+                codigo: 'P-9',
+                descripcion: 'Brida suelta',
+                familia: 'gris',
+                clase: 'cl30',
+                peso_kg: 3,
+              },
+            ]
+          : [],
+      ),
     consolidado: () =>
       Promise.resolve([
         {
@@ -191,14 +223,15 @@ describe('Nueva colada · qué se produjo (H5-bis)', () => {
     await u.type(screen.getByRole('textbox', { name: 'chatarra HR' }), '300');
   }
 
-  it('tabla con encabezados una vez, kg al lado y total abajo; sin buscador ni Agregar', async () => {
+  it('tabla con encabezados una vez, kg al lado y total abajo; el buscador solo aparece al agregar', async () => {
     const u = userEvent.setup();
     await preparar(u);
     const buenas = await screen.findByRole('textbox', { name: 'Buenas de P-1' });
     expect(screen.getAllByRole('columnheader', { name: 'Buenas' })).toHaveLength(2);
     expect(screen.queryByText(/Buenas · /)).toBeNull();
-    expect(screen.queryByRole('button', { name: /Agregar producto/ })).toBeNull();
-    expect(screen.queryByRole('searchbox')).toBeNull();
+    // v3.5 (I3) corrige H5-bis: «Agregar producto» vuelve, pero el buscador se abre solo al pedirlo.
+    expect(screen.getByRole('button', { name: 'Agregar producto' })).toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: /Agregar producto de la familia/ })).toBeNull();
     // Entrega en rojo si vence en 5 días o menos.
     expect(screen.getByText('2026-12-12')).toHaveClass('text-danger-700');
     await u.type(buenas, '4');
@@ -222,6 +255,34 @@ describe('Nueva colada · qué se produjo (H5-bis)', () => {
     const guardada = guardadas.lista[0] as { clase: string; renglones: { product_id: string }[] };
     expect(guardada.clase).toBe('cl20');
     expect(guardada.renglones.map((r) => r.product_id)).toEqual(['p2']);
+  });
+
+  it('v3.5 (I3): agrega un producto de la familia sin orden, de otra clase, y lo guarda', async () => {
+    const u = userEvent.setup();
+    await preparar(u);
+    await u.click(await screen.findByRole('button', { name: 'Agregar producto' }));
+    const buscador = screen.getByRole('combobox', { name: /Agregar producto de la familia/ });
+    await u.type(buscador, 'brida');
+    // Los que ya están en la tabla no se ofrecen; el de otra familia nunca aparece.
+    expect(screen.queryByRole('option', { name: /P-1/ })).toBeNull();
+    await u.click(screen.getByRole('option', { name: /P-9/ }));
+    expect(await screen.findByText(/Sin orden de producción/)).toHaveTextContent('CL30');
+    await u.type(screen.getByRole('textbox', { name: 'Buenas de P-9' }), '5');
+    expect(screen.getByTestId('total-produccion')).toHaveTextContent(
+      'piezas buenas 5 · kg buenos 15',
+    );
+    await u.click(screen.getByRole('button', { name: 'Guardar colada' }));
+    await waitFor(() => expect(guardadas.lista).toHaveLength(1));
+    const g = guardadas.lista[0] as { renglones: { product_id: string; buenas: number }[] };
+    expect(g.renglones).toEqual([{ product_id: 'p9', buenas: 5, malas: 0 }]);
+  });
+
+  it('si el producto no existe, la pantalla manda a pedirlo al coordinador', async () => {
+    const u = userEvent.setup();
+    await preparar(u);
+    await u.click(await screen.findByRole('button', { name: 'Agregar producto' }));
+    await u.type(screen.getByRole('combobox', { name: /Agregar producto de la familia/ }), 'zzz');
+    expect(await screen.findByText(/Pida al coordinador crear el producto/)).toBeInTheDocument();
   });
 
   it('sin pendientes en la familia lo explica', async () => {

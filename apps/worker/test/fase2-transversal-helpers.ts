@@ -1356,6 +1356,12 @@ export const FILAS: readonly FilaDeRuta[] = [
   ),
   ...filasV3(
     'GET',
+    '/pour-products',
+    'V3.5 productos de la familia para agregar a la colada: todos los roles (falta la familia → 400)',
+    [400, 400, 400],
+  ),
+  ...filasV3(
+    'GET',
     '/day-indicator',
     'V3 indicador del día: coordinador y administrador',
     [403, 200, 200],
