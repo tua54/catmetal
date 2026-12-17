@@ -8,6 +8,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ProveedorAvisos } from '../../components/ui';
 
 const permisos = vi.hoisted(() => ({ lista: ['ordenes_compra.ver', 'ordenes_compra.gestionar'] }));
+const h = vi.hoisted(() => ({
+  crearGrupo: vi.fn(() =>
+    Promise.resolve({ id: 'g', lineas: [{ id: 'l1', req_line_id: 'rl1' }], ya_registrada: false }),
+  ),
+}));
 vi.mock('../../auth', () => ({
   useSesion: (sel: (e: { permisos: string[] }) => unknown) => sel({ permisos: permisos.lista }),
   clienteApi: {},
@@ -81,7 +86,42 @@ vi.mock('../../features/v3/api', () => ({
           disponible: 5,
         },
       ]),
-    lineas: () => Promise.resolve([]),
+    clientesDevolucion: () => Promise.resolve(['ACME', 'BETA']),
+    disponiblesCliente: () =>
+      Promise.resolve([
+        {
+          purchase_order_id: 'oc1',
+          numero_oc: 'OC-1',
+          product_id: 'p1',
+          codigo: 'P-1',
+          descripcion: 'Buje',
+          entregado: 8,
+          devuelto: 3,
+          disponible: 5,
+        },
+        {
+          purchase_order_id: 'oc1',
+          numero_oc: 'OC-1',
+          product_id: 'p2',
+          codigo: 'P-2',
+          descripcion: 'Tapa',
+          entregado: 4,
+          devuelto: 0,
+          disponible: 4,
+        },
+        {
+          purchase_order_id: 'oc3',
+          numero_oc: 'OC-3',
+          product_id: 'p2',
+          codigo: 'P-2',
+          descripcion: 'Tapa',
+          entregado: 6,
+          devuelto: 0,
+          disponible: 6,
+        },
+      ]),
+    crearDevolucionGrupo: h.crearGrupo,
+    lineas: () => Promise.resolve([{ id: 'rl1', codigo: 'OP-00001' }]),
     crearDevolucion: vi.fn(),
     anularDevolucion: vi.fn(),
     subirEvidencia: vi.fn(),
@@ -91,7 +131,10 @@ vi.mock('../../features/compras/api', () => ({
   crearApiCompras: () => ({
     listar: () =>
       Promise.resolve({
-        ordenes_compra: [{ id: 'oc1', numero: 'OC-1', cliente: 'ACME' }],
+        ordenes_compra: [
+          { id: 'oc1', numero: 'OC-1', cliente: 'ACME' },
+          { id: 'oc3', numero: 'OC-3', cliente: 'ACME' },
+        ],
         siguiente_cursor: null,
       }),
   }),
@@ -145,17 +188,62 @@ describe('DevolucionesPage', () => {
     });
   });
 
-  it('el coordinador ve el formulario con la orden de compra obligatoria', async () => {
+  it('el coordinador elige el cliente y ve lo entregado por producto, sin devolver nada aún', async () => {
     montar();
-    expect(await screen.findByRole('combobox', { name: /orden de compra/i })).toBeInTheDocument();
+    expect(await screen.findByRole('combobox', { name: /^Cliente/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Registrar devolución' })).toBeDisabled();
   });
 
-  it('v3.2 · la cantidad de piezas no admite letras ni decimales', async () => {
+  async function elegirCliente() {
     montar();
-    await screen.findByRole('combobox', { name: /orden de compra/i });
-    const cantidad = screen.getByRole('textbox', { name: /^Cantidad .piezas./ });
-    await userEvent.type(cantidad, 'ed4,5');
+    const usuario = userEvent.setup();
+    const combo = await screen.findByRole('combobox', { name: /^Cliente/ });
+    await usuario.click(combo);
+    await usuario.click(await screen.findByRole('option', { name: /ACME/ }));
+    return usuario;
+  }
+
+  it('v3.5 (I5): marca varios productos, elige la orden de compra y registra una sola devolución', async () => {
+    h.crearGrupo.mockClear();
+    const usuario = await elegirCliente();
+    expect(await screen.findByText(/Tapa/)).toBeInTheDocument();
+    await usuario.click(screen.getByRole('checkbox', { name: 'Devolver P-1' }));
+    await usuario.click(screen.getByRole('checkbox', { name: 'Devolver P-2' }));
+    // P-2 se entregó en dos órdenes: el coordinador elige cuál; P-1 tiene una sola.
+    await usuario.selectOptions(screen.getByLabelText('Orden de compra de P-2'), 'oc3');
+    expect(screen.queryByLabelText('Orden de compra de P-1')).not.toBeInTheDocument();
+    // Tope validado: P-1 solo tiene 5 disponibles.
+    const c1 = screen.getByRole('textbox', { name: /^Cantidad de P-1/ });
+    await usuario.type(c1, '6');
+    expect(await screen.findByText('Supera lo que se puede devolver.')).toBeInTheDocument();
+    await usuario.clear(c1);
+    await usuario.type(c1, '2');
+    await usuario.type(screen.getByRole('textbox', { name: /^Cantidad de P-2/ }), '3');
+    await usuario.selectOptions(screen.getByLabelText('Motivo'), 'dimension');
+    await usuario.type(screen.getByLabelText(/Fecha de entrega/), '2026-12-30');
+    await usuario.click(screen.getByRole('button', { name: 'Registrar devolución' }));
+    await waitFor(() => expect(h.crearGrupo).toHaveBeenCalledTimes(1));
+    const cuerpo = (
+      h.crearGrupo.mock.calls[0] as unknown as [
+        {
+          motivo: string;
+          lineas: { product_id: string; purchase_order_id: string; cantidad: number }[];
+        },
+      ]
+    )[0];
+    expect(cuerpo.lineas).toHaveLength(2);
+    expect(cuerpo.lineas.map((l) => [l.product_id, l.purchase_order_id, l.cantidad])).toEqual([
+      ['p1', 'oc1', 2],
+      ['p2', 'oc3', 3],
+    ]);
+    expect(cuerpo.motivo).toBe('dimension');
+  });
+
+  it('v3.2 · la cantidad de piezas no admite letras ni decimales', async () => {
+    const usuario = await elegirCliente();
+    await usuario.click(await screen.findByRole('checkbox', { name: 'Devolver P-1' }));
+    const cantidad = screen.getByRole('textbox', { name: /^Cantidad de P-1/ });
+    await usuario.type(cantidad, 'ed4,5');
     expect(cantidad).toHaveValue('45');
   });
 });

@@ -206,7 +206,36 @@ export const crearDevolucionSchema = z.object({
   fecha_entrega: diaSchema,
   req_line_id: uuidV7Schema,
 });
-export const anularDevolucionSchema = z.object({ motivo: textoCorto(500) });
+/**
+ * v3.5 (I5): una devolución con varios productos (de un mismo cliente), con datos comunes una sola
+ * vez. `POST /returns` (un producto) sigue vigente para las tablets y clientes anteriores.
+ */
+export const crearDevolucionGrupoSchema = z.object({
+  id: uuidV7Schema,
+  motivo: textoCorto(60),
+  fecha: diaSchema,
+  observacion: textoCorto(500).optional(),
+  prioridad: z.number().int().min(1).max(3).default(1),
+  fecha_entrega: diaSchema,
+  lineas: z
+    .array(
+      z.object({
+        id: uuidV7Schema,
+        purchase_order_id: uuidV7Schema,
+        product_id: uuidV7Schema,
+        cantidad: z.number().int().min(1).max(1_000_000),
+        req_line_id: uuidV7Schema,
+      }),
+    )
+    .min(1)
+    .max(50),
+});
+export type CrearDevolucionGrupo = z.infer<typeof crearDevolucionGrupoSchema>;
+/** `completa`: anula todas las líneas de la devolución (si no, solo la línea indicada). */
+export const anularDevolucionSchema = z.object({
+  motivo: textoCorto(500),
+  completa: z.boolean().optional(),
+});
 
 export const interruptorEtapaSchema = z.object({ activa: z.boolean() });
 

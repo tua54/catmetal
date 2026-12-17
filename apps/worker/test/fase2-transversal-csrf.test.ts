@@ -68,7 +68,8 @@ describe('la lista de rutas que cambian estado', () => {
     const registradas = rutasRegistradas().filter((r) => !r.startsWith('GET '));
     expect(ESCRITURAS.map((f) => `${f.metodo} ${f.ruta}`).sort()).toEqual(registradas);
     // v3.4 (H7): +1 por POST /pours/:id/reopen.
-    expect(ESCRITURAS.length).toBe(41);
+    // v3.5 (J3): +1 por POST /returns/group.
+    expect(ESCRITURAS.length).toBe(42);
   });
 });
 

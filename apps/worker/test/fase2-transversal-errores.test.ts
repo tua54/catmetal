@@ -614,6 +614,7 @@ describe('JSON mal formado: 400 VALIDACION en cada ruta que recibe un cuerpo JSO
     'POST /po-assignments',
     'POST /returns',
     'POST /returns/:id/cancel',
+    'POST /returns/group',
     'POST /catalogs',
     'POST /costs',
     'PUT /stage-switches/:etapa',

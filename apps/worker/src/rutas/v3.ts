@@ -8,6 +8,7 @@ import {
   asignarClienteSchema,
   catalogoItemSchema,
   costoProduccionSchema,
+  crearDevolucionGrupoSchema,
   crearDevolucionSchema,
   crearLineasSchema,
   consolidadoDiarioQuerySchema,
@@ -40,7 +41,11 @@ import {
   asignarCliente,
   crearDevolucion,
   inventario,
+  anularDevolucionCompleta,
+  clientesConEntregas,
+  crearDevolucionGrupo,
   disponiblesParaDevolver,
+  disponiblesPorCliente,
   listarDevoluciones,
   planEvidenciaDevolucion,
   tipoEvidenciaDevolucion,
@@ -295,9 +300,29 @@ export function crearRutasV3(): Hono<AppEnv> {
   r.get(
     '/returns/available',
     requierePermiso('ordenes_compra.ver'),
-    validar('query', z.object({ purchase_order_id: uuidV7Schema })),
-    async (c) =>
-      c.json(await disponiblesParaDevolver(c.env.DB, c.req.valid('query').purchase_order_id)),
+    validar(
+      'query',
+      z
+        .object({
+          purchase_order_id: uuidV7Schema.optional(),
+          cliente: z.string().trim().min(1).max(120).optional(),
+        })
+        .refine((q) => (q.purchase_order_id === undefined) !== (q.cliente === undefined), {
+          error: 'Indique la orden de compra o el cliente.',
+        }),
+    ),
+    async (c) => {
+      const q = c.req.valid('query');
+      return c.json(
+        q.purchase_order_id !== undefined
+          ? await disponiblesParaDevolver(c.env.DB, q.purchase_order_id)
+          : await disponiblesPorCliente(c.env.DB, q.cliente ?? ''),
+      );
+    },
+  );
+  // v3.5 (I5): clientes con órdenes de compra, para elegir en la devolución.
+  r.get('/returns/customers', requierePermiso('ordenes_compra.ver'), async (c) =>
+    c.json(await clientesConEntregas(c.env.DB)),
   );
   r.put(
     '/returns/:id/evidence',
@@ -333,7 +358,12 @@ export function crearRutasV3(): Hono<AppEnv> {
     requierePermiso('ordenes_compra.ver'),
     validar('param', idParamSchema),
     async (c) => {
-      const fila = await c.env.DB.prepare('SELECT evidencia_key FROM customer_returns WHERE id = ?')
+      // v3.5 (I5): la evidencia puede estar en otra línea de la misma devolución.
+      const fila = await c.env.DB.prepare(
+        `SELECT COALESCE(evidencia_key, (SELECT g.evidencia_key FROM customer_returns g
+           WHERE g.group_id = customer_returns.group_id AND g.evidencia_key IS NOT NULL LIMIT 1)) AS evidencia_key
+         FROM customer_returns WHERE id = ?`,
+      )
         .bind(c.req.valid('param').id)
         .first<{ evidencia_key: string | null }>();
       const objeto = fila?.evidencia_key ? await c.env.EVIDENCE.get(fila.evidencia_key) : null;
@@ -361,15 +391,29 @@ export function crearRutasV3(): Hono<AppEnv> {
     },
   );
   r.post(
+    '/returns/group',
+    requierePermiso('ordenes_compra.gestionar'),
+    validar('json', crearDevolucionGrupoSchema),
+    async (c) => {
+      const ctx = contextoDesdeHono(c);
+      const res = await ejecutarPlan(ctx.db, await crearDevolucionGrupo(ctx, c.req.valid('json')));
+      return c.json(res, res.ya_registrada ? 200 : 201);
+    },
+  );
+  r.post(
     '/returns/:id/cancel',
     requierePermiso('ordenes_compra.gestionar'),
     validar('param', idParamSchema),
     validar('json', anularDevolucionSchema),
     async (c) => {
       const ctx = contextoDesdeHono(c);
+      const { motivo, completa } = c.req.valid('json');
+      const id = c.req.valid('param').id;
       await ejecutarPlan(
         ctx.db,
-        await anularDevolucion(ctx, c.req.valid('param').id, c.req.valid('json').motivo),
+        completa
+          ? await anularDevolucionCompleta(ctx, id, motivo)
+          : await anularDevolucion(ctx, id, motivo),
       );
       return c.json({ ok: true });
     },

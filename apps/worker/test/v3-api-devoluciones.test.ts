@@ -137,3 +137,204 @@ describe('lista y evidencia', () => {
     );
   });
 });
+
+// v3.5 · J3 (I5): devolución por cliente con varios productos en una sola devolución.
+async function entregar(producto: { id: string }, cliente: string, cantidad: number) {
+  await env.DB.prepare(
+    "UPDATE products SET familia3='gris', clase='cl20', version=version+1 WHERE id=?",
+  )
+    .bind(producto.id)
+    .run();
+  const orden = await nuevaOrdenCompra(a, producto as never, cantidad, cliente);
+  const item = uuidv7();
+  const id = uuidv7();
+  await api('/pours', {
+    token: a.supervisor.token,
+    body: {
+      id,
+      client_created_at: new Date().toISOString(),
+      cuba: 'hierro_300',
+      familia: 'gris',
+      clase: 'cl20',
+      cargas: [{ tipo: 'material', clave: 'chatarra_hr', cantidad: 500, unidad: 'kg' }],
+      renglones: [{ id: item, product_id: producto.id, buenas: cantidad, malas: 0 }],
+    },
+  });
+  await api(`/pours/${id}/close`, { token: a.supervisor.token, body: {} });
+  await api(`/pours/${id}/decisions`, {
+    token: a.coordinador.token,
+    body: { decisiones: [{ id: uuidv7(), item_id: item, tipo: 'aprobar', piezas: cantidad }] },
+  });
+  const r = await api('/po-assignments', {
+    token: a.coordinador.token,
+    body: { id: uuidv7(), purchase_order_line_id: orden.linea, cantidad },
+  });
+  expect(r.status).toBe(201);
+  return orden;
+}
+
+describe('devolución por cliente con varios productos (I5)', () => {
+  const cliente = `CLI-I5-${uuidv7().slice(-8)}`;
+  let pa: Awaited<ReturnType<typeof nuevoProducto>>;
+  let pb: Awaited<ReturnType<typeof nuevoProducto>>;
+  let ocA: { id: string; linea: string };
+  let ocB: { id: string; linea: string };
+  const grupo = (lineas: { oc: { id: string }; p: { id: string }; n: number }[]) => ({
+    id: uuidv7(),
+    motivo: 'dimension',
+    fecha: '2099-01-02',
+    fecha_entrega: '2099-02-01',
+    observacion: 'Llegaron con rebaba',
+    lineas: lineas.map((l) => ({
+      id: uuidv7(),
+      purchase_order_id: l.oc.id,
+      product_id: l.p.id,
+      cantidad: l.n,
+      req_line_id: uuidv7(),
+    })),
+  });
+
+  beforeAll(async () => {
+    pa = await nuevoProducto(a, { peso_kg: 2 });
+    pb = await nuevoProducto(a, { peso_kg: 3 });
+    ocA = await entregar(pa, cliente, 6);
+    ocB = await entregar(pb, cliente, 4);
+  });
+
+  it('lista los clientes y lo entregado a un cliente, por producto y orden', async () => {
+    const clientes = await (
+      await api('/returns/customers', { token: a.coordinador.token })
+    ).json<string[]>();
+    expect(clientes).toContain(cliente);
+    const filas = await (
+      await api(`/returns/available?cliente=${encodeURIComponent(cliente)}`, {
+        token: a.coordinador.token,
+      })
+    ).json<any[]>();
+    expect(filas.map((f) => [f.codigo, f.purchase_order_id, f.entregado, f.disponible])).toEqual(
+      [
+        [pa.codigo, ocA.id, 6, 6],
+        [pb.codigo, ocB.id, 4, 4],
+      ].sort((x, y) => String(x[0]).localeCompare(String(y[0]))),
+    );
+    expect(filas[0]).toHaveProperty('descripcion');
+    await esperarError(
+      await api(`/returns/available?cliente=X&purchase_order_id=${ocA.id}`, {
+        token: a.coordinador.token,
+      }),
+      400,
+      'VALIDACION',
+    );
+  });
+
+  it('una devolución con dos productos crea dos líneas, una reposición por línea y se anula completa', async () => {
+    const g = grupo([
+      { oc: ocA, p: pa, n: 2 },
+      { oc: ocB, p: pb, n: 1 },
+    ]);
+    const r = await api('/returns/group', { token: a.coordinador.token, body: g });
+    expect(r.status).toBe(201);
+    expect((await r.json<any>()).lineas).toHaveLength(2);
+    // Repetir con el mismo id es idempotente.
+    expect((await api('/returns/group', { token: a.coordinador.token, body: g })).status).toBe(200);
+    const lista = (
+      await (await api('/returns', { token: a.coordinador.token })).json<any[]>()
+    ).filter((d) => d.group_id === g.id);
+    expect(lista.map((d) => d.cantidad).sort()).toEqual([1, 2]);
+    expect(lista.every((d) => d.observacion === 'Llegaron con rebaba' && d.req_line_id)).toBe(true);
+    // Una sola evidencia para toda la devolución.
+    const subir = await exports.default.fetch(
+      new Request(`${BASE}/api/v1/returns/${g.lineas[0]!.id}/evidence`, {
+        method: 'PUT',
+        headers: (() => {
+          const h = cabecerasCliente({ Origin: ORIGEN });
+          h.set('Content-Type', 'image/png');
+          h.set('Authorization', `Bearer ${a.coordinador.token}`);
+          return h;
+        })(),
+        body: PNG as BodyInit,
+      }),
+    );
+    expect(subir.status).toBe(200);
+    const otra = await api('/returns', { token: a.coordinador.token });
+    expect(
+      (await otra.json<any[]>())
+        .filter((d) => d.group_id === g.id)
+        .every((d) => d.tiene_evidencia === 1),
+    ).toBe(true);
+    // Anular completa: todas las líneas quedan anuladas con el mismo motivo.
+    const an = await api(`/returns/${g.lineas[1]!.id}/cancel`, {
+      token: a.coordinador.token,
+      body: { motivo: 'Error de digitación', completa: true },
+    });
+    expect(an.status).toBe(200);
+    const despues = (
+      await (await api('/returns', { token: a.coordinador.token })).json<any[]>()
+    ).filter((d) => d.group_id === g.id);
+    expect(despues.every((d) => d.estado === 'anulada')).toBe(true);
+  });
+
+  it('si una línea pasa de lo entregado no se guarda ninguna (todo o nada)', async () => {
+    const g = grupo([
+      { oc: ocA, p: pa, n: 1 },
+      { oc: ocB, p: pb, n: 99 },
+    ]);
+    await esperarError(
+      await api('/returns/group', { token: a.coordinador.token, body: g }),
+      422,
+      'DEVOLUCION_EXCEDE_ENTREGADO',
+    );
+    const n = await env.DB.prepare('SELECT COUNT(*) AS n FROM customer_returns WHERE group_id = ?')
+      .bind(g.id)
+      .first<{ n: number }>();
+    expect(n?.n).toBe(0);
+  });
+
+  it('líneas de clientes distintos, o con producto ajeno a la orden, se rechazan', async () => {
+    const otraOc = await nuevaOrdenCompra(a, pa, 1, 'OTRO-CLIENTE');
+    await esperarError(
+      await api('/returns/group', {
+        token: a.coordinador.token,
+        body: grupo([
+          { oc: ocA, p: pa, n: 1 },
+          { oc: otraOc, p: pa, n: 1 },
+        ]),
+      }),
+      400,
+      'VALIDACION',
+    );
+    await esperarError(
+      await api('/returns/group', {
+        token: a.coordinador.token,
+        body: grupo([{ oc: ocA, p: pb, n: 1 }]),
+      }),
+      422,
+      'DEVOLUCION_PRODUCTO_NO_ES_DE_LA_ORDEN',
+    );
+  });
+
+  it('dos devoluciones simultáneas del mismo producto no pasan de lo entregado', async () => {
+    const [r1, r2] = await Promise.all([
+      api('/returns/group', {
+        token: a.coordinador.token,
+        body: grupo([{ oc: ocB, p: pb, n: 3 }]),
+      }),
+      api('/returns/group', {
+        token: a.coordinador.token,
+        body: grupo([{ oc: ocB, p: pb, n: 3 }]),
+      }),
+    ]);
+    expect([r1.status, r2.status].filter((s) => s === 201)).toHaveLength(1);
+  });
+
+  it('el supervisor no puede registrar devoluciones', async () => {
+    await esperarError(
+      await api('/returns/group', {
+        token: a.supervisor.token,
+        body: grupo([{ oc: ocA, p: pa, n: 1 }]),
+      }),
+      403,
+      'PERMISO_DENEGADO',
+    );
+  });
+});

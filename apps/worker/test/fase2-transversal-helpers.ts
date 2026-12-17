@@ -1509,6 +1509,19 @@ export const FILAS: readonly FilaDeRuta[] = [
     {},
   ),
   ...filasV3(
+    'GET',
+    '/returns/customers',
+    'V3.5 devoluciones: los clientes con órdenes los ven coordinador y administrador',
+    [403, 200, 200],
+  ),
+  ...filasV3(
+    'POST',
+    '/returns/group',
+    'V3.5 devoluciones con varios productos: las registra el coordinador',
+    [403, 400, 403],
+    {},
+  ),
+  ...filasV3(
     'POST',
     '/returns/:id/cancel',
     'V3 devoluciones: las anula el coordinador',

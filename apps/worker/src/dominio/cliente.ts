@@ -5,6 +5,7 @@
 
 import { tienePermiso } from '@catmetal/shared';
 import {
+  type CondicionDeEscritura,
   MARCADOR_CONDICION,
   nuevaMarca,
   porMarca,
@@ -159,6 +160,9 @@ export interface EntradaDevolucion {
   prioridad: number;
   fecha_entrega: string;
   req_line_id: string;
+  /** v3.5 (I5): devolución con varios productos. */
+  group_id?: string | null;
+  observacion?: string | null;
 }
 
 /**
@@ -183,6 +187,110 @@ export async function crearDevolucion(
     }
     return planSinCambios({ id: e.id, req_line_id: e.req_line_id, ya_registrada: true });
   }
+  const linea = await sentenciasLineaDevolucion(ctx, e);
+  return {
+    sentencias: [...linea.sentencias, ...sentenciasEstadoOrdenCompra(ctx, e.purchase_order_id)],
+    principal: { indice: 0, cambiosEsperados: 1 },
+    aplicada: linea.aplicada,
+    respuesta: { id: e.id, req_line_id: e.req_line_id, ya_registrada: false },
+  };
+}
+
+export interface EntradaDevolucionGrupo {
+  /** Id de la devolución (el grupo). */
+  id: string;
+  motivo: string;
+  fecha: string;
+  observacion?: string | null;
+  prioridad: number;
+  fecha_entrega: string;
+  lineas: {
+    id: string;
+    purchase_order_id: string;
+    product_id: string;
+    cantidad: number;
+    req_line_id: string;
+  }[];
+}
+
+/**
+ * `POST /returns/group` (v3.5, I5): una devolución con varios productos. Cada producto es una fila de
+ * `customer_returns` (con su tope y su orden de reposición) y todas comparten `group_id`, motivo,
+ * fecha y observación. Todo en un solo batch: si una línea pasa de lo entregado, no se guarda ninguna.
+ */
+export async function crearDevolucionGrupo(
+  ctx: Contexto,
+  e: EntradaDevolucionGrupo,
+): Promise<
+  PlanDeEscritura<{
+    id: string;
+    lineas: { id: string; req_line_id: string }[];
+    ya_registrada: boolean;
+  }>
+> {
+  if (!tienePermiso(ctx.actor.rol, 'ordenes_compra.gestionar')) {
+    throw new ErrorApi('PERMISO_DENEGADO');
+  }
+  const respuesta = (ya: boolean) => ({
+    id: e.id,
+    lineas: e.lineas.map((l) => ({ id: l.id, req_line_id: l.req_line_id })),
+    ya_registrada: ya,
+  });
+  const previa = await ctx.db
+    .prepare('SELECT COUNT(*) AS n FROM customer_returns WHERE group_id = ?')
+    .bind(e.id)
+    .first<{ n: number }>();
+  if ((previa?.n ?? 0) > 0) {
+    if (previa?.n !== e.lineas.length) {
+      throw new ErrorApi('ID_DUPLICADO', { entidad: 'customer_returns', campos: ['id'] });
+    }
+    return planSinCambios(respuesta(true));
+  }
+  const ocs = [...new Set(e.lineas.map((l) => l.purchase_order_id))];
+  const { results: clientes } = await ctx.db
+    .prepare(
+      `SELECT DISTINCT cliente FROM purchase_orders WHERE id IN (${ocs.map(() => '?').join(',')})`,
+    )
+    .bind(...ocs)
+    .all<{ cliente: string }>();
+  if (clientes.length !== 1) {
+    // Una devolución es de UN cliente (o las órdenes no existen).
+    throw new ErrorApi('VALIDACION', {
+      campo: 'lineas',
+      mensaje: 'Todas las líneas de una devolución deben ser del mismo cliente.',
+    });
+  }
+  const sentencias: D1PreparedStatement[] = [];
+  let aplicada: CondicionDeEscritura | undefined;
+  for (const l of e.lineas) {
+    const linea = await sentenciasLineaDevolucion(ctx, {
+      ...l,
+      motivo: e.motivo,
+      fecha: e.fecha,
+      prioridad: e.prioridad,
+      fecha_entrega: e.fecha_entrega,
+      group_id: e.id,
+      observacion: e.observacion ?? null,
+    });
+    aplicada ??= linea.aplicada;
+    sentencias.push(...linea.sentencias);
+  }
+  for (const oc of ocs) {
+    sentencias.push(...sentenciasEstadoOrdenCompra(ctx, oc));
+  }
+  return {
+    sentencias,
+    principal: { indice: 0, cambiosEsperados: 1 },
+    ...(aplicada === undefined ? {} : { aplicada }),
+    respuesta: respuesta(false),
+  };
+}
+
+/** Sentencias de UNA línea de devolución (devolución + reposición con su auditoría). */
+async function sentenciasLineaDevolucion(
+  ctx: Contexto,
+  e: EntradaDevolucion,
+): Promise<{ sentencias: D1PreparedStatement[]; aplicada: CondicionDeEscritura; cliente: string }> {
   const oc = await ctx.db
     .prepare('SELECT cliente FROM purchase_orders WHERE id = ?')
     .bind(e.purchase_order_id)
@@ -204,8 +312,8 @@ export async function crearDevolucion(
       ctx.db
         .prepare(
           `INSERT INTO customer_returns (id, purchase_order_id, product_id, cantidad, motivo, fecha, estado,
-             creada_por, version, created_at, updated_at, escritura_id)
-           VALUES (?, ?, ?, ?, ?, ?, 'registrada', ?, 1, ?, ?, ?)`,
+             creada_por, version, created_at, updated_at, escritura_id, group_id, observacion)
+           VALUES (?, ?, ?, ?, ?, ?, 'registrada', ?, 1, ?, ?, ?, ?, ?)`,
         )
         .bind(
           e.id,
@@ -218,6 +326,8 @@ export async function crearDevolucion(
           ctx.ahora,
           ctx.ahora,
           marca,
+          e.group_id ?? null,
+          e.observacion ?? null,
         ),
       sentenciaAuditoriaCondicional(
         ctx.db,
@@ -235,6 +345,8 @@ export async function crearDevolucion(
             motivo: e.motivo,
             fecha: e.fecha,
             estado: 'registrada',
+            group_id: e.group_id ?? null,
+            observacion: e.observacion ?? null,
             creada_por: ctx.actor.id,
             version: 1,
             created_at: ctx.ahora,
@@ -298,12 +410,9 @@ export async function crearDevolucion(
         },
         porMarca('req_lines', { id: e.req_line_id }, marcaLinea),
       ),
-      // La devolución baja lo entregado: una orden de compra cerrada pasa a "en reposición" (abierta).
-      ...sentenciasEstadoOrdenCompra(ctx, e.purchase_order_id),
     ],
-    principal: { indice: 0, cambiosEsperados: 1 },
     aplicada,
-    respuesta: { id: e.id, req_line_id: e.req_line_id, ya_registrada: false },
+    cliente: oc.cliente,
   };
 }
 
@@ -375,6 +484,36 @@ export async function anularDevolucion(
   };
 }
 
+/**
+ * Anula TODAS las líneas registradas de una devolución con varios productos (v3.5, I5), en un solo
+ * batch y con el mismo motivo. `id` puede ser el de cualquiera de sus líneas.
+ */
+export async function anularDevolucionCompleta(
+  ctx: Contexto,
+  id: string,
+  motivo: string,
+): Promise<PlanDeEscritura<null>> {
+  if (!tienePermiso(ctx.actor.rol, 'ordenes_compra.gestionar')) {
+    throw new ErrorApi('PERMISO_DENEGADO');
+  }
+  const { results } = await ctx.db
+    .prepare(
+      `SELECT id FROM customer_returns
+       WHERE estado = 'registrada' AND (id = ?1 OR group_id = (SELECT group_id FROM customer_returns WHERE id = ?1))
+       ORDER BY created_at, id`,
+    )
+    .bind(id)
+    .all<{ id: string }>();
+  if (results.length === 0) {
+    return anularDevolucion(ctx, id, motivo);
+  }
+  const sentencias: D1PreparedStatement[] = [];
+  for (const fila of results) {
+    sentencias.push(...(await anularDevolucion(ctx, fila.id, motivo)).sentencias);
+  }
+  return { sentencias, principal: { indice: 0, cambiosEsperados: 1 }, respuesta: null };
+}
+
 export interface FilaDevolucion {
   id: string;
   purchase_order_id: string;
@@ -394,6 +533,11 @@ export interface FilaDevolucion {
   /** pendiente | parcial | repuesta | anulada */
   reposicion: 'pendiente' | 'parcial' | 'repuesta' | 'anulada';
   tiene_evidencia: number;
+  /** v3.5 (I5): devolución con varios productos (null = devolución de una línea, anterior). */
+  group_id: string | null;
+  observacion: string | null;
+  /** Id de la línea que guarda la evidencia de la devolución (para descargarla). */
+  evidencia_id: string | null;
 }
 
 export async function listarDevoluciones(db: D1Database): Promise<FilaDevolucion[]> {
@@ -405,7 +549,9 @@ export async function listarDevoluciones(db: D1Database): Promise<FilaDevolucion
          (SELECT l.codigo FROM req_lines l WHERE l.return_id = r.id) AS req_codigo,
          (SELECT COALESCE(SUM(a.cantidad), 0) FROM po_assignments a JOIN purchase_order_lines pl ON pl.id = a.purchase_order_line_id
            WHERE a.reposicion = 1 AND pl.purchase_order_id = r.purchase_order_id AND pl.product_id = r.product_id) AS repuestas,
-         CASE WHEN r.evidencia_key IS NULL THEN 0 ELSE 1 END AS tiene_evidencia
+         CASE WHEN r.evidencia_key IS NULL AND NOT EXISTS (SELECT 1 FROM customer_returns g WHERE g.group_id = r.group_id AND g.evidencia_key IS NOT NULL) THEN 0 ELSE 1 END AS tiene_evidencia,
+         r.group_id, r.observacion,
+         CASE WHEN r.evidencia_key IS NOT NULL THEN r.id ELSE (SELECT g.id FROM customer_returns g WHERE g.group_id = r.group_id AND g.evidencia_key IS NOT NULL LIMIT 1) END AS evidencia_id
        FROM customer_returns r JOIN purchase_orders po ON po.id = r.purchase_order_id
        JOIN products p ON p.id = r.product_id ORDER BY r.created_at DESC, r.id LIMIT 500`,
     )
@@ -424,6 +570,9 @@ export async function listarDevoluciones(db: D1Database): Promise<FilaDevolucion
 }
 
 export interface DisponibleDevolucion {
+  /** v3.5 (I5): la orden de compra de la que se entregó (el mismo producto puede estar en varias). */
+  purchase_order_id: string;
+  numero_oc: string;
   product_id: string;
   codigo: string;
   descripcion: string;
@@ -432,30 +581,53 @@ export interface DisponibleDevolucion {
   disponible: number;
 }
 
+const SELECT_DISPONIBLES = `SELECT po.id AS purchase_order_id, po.numero AS numero_oc, p.id AS product_id, p.codigo, p.descripcion,
+    COALESCE((SELECT SUM(a.cantidad) FROM po_assignments a JOIN purchase_order_lines l ON l.id = a.purchase_order_line_id
+      WHERE l.purchase_order_id = po.id AND l.product_id = p.id AND a.reposicion = 0), 0) AS entregado,
+    COALESCE((SELECT SUM(r.cantidad) FROM customer_returns r
+      WHERE r.purchase_order_id = po.id AND r.product_id = p.id AND r.estado = 'registrada'), 0) AS devuelto
+  FROM purchase_orders po JOIN products p ON p.id IN (SELECT product_id FROM purchase_order_lines WHERE purchase_order_id = po.id)`;
+
+type FilaDisponible = Omit<DisponibleDevolucion, 'disponible'>;
+
+const conDisponible = (r: FilaDisponible): DisponibleDevolucion => ({
+  ...r,
+  disponible: Math.max(0, r.entregado - r.devuelto),
+});
+
 /** Por producto de una orden de compra: lo entregado, lo ya devuelto y lo que aún se puede devolver. */
 export async function disponiblesParaDevolver(
   db: D1Database,
   purchaseOrderId: string,
 ): Promise<DisponibleDevolucion[]> {
   const { results } = await db
-    .prepare(
-      `SELECT p.id AS product_id, p.codigo, p.descripcion,
-         COALESCE((SELECT SUM(a.cantidad) FROM po_assignments a JOIN purchase_order_lines l ON l.id = a.purchase_order_line_id
-           WHERE l.purchase_order_id = ?1 AND l.product_id = p.id AND a.reposicion = 0), 0) AS entregado,
-         COALESCE((SELECT SUM(r.cantidad) FROM customer_returns r
-           WHERE r.purchase_order_id = ?1 AND r.product_id = p.id AND r.estado = 'registrada'), 0) AS devuelto
-       FROM products p WHERE p.id IN (SELECT product_id FROM purchase_order_lines WHERE purchase_order_id = ?1)
-       ORDER BY p.codigo`,
-    )
+    .prepare(`${SELECT_DISPONIBLES} WHERE po.id = ? ORDER BY p.codigo`)
     .bind(purchaseOrderId)
-    .all<{
-      product_id: string;
-      codigo: string;
-      descripcion: string;
-      entregado: number;
-      devuelto: number;
-    }>();
-  return results.map((r) => ({ ...r, disponible: Math.max(0, r.entregado - r.devuelto) }));
+    .all<FilaDisponible>();
+  return results.map(conDisponible);
+}
+
+/**
+ * v3.5 (I5): lo entregado a un cliente, por producto y orden de compra (solo lo que se entregó alguna
+ * vez), con lo ya devuelto y lo que aún se puede devolver.
+ */
+export async function disponiblesPorCliente(
+  db: D1Database,
+  cliente: string,
+): Promise<DisponibleDevolucion[]> {
+  const { results } = await db
+    .prepare(`${SELECT_DISPONIBLES} WHERE po.cliente = ? ORDER BY p.codigo, po.numero`)
+    .bind(cliente)
+    .all<FilaDisponible>();
+  return results.map(conDisponible).filter((r) => r.entregado > 0);
+}
+
+/** Clientes con órdenes de compra (lista desplegable de devoluciones). */
+export async function clientesConEntregas(db: D1Database): Promise<string[]> {
+  const { results } = await db
+    .prepare('SELECT DISTINCT cliente FROM purchase_orders ORDER BY cliente COLLATE NOCASE')
+    .all<{ cliente: string }>();
+  return results.map((r) => r.cliente);
 }
 
 const FIRMAS: readonly { mime: string; firma: readonly number[] }[] = [
@@ -483,12 +655,17 @@ export async function planEvidenciaDevolucion(
     throw new ErrorApi('PERMISO_DENEGADO');
   }
   const d = await ctx.db
-    .prepare('SELECT estado, evidencia_key, version FROM customer_returns WHERE id = ?')
+    .prepare(
+      `SELECT estado, version,
+         COALESCE(evidencia_key, (SELECT g.evidencia_key FROM customer_returns g WHERE g.group_id = customer_returns.group_id AND g.evidencia_key IS NOT NULL LIMIT 1)) AS evidencia_key
+       FROM customer_returns WHERE id = ?`,
+    )
     .bind(id)
     .first<{ estado: string; evidencia_key: string | null; version: number }>();
   if (d === null) {
     throw new ErrorApi('NO_ENCONTRADO');
   }
+  // v3.5 (I5): la evidencia es de la devolución completa: una sola vez para todas sus líneas.
   if (d.evidencia_key !== null) {
     throw new ErrorApi('EVIDENCIA_YA_SUBIDA');
   }

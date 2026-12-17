@@ -5,6 +5,7 @@ import { Link } from 'react-router';
 import {
   TituloPantalla,
   Boton,
+  AreaTexto,
   Campo,
   CampoNumerico,
   SelectBuscable,
@@ -16,7 +17,7 @@ import { numeroDeTexto } from '../../lib/numero';
 import { mensajeDeError } from '../../features/admin/errores';
 import { crearApiCompras } from '../../features/compras/api';
 import { useEtiquetas } from '../../features/v3/useEtiquetas';
-import { apiV3, type Devolucion } from '../../features/v3/api';
+import { apiV3, type Devolucion, type DisponibleDevolucion } from '../../features/v3/api';
 import { useSesion } from '../../auth';
 
 const apiCompras = crearApiCompras();
@@ -64,53 +65,98 @@ export function DevolucionesPage() {
       (fRepo === '' || d.reposicion === fRepo),
   );
 
-  // Formulario
+  // Formulario (v3.5, I5): cliente → productos entregados → varias líneas → datos comunes.
   const ocs = useQuery({
     queryKey: ['v3', 'ocs'],
     queryFn: () => apiCompras.listar(''),
     enabled: puedeGestionar,
   });
-  const [ocId, setOcId] = useState<string | null>(null);
-  const disponibles = useQuery({
-    queryKey: ['v3', 'disponibles', ocId],
-    queryFn: () => apiV3.disponibles(ocId ?? ''),
-    enabled: ocId !== null,
+  const clientes = useQuery({
+    queryKey: ['v3', 'clientes-devolucion'],
+    queryFn: apiV3.clientesDevolucion,
+    enabled: puedeGestionar,
   });
-  const [productoId, setProductoId] = useState('');
-  const [cantidad, setCantidad] = useState('');
+  const [clienteElegido, setClienteElegido] = useState<string | null>(null);
+  const [ocFijada, setOcFijada] = useState<string | null>(null);
+  const disponibles = useQuery({
+    queryKey: ['v3', 'disponibles-cliente', clienteElegido],
+    queryFn: () => apiV3.disponiblesCliente(clienteElegido ?? ''),
+    enabled: clienteElegido !== null,
+  });
+  /** Líneas marcadas por producto: la orden de compra elegida y la cantidad. */
+  const [marcadas, setMarcadas] = useState<Record<string, { ocId: string; cantidad: string }>>({});
   const [motivo, setMotivo] = useState('');
+  const [observacion, setObservacion] = useState('');
   const [fecha, setFecha] = useState(hoy);
   const [entrega, setEntrega] = useState('');
   const [archivo, setArchivo] = useState<File | null>(null);
   const [errorArchivo, setErrorArchivo] = useState<string | null>(null);
-  const [creada, setCreada] = useState<{ codigo: string } | null>(null);
+  const [creada, setCreada] = useState<{ codigos: string[] } | null>(null);
 
-  const elegido = disponibles.data?.find((d) => d.product_id === productoId);
-  const excede = elegido !== undefined && numeroDeTexto(cantidad, 'entero') > elegido.disponible;
+  // Productos entregados al cliente (o a la orden de compra fijada), con sus órdenes de compra.
+  const porProducto = new Map<string, DisponibleDevolucion[]>();
+  for (const d of disponibles.data ?? []) {
+    if (ocFijada !== null && d.purchase_order_id !== ocFijada) {
+      continue;
+    }
+    porProducto.set(d.product_id, [...(porProducto.get(d.product_id) ?? []), d]);
+  }
+  const productos = [...porProducto.values()];
+  const fila = (productoId: string) => {
+    const m = marcadas[productoId];
+    const d =
+      m === undefined
+        ? undefined
+        : porProducto.get(productoId)?.find((x) => x.purchase_order_id === m.ocId);
+    const n = m === undefined ? 0 : numeroDeTexto(m.cantidad, 'entero');
+    return { m, d, n, excede: d !== undefined && n > d.disponible };
+  };
+  const ids = Object.keys(marcadas);
+  const hayExceso = ids.some((id) => fila(id).excede);
+  const hayVacias = ids.some((id) => fila(id).n < 1);
+  const marcar = (productoId: string, opciones: DisponibleDevolucion[], sí: boolean) =>
+    setMarcadas((prev) => {
+      const { [productoId]: _quitada, ...resto } = prev;
+      void _quitada;
+      const primera = opciones.find((o) => o.disponible > 0) ?? opciones[0];
+      return sí && primera?.purchase_order_id !== undefined
+        ? { ...resto, [productoId]: { ocId: primera.purchase_order_id, cantidad: '' } }
+        : resto;
+    });
 
   const crear = useMutation({
     mutationFn: async () => {
       const id = uuidv7();
-      const r = await apiV3.crearDevolucion({
-        id,
-        purchase_order_id: ocId,
+      const lineas = ids.map((productoId) => ({
+        id: uuidv7(),
+        purchase_order_id: marcadas[productoId]?.ocId ?? '',
         product_id: productoId,
-        cantidad: numeroDeTexto(cantidad, 'entero'),
+        cantidad: fila(productoId).n,
+        req_line_id: uuidv7(),
+      }));
+      const r = await apiV3.crearDevolucionGrupo({
+        id,
         motivo,
         fecha,
         fecha_entrega: entrega,
-        req_line_id: uuidv7(),
+        ...(observacion.trim() === '' ? {} : { observacion: observacion.trim() }),
+        lineas,
       });
-      if (archivo !== null) {
-        await apiV3.subirEvidencia(id, await archivo.arrayBuffer(), archivo.type);
+      if (archivo !== null && lineas[0] !== undefined) {
+        await apiV3.subirEvidencia(lineas[0].id, await archivo.arrayBuffer(), archivo.type);
       }
       return r;
     },
     onSuccess: async (r) => {
       await cliente.invalidateQueries({ queryKey: ['v3'] });
       const lineas = await apiV3.lineas();
-      setCreada({ codigo: lineas.find((l) => l.id === r.req_line_id)?.codigo ?? '' });
-      setCantidad('');
+      setCreada({
+        codigos: r.lineas
+          .map((l) => lineas.find((x) => x.id === l.req_line_id)?.codigo ?? '')
+          .filter((c) => c !== ''),
+      });
+      setMarcadas({});
+      setObservacion('');
       setArchivo(null);
       avisos.mostrar({ tono: 'exito', titulo: 'Devolución registrada' });
     },
@@ -118,8 +164,8 @@ export function DevolucionesPage() {
       avisos.mostrar({ tono: 'error', titulo: 'No se registró', mensaje: mensajeDeError(e) }),
   });
   const anular = useMutation({
-    mutationFn: ({ id, motivo: m }: { id: string; motivo: string }) =>
-      apiV3.anularDevolucion(id, m),
+    mutationFn: ({ id, motivo: m, completa }: { id: string; motivo: string; completa: boolean }) =>
+      apiV3.anularDevolucion(id, m, completa),
     onSuccess: () => {
       void cliente.invalidateQueries({ queryKey: ['v3'] });
       avisos.mostrar({ tono: 'exito', titulo: 'Devolución anulada' });
@@ -147,12 +193,14 @@ export function DevolucionesPage() {
     setCreada(null);
     crear.mutate();
   };
-  const pedirAnular = (d: Devolucion) => {
+  const pedirAnular = (d: Devolucion, completa: boolean) => {
     const m = window.prompt(
-      `Motivo para anular la devolución de ${d.codigo} (${String(d.cantidad)}):`,
+      completa
+        ? 'Motivo para anular la devolución completa (todos sus productos):'
+        : `Motivo para anular la devolución de ${d.codigo} (${String(d.cantidad)}):`,
     );
     if (m !== null && m.trim() !== '') {
-      anular.mutate({ id: d.id, motivo: m.trim() });
+      anular.mutate({ id: d.id, motivo: m.trim(), completa });
     }
   };
 
@@ -201,55 +249,142 @@ export function DevolucionesPage() {
       {puedeGestionar && (
         <form onSubmit={enviar}>
           <Tarjeta titulo="Registrar devolución">
-            <div className="grid gap-3 md:grid-cols-3">
+            <div className="grid gap-3 md:grid-cols-2">
               <SelectBuscable
-                etiqueta="Orden de compra"
+                etiqueta="Cliente"
                 requerido
-                valor={ocId}
+                valor={clienteElegido}
+                opciones={(clientes.data ?? []).map((c) => ({ valor: c, etiqueta: c }))}
+                alCambiar={(v) => {
+                  setClienteElegido(v);
+                  setOcFijada(null);
+                  setMarcadas({});
+                  setCreada(null);
+                }}
+                placeholder="Escriba el nombre del cliente"
+              />
+              <SelectBuscable
+                etiqueta="O busque por orden de compra"
+                valor={ocFijada}
                 opciones={(ocs.data?.ordenes_compra ?? []).map((o) => ({
                   valor: o.id,
                   etiqueta: o.numero,
                   secundario: o.cliente,
                 }))}
                 alCambiar={(v) => {
-                  setOcId(v);
-                  setProductoId('');
-                  setCreada(null);
+                  // La orden de compra fija su cliente.
+                  const o = ocs.data?.ordenes_compra.find((x) => x.id === v);
+                  if (o !== undefined) {
+                    setClienteElegido(o.cliente);
+                    setOcFijada(v);
+                    setMarcadas({});
+                    setCreada(null);
+                  }
                 }}
-                placeholder="Escriba el número o el cliente"
+                placeholder="Escriba el número"
               />
-              <label className="text-base font-medium text-ink-950">
-                Producto
-                <select
-                  className="mt-1 block w-full rounded border border-ink-300 p-2"
-                  value={productoId}
-                  required
-                  disabled={ocId === null}
-                  onChange={(e) => {
-                    setProductoId(e.target.value);
-                  }}
-                >
-                  <option value="">Elija…</option>
-                  {(disponibles.data ?? []).map((d) => (
-                    <option key={d.product_id} value={d.product_id}>
-                      {d.codigo} · {d.descripcion}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <CampoNumerico
-                etiqueta="Cantidad (piezas)"
-                tipo="entero"
-                requerido
-                value={cantidad}
-                onValor={setCantidad}
-                ayuda={
-                  elegido === undefined
-                    ? undefined
-                    : `Entregado ${formatearCantidad(elegido.entregado)} · ya devuelto ${formatearCantidad(elegido.devuelto)} · disponible ${formatearCantidad(elegido.disponible)}`
-                }
-                error={excede ? 'Supera lo que se puede devolver.' : undefined}
-              />
+            </div>
+            {clienteElegido !== null && (
+              <div className="mt-4">
+                <h3 className="text-base font-bold text-ink-950">
+                  Productos entregados a {clienteElegido}
+                </h3>
+                {disponibles.isPending ? (
+                  <TextoCargando texto="Cargando…" />
+                ) : productos.length === 0 ? (
+                  <p className="mt-2 text-base text-ink-700">
+                    Este cliente no tiene productos entregados para devolver.
+                  </p>
+                ) : (
+                  <table className="mt-2 w-full text-left text-base">
+                    <caption className="sr-only">Productos entregados al cliente</caption>
+                    <thead>
+                      <tr>
+                        <th scope="col">Devolver</th>
+                        <th scope="col">Producto</th>
+                        <th scope="col">Orden de compra</th>
+                        <th scope="col">Entregado</th>
+                        <th scope="col">Ya devuelto</th>
+                        <th scope="col">Cantidad devuelta</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {productos.map((opciones) => {
+                        const base = opciones[0];
+                        if (base === undefined) {
+                          return null;
+                        }
+                        const { m, d, excede } = fila(base.product_id);
+                        return (
+                          <tr key={base.product_id}>
+                            <td>
+                              <input
+                                type="checkbox"
+                                className="size-5"
+                                aria-label={`Devolver ${base.codigo}`}
+                                checked={m !== undefined}
+                                onChange={(e) =>
+                                  marcar(base.product_id, opciones, e.target.checked)
+                                }
+                              />
+                            </td>
+                            <td>
+                              <span className="cifras font-semibold">{base.codigo}</span> ·{' '}
+                              {base.descripcion}
+                            </td>
+                            <td className="cifras">
+                              {opciones.length === 1 || m === undefined ? (
+                                (d ?? base).numero_oc
+                              ) : (
+                                <select
+                                  aria-label={`Orden de compra de ${base.codigo}`}
+                                  className="rounded border border-ink-300 p-2"
+                                  value={m.ocId}
+                                  onChange={(e) =>
+                                    setMarcadas((prev) => ({
+                                      ...prev,
+                                      [base.product_id]: { ...m, ocId: e.target.value },
+                                    }))
+                                  }
+                                >
+                                  {opciones.map((o) => (
+                                    <option key={o.purchase_order_id} value={o.purchase_order_id}>
+                                      {o.numero_oc} (disponible {formatearCantidad(o.disponible)})
+                                    </option>
+                                  ))}
+                                </select>
+                              )}
+                            </td>
+                            <td className="cifras">{formatearCantidad((d ?? base).entregado)}</td>
+                            <td className="cifras">{formatearCantidad((d ?? base).devuelto)}</td>
+                            <td>
+                              {m !== undefined && (
+                                <CampoNumerico
+                                  etiqueta={`Cantidad de ${base.codigo}`}
+                                  etiquetaOculta
+                                  tipo="entero"
+                                  requerido
+                                  value={m.cantidad}
+                                  onValor={(v) =>
+                                    setMarcadas((prev) => ({
+                                      ...prev,
+                                      [base.product_id]: { ...m, cantidad: v },
+                                    }))
+                                  }
+                                  ayuda={`Hasta ${formatearCantidad(d?.disponible ?? 0)}`}
+                                  error={excede ? 'Supera lo que se puede devolver.' : undefined}
+                                />
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                )}
+              </div>
+            )}
+            <div className="mt-4 grid gap-3 md:grid-cols-3">
               <label className="text-base font-medium text-ink-950">
                 Motivo
                 <select
@@ -287,6 +422,16 @@ export function DevolucionesPage() {
                 }}
               />
             </div>
+            <div className="mt-3">
+              <AreaTexto
+                etiqueta="Observación (opcional)"
+                maxLength={500}
+                value={observacion}
+                onChange={(e) => {
+                  setObservacion(e.target.value);
+                }}
+              />
+            </div>
             <label className="mt-3 block text-base font-medium text-ink-950">
               Evidencia (opcional: foto o PDF, máximo 5 MB)
               <input
@@ -306,7 +451,13 @@ export function DevolucionesPage() {
             <div className="mt-4">
               <Boton
                 type="submit"
-                disabled={excede || ocId === null || errorArchivo !== null}
+                disabled={
+                  ids.length === 0 ||
+                  hayExceso ||
+                  hayVacias ||
+                  errorArchivo !== null ||
+                  entrega === ''
+                }
                 cargando={crear.isPending}
                 textoCargando="Guardando…"
               >
@@ -317,7 +468,7 @@ export function DevolucionesPage() {
               <p role="status" className="mt-3 text-base text-ink-950">
                 Se creó la orden de reposición{' '}
                 <Link className="font-bold underline" to="/coordinador/requerimiento">
-                  {creada.codigo || 'en el requerimiento'}
+                  {creada.codigos.join(', ') || 'en el requerimiento'}
                 </Link>{' '}
                 (marcada «Devolución»).
               </p>
@@ -423,14 +574,26 @@ export function DevolucionesPage() {
                   {puedeGestionar && (
                     <td>
                       {d.estado === 'registrada' && d.repuestas === 0 && (
-                        <Boton
-                          variante="secundario"
-                          onClick={() => {
-                            pedirAnular(d);
-                          }}
-                        >
-                          Anular
-                        </Boton>
+                        <span className="flex flex-wrap gap-2">
+                          <Boton
+                            variante="secundario"
+                            onClick={() => {
+                              pedirAnular(d, false);
+                            }}
+                          >
+                            Anular
+                          </Boton>
+                          {d.group_id != null && (
+                            <Boton
+                              variante="secundario"
+                              onClick={() => {
+                                pedirAnular(d, true);
+                              }}
+                            >
+                              Anular devolución completa
+                            </Boton>
+                          )}
+                        </span>
                       )}
                     </td>
                   )}

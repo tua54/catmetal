@@ -100,8 +100,13 @@ export interface Devolucion {
   repuestas: number;
   reposicion: 'pendiente' | 'parcial' | 'repuesta' | 'anulada';
   tiene_evidencia: number;
+  /** v3.5 (I5): misma devolución con varios productos (null = una sola línea). */
+  group_id?: string | null;
+  observacion?: string | null;
 }
 export interface DisponibleDevolucion {
+  purchase_order_id?: string;
+  numero_oc?: string;
   product_id: string;
   codigo: string;
   descripcion: string;
@@ -317,9 +322,19 @@ export function crearApiV3(api: ClienteApi = clienteApi) {
     devoluciones: () => get<Devolucion[]>('/returns'),
     disponibles: (ordenCompraId: string) =>
       get<DisponibleDevolucion[]>(`/returns/available?purchase_order_id=${ordenCompraId}`),
+    /** v3.5 (I5): clientes con órdenes de compra y lo entregado a uno de ellos. */
+    clientesDevolucion: () => get<string[]>('/returns/customers'),
+    disponiblesCliente: (cliente: string) =>
+      get<DisponibleDevolucion[]>(`/returns/available?cliente=${encodeURIComponent(cliente)}`),
+    crearDevolucionGrupo: (cuerpo: unknown) =>
+      enviar<{ id: string; lineas: { id: string; req_line_id: string }[]; ya_registrada: boolean }>(
+        '/returns/group',
+        cuerpo,
+      ),
     crearDevolucion: (cuerpo: unknown) =>
       enviar<{ id: string; req_line_id: string; ya_registrada: boolean }>('/returns', cuerpo),
-    anularDevolucion: (id: string, motivo: string) => enviar(`/returns/${id}/cancel`, { motivo }),
+    anularDevolucion: (id: string, motivo: string, completa = false) =>
+      enviar(`/returns/${id}/cancel`, { motivo, ...(completa ? { completa: true } : {}) }),
     subirEvidencia: (id: string, datos: ArrayBuffer, tipo: string) =>
       api.peticion(`/returns/${id}/evidence`, { metodo: 'PUT', binario: { datos, tipo } }),
     indicadorDevoluciones: (desde: string, hasta: string, cliente = '') =>
