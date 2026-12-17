@@ -9,7 +9,7 @@ import { api, esperarError } from './fase2-helpers';
 import { type Actores, crearActores, nuevaOrdenCompra, nuevoProducto } from './v2-helpers';
 
 let a: Actores;
-let p: { id: string; codigo: string };
+let p: Awaited<ReturnType<typeof nuevoProducto>>;
 let oc: { id: string; linea: string };
 
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);

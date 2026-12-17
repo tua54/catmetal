@@ -101,6 +101,24 @@ describe('productos', () => {
     expect(json(filas[0]!.datos_antes)?.version).toBe(1);
   });
 
+  it('el código del producto no se puede cambiar (I8): 400 y nada se escribe', async () => {
+    const p = await crearProductoApi(coordinador.token);
+    const seq = await ultimoSeq();
+    const r = await api(`/products/${p.id}`, {
+      method: 'PATCH',
+      token: coordinador.token,
+      body: { version: 1, codigo: 'OTRO-CODIGO' },
+    });
+    await esperarError(r, 400, 'VALIDACION');
+    expect(await auditoriaDesde(seq)).toEqual([]);
+    const sigue = await api(`/products/${p.id}`, {
+      method: 'PATCH',
+      token: coordinador.token,
+      body: { version: 1, cliente: 'X' },
+    });
+    expect((await sigue.json<Producto>()).codigo).toBe(p.codigo);
+  });
+
   it('dos ediciones con la misma versión: una aplica y la otra falla', async () => {
     const p = await crearProductoApi(coordinador.token);
     const editar = (cliente: string) =>

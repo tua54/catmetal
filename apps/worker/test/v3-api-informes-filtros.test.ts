@@ -7,8 +7,8 @@ import { api, esperarError } from './fase2-helpers';
 import { type Actores, crearActores, nuevaOrdenCompra, nuevoProducto } from './v2-helpers';
 
 let a: Actores;
-let p1: { id: string; codigo: string };
-let p2: { id: string; codigo: string };
+let p1: Awaited<ReturnType<typeof nuevoProducto>>;
+let p2: Awaited<ReturnType<typeof nuevoProducto>>;
 const hoy = diaBogota(new Date().toISOString());
 const mes = hoy.slice(0, 7);
 

@@ -322,7 +322,11 @@ export function ProductosPage() {
                 ? apiLogistica.crearProducto(
                     datos as Parameters<typeof apiLogistica.crearProducto>[0],
                   )
-                : apiLogistica.editarProducto(editando.id, { ...datos, version: editando.version }),
+                : apiLogistica.editarProducto(editando.id, {
+                    ...datos,
+                    codigo: undefined, // I8: el código no se edita
+                    version: editando.version,
+                  }),
             );
             terminar(
               editando === null ? 'Producto creado' : 'Producto actualizado',

@@ -92,7 +92,6 @@ export function DialogoProducto({
     let envio: CrearProducto | Omit<EditarProducto, 'version'> = datos;
     if (producto !== null) {
       const cambios: Omit<EditarProducto, 'version'> = {
-        ...(datos.codigo === producto.codigo ? {} : { codigo: datos.codigo }),
         ...(datos.cliente === producto.cliente ? {} : { cliente: datos.cliente }),
         ...(datos.descripcion === producto.descripcion ? {} : { descripcion: datos.descripcion }),
         ...(datos.material === producto.material ? {} : { material: datos.material }),
@@ -145,6 +144,13 @@ export function DialogoProducto({
         autoComplete="off"
         value={codigo}
         error={errores.codigo}
+        // v3.5 (I8): el código no se edita; si está mal, se desactiva el producto y se crea otro.
+        readOnly={producto !== null}
+        ayuda={
+          producto !== null
+            ? 'El código no se puede cambiar. Si está mal, desactive el producto y cree otro.'
+            : undefined
+        }
         onChange={(evento) => setCodigo(evento.target.value)}
       />
       <Campo

@@ -399,3 +399,5 @@ Base: v3.4. Misión: `docs/referencia/v3/PROMPT-V3.5.md` (I1–I10; I10 aplazado
 
 ## Siguiente paso (v3.5)
 J1 (código de producto no editable).
+
+- J1 hecho (I8): `PATCH /products/:id` rechaza `codigo` con 400 VALIDACION (esquema compartido) y no escribe; el diálogo de edición muestra el código de solo lectura y no lo envía. Pruebas: `v2-api-catalogos` (nueva) y `productos.test.tsx` (nueva). De paso: dos errores de tipos preexistentes en `v3-api-devoluciones` y `v3-api-informes-filtros` (tipo del producto). Autoauditoría: sin cambios de esquema SQL ni de permisos; la importación por código no cambia.

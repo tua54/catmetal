@@ -151,7 +151,6 @@ export async function editarProducto(
   const aplicada = porMarca('products', { id }, marca);
   const nuevo: FilaProducto = {
     ...actual,
-    codigo: entrada.codigo ?? actual.codigo,
     cliente: entrada.cliente ?? actual.cliente,
     descripcion: entrada.descripcion ?? actual.descripcion,
     material: entrada.material ?? actual.material,

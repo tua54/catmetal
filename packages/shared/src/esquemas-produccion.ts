@@ -114,7 +114,12 @@ export const crearProductoSchema = z.object({
 export const editarProductoSchema = z
   .object({
     version: versionSchema,
-    codigo: codigoProductoSchema.optional(),
+    /** v3.5 (I8): el código no se edita; si está mal, se desactiva el producto y se crea otro. */
+    codigo: z
+      .undefined({
+        error: 'El código de un producto no se puede cambiar: desactívelo y cree otro.',
+      })
+      .optional(),
     cliente: textoSchema('El cliente', 1, MAX_CLIENTE).optional(),
     descripcion: textoSchema('La descripción', 1, MAX_DESCRIPCION_PRODUCTO).optional(),
     material: textoSchema('El material', 1, MAX_MATERIAL_PRODUCTO).optional(),

@@ -221,6 +221,27 @@ describe('editar y desactivar productos', () => {
     expect(await screen.findByText('Producto actualizado')).toBeInTheDocument();
   });
 
+  it('el código es de solo lectura al editar y no se envía (I8)', async () => {
+    const p = producto({ codigo: 'PR-100' });
+    sembrar(p);
+    servirEdicion(p.id);
+    const usuario = await abrir();
+    await usuario.click(await screen.findByRole('button', { name: 'Editar el producto PR-100' }));
+    const dialogo = screen.getByRole('dialog', { name: 'Editar producto' });
+    const codigo = within(dialogo).getByRole('textbox', { name: /Código/ });
+    expect(codigo).toHaveAttribute('readonly');
+    await usuario.type(codigo, 'XYZ');
+    expect(codigo).toHaveValue('PR-100');
+    const peso = within(dialogo).getByRole('textbox', { name: /Peso/ });
+    await usuario.clear(peso);
+    await usuario.type(peso, '4');
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Guardar' }));
+    await waitFor(() => expect(productos.get(p.id)?.peso_kg).toBe(4));
+    expect(servidor.peticionesA('PATCH', `/products/${p.id}`)[0]?.cuerpo).not.toHaveProperty(
+      'codigo',
+    );
+  });
+
   it('ante un conflicto de versión avisa, recarga y no pisa lo del otro usuario', async () => {
     const p = producto({ codigo: 'PR-100' });
     sembrar(p);
