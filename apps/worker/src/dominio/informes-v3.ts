@@ -410,7 +410,7 @@ export async function informeV3(
   }
   const porProducto = new Map<
     string,
-    { codigo: string; buenas: number; malas: number; kg_buenos: number }
+    { codigo: string; buenas: number; malas: number; kg_buenos: number; kg_malos: number }
   >();
   for (const i of items) {
     if (
@@ -425,10 +425,12 @@ export async function informeV3(
       buenas: 0,
       malas: 0,
       kg_buenos: 0,
+      kg_malos: 0,
     };
     x.buenas += i.buenas;
     x.malas += i.malas;
     x.kg_buenos = redondear(x.kg_buenos + netoKg(i.buenas, i.peso_kg), 3);
+    x.kg_malos = redondear(x.kg_malos + netoKg(i.malas, i.peso_kg), 3);
     porProducto.set(i.product_id, x);
   }
   // Campañas: coladas entre sinterizaciones de cada cuba.
@@ -506,7 +508,15 @@ export async function informeV3(
     total: totalizar(porClase),
     consumo,
     por_cuba: [...porCuba.values()],
-    por_producto: [...porProducto.values()],
+    // v3.5 (I6): % bueno y % malo sobre lo producido (piezas buenas + malas del producto).
+    por_producto: [...porProducto.values()].map((x) => {
+      const producidas = x.buenas + x.malas;
+      return {
+        ...x,
+        pct_buenas: producidas > 0 ? redondear((x.buenas / producidas) * 100, 2) : null,
+        pct_malas: producidas > 0 ? redondear((x.malas / producidas) * 100, 2) : null,
+      };
+    }),
     coladas_de_sinterizacion: sinterizacion,
     campanas: [...campanas.values()],
     reproceso: {

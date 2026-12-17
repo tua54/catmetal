@@ -172,7 +172,15 @@ export interface InformeV3 {
     kg_netos: number;
   }[];
   por_cuba: { cuba: string; coladas: number; bruto_kg: number }[];
-  por_producto: { codigo: string; buenas: number; malas: number; kg_buenos: number }[];
+  por_producto: {
+    codigo: string;
+    buenas: number;
+    malas: number;
+    kg_buenos: number;
+    kg_malos: number;
+    pct_buenas: number | null;
+    pct_malas: number | null;
+  }[];
   coladas_de_sinterizacion: number;
   campanas: { cuba: string; campana: number; coladas: number }[];
   reproceso: {

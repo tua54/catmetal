@@ -12,7 +12,7 @@ let p2: Awaited<ReturnType<typeof nuevoProducto>>;
 const hoy = diaBogota(new Date().toISOString());
 const mes = hoy.slice(0, 7);
 
-async function colada(cuba: string, clase: string, productId: string, buenas: number) {
+async function colada(cuba: string, clase: string, productId: string, buenas: number, malas = 0) {
   const id = uuidv7();
   const item = uuidv7();
   const r = await api('/pours', {
@@ -24,7 +24,7 @@ async function colada(cuba: string, clase: string, productId: string, buenas: nu
       familia: 'gris',
       clase,
       cargas: [{ tipo: 'material', clave: 'chatarra_hr', cantidad: 400, unidad: 'kg' }],
-      renglones: [{ id: item, product_id: productId, buenas, malas: 0 }],
+      renglones: [{ id: item, product_id: productId, buenas, malas }],
     },
   });
   expect(r.status).toBe(201);
@@ -72,6 +72,21 @@ describe('GET /reports/v3 con filtros', () => {
     const vacio = await informe('&familia=aceros');
     expect(vacio.por_colada).toEqual([]);
     expect(vacio.total.coladas).toBe(0);
+  });
+
+  it('v3.5 (I6): por producto trae kg malos y el % bueno y % malo sobre lo producido', async () => {
+    const prod = await nuevoProducto(a, { peso_kg: 4 });
+    await colada('hierro_300', 'cl20', prod.id, 8, 2);
+    const r = await informe(`&producto=${prod.codigo}`);
+    expect(r.por_producto).toHaveLength(1);
+    expect(r.por_producto[0]).toMatchObject({
+      buenas: 8,
+      malas: 2,
+      kg_buenos: 32,
+      kg_malos: 8,
+      pct_buenas: 80,
+      pct_malas: 20,
+    });
   });
 
   it('las coladas con una corrección pendiente se marcan', async () => {

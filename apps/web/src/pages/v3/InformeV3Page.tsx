@@ -326,6 +326,9 @@ export function InformeV3Page({ incrustado = false }: { incrustado?: boolean } =
               { clave: 'buenas', etiqueta: 'Buenas', formato: 'entero' },
               { clave: 'malas', etiqueta: 'Malas', formato: 'entero' },
               { clave: 'kg_buenos', etiqueta: 'Kg buenos', formato: 'kg' },
+              { clave: 'kg_malos', etiqueta: 'Kg malos', formato: 'kg' },
+              { clave: 'pct_buenas', etiqueta: '% bueno', formato: 'pct' },
+              { clave: 'pct_malas', etiqueta: '% malo', formato: 'pct' },
             ]}
           />
           <SeccionTabla
