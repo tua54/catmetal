@@ -85,6 +85,7 @@ const LISTA_CODIGOS_ERROR = [
   'PRODUCTO_NO_ES_DE_LA_LINEA',
   'REPOSICION_EXCEDE_DEVUELTO',
   'DEVOLUCION_EXCEDE_ENTREGADO',
+  'LINEA_DE_OTRO_CLIENTE',
   'DEVOLUCION_PRODUCTO_NO_ES_DE_LA_ORDEN',
   'MOTIVO_NO_VALIDO',
   'IMPRESION_SIN_LOTE',
@@ -226,6 +227,7 @@ export const MENSAJES_ERROR: Readonly<Record<CodigoError, string>> = {
   REPOSICION_EXCEDE_DEVUELTO: 'La reposición supera lo devuelto por el cliente.',
   DEVOLUCION_EXCEDE_ENTREGADO:
     'La devolución supera lo entregado al cliente en esa orden de compra.',
+  LINEA_DE_OTRO_CLIENTE: 'Todas las líneas de una orden de producción deben ser del mismo cliente.',
   DEVOLUCION_PRODUCTO_NO_ES_DE_LA_ORDEN:
     'El producto no está en las líneas de esa orden de compra.',
   MOTIVO_NO_VALIDO: 'El motivo no existe en el catálogo.',
@@ -320,6 +322,7 @@ export const ESTADO_HTTP_POR_CODIGO: Readonly<Record<CodigoError, number>> = {
   PRODUCTO_NO_ES_DE_LA_LINEA: 422,
   REPOSICION_EXCEDE_DEVUELTO: 422,
   DEVOLUCION_EXCEDE_ENTREGADO: 422,
+  LINEA_DE_OTRO_CLIENTE: 422,
   DEVOLUCION_PRODUCTO_NO_ES_DE_LA_ORDEN: 422,
   MOTIVO_NO_VALIDO: 422,
   IMPRESION_SIN_LOTE: 422,

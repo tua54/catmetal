@@ -82,16 +82,27 @@ describe('requerimiento y cascada', () => {
     expect(por(p2.id)).toMatchObject({ cumplidas: 0, pendientes: 6 });
     expect(por(p3.id).por_aprobar + por(p1.id).por_aprobar).toBe(4);
     expect(new Set(todas.map((l) => l.codigo)).size).toBe(todas.length);
-    expect(por(p1.id).codigo).toMatch(/^OP-\d{5}$/);
+    // v3.5 (I1): una orden (OP-0012) con sus líneas numeradas (OP-0012-1…), todas del mismo cliente.
+    expect(por(p1.id).codigo).toMatch(/^OP-\d{4}-\d+$/);
+    const orden = por(p1.id).orden_codigo as string;
+    expect(orden).toMatch(/^OP-\d{4}$/);
+    expect([p1, p2, p3].map((x) => por(x.id).orden_codigo)).toEqual([orden, orden, orden]);
+    expect([p1, p2, p3].map((x) => por(x.id).linea)).toEqual([1, 2, 3]);
+    expect([p1, p2, p3].map((x) => por(x.id).codigo)).toEqual([
+      `${orden}-1`,
+      `${orden}-2`,
+      `${orden}-3`,
+    ]);
   });
 
   it('el coordinador ajusta el código (único) y anula con motivo', async () => {
     const l = linea();
     await crear([l]);
+    const otro = (await lista()).find((x) => x.id !== l.id)!.codigo as string;
     const dup = await api(`/req-lines/${l.id}`, {
       token: a.coordinador.token,
       method: 'PATCH',
-      body: { codigo: 'OP-00001' },
+      body: { codigo: otro },
     });
     expect(dup.status).toBe(409);
     expect(

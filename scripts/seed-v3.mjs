@@ -156,7 +156,9 @@ export function construirSqlV3(ahora = new Date()) {
       'req_lines',
       {
         id: id('0044', n),
-        codigo: `OP-${String(n).padStart(5, '0')}`,
+        codigo: `OP-${String(n).padStart(4, '0')}-1`,
+        orden_codigo: `OP-${String(n).padStart(4, '0')}`,
+        linea: 1,
         interno: null,
         prioridad,
         cliente,

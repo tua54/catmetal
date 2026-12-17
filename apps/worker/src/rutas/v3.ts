@@ -112,7 +112,11 @@ export function crearRutasV3(): Hono<AppEnv> {
     validar('json', crearLineasSchema),
     async (c) => {
       const ctx = contextoDesdeHono(c);
-      const res = await ejecutarPlan(ctx.db, await crearLineas(ctx, c.req.valid('json').lineas));
+      const cuerpo = c.req.valid('json');
+      const res = await ejecutarPlan(
+        ctx.db,
+        await crearLineas(ctx, cuerpo.lineas, 'normal', null, cuerpo.orden_codigo),
+      );
       return c.json(res, res.ya_registradas ? 200 : 201);
     },
   );

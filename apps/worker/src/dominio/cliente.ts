@@ -6,18 +6,21 @@
 import { tienePermiso } from '@catmetal/shared';
 import {
   type CondicionDeEscritura,
-  MARCADOR_CONDICION,
   nuevaMarca,
   porMarca,
   sentenciaAuditoria,
   sentenciaAuditoriaCondicional,
-  sentenciaDependiente,
 } from '../auditoria/auditar';
 import { ErrorApi } from '../errores';
 import type { Contexto } from './contexto';
 import { sentenciasEstadoOrdenCompra } from './ordenes-compra';
 import { planSinCambios, type PlanDeEscritura } from './plan';
-import { contablesPorProducto } from './requerimiento';
+import {
+  contablesPorProducto,
+  insertarLineaSql,
+  type UbicacionLinea,
+  ubicacionEnOrdenNueva,
+} from './requerimiento';
 
 export interface FilaInventario {
   product_id: string;
@@ -187,7 +190,7 @@ export async function crearDevolucion(
     }
     return planSinCambios({ id: e.id, req_line_id: e.req_line_id, ya_registrada: true });
   }
-  const linea = await sentenciasLineaDevolucion(ctx, e);
+  const linea = await sentenciasLineaDevolucion(ctx, e, ubicacionEnOrdenNueva(e.req_line_id, 0));
   return {
     sentencias: [...linea.sentencias, ...sentenciasEstadoOrdenCompra(ctx, e.purchase_order_id)],
     principal: { indice: 0, cambiosEsperados: 1 },
@@ -262,16 +265,22 @@ export async function crearDevolucionGrupo(
   }
   const sentencias: D1PreparedStatement[] = [];
   let aplicada: CondicionDeEscritura | undefined;
-  for (const l of e.lineas) {
-    const linea = await sentenciasLineaDevolucion(ctx, {
-      ...l,
-      motivo: e.motivo,
-      fecha: e.fecha,
-      prioridad: e.prioridad,
-      fecha_entrega: e.fecha_entrega,
-      group_id: e.id,
-      observacion: e.observacion ?? null,
-    });
+  // v3.5 (I1): la reposición de una devolución es UNA orden de producción con una línea por producto.
+  const primeraReposicion = e.lineas[0]?.req_line_id ?? '';
+  for (const [indice, l] of e.lineas.entries()) {
+    const linea = await sentenciasLineaDevolucion(
+      ctx,
+      {
+        ...l,
+        motivo: e.motivo,
+        fecha: e.fecha,
+        prioridad: e.prioridad,
+        fecha_entrega: e.fecha_entrega,
+        group_id: e.id,
+        observacion: e.observacion ?? null,
+      },
+      ubicacionEnOrdenNueva(primeraReposicion, indice),
+    );
     aplicada ??= linea.aplicada;
     sentencias.push(...linea.sentencias);
   }
@@ -290,6 +299,7 @@ export async function crearDevolucionGrupo(
 async function sentenciasLineaDevolucion(
   ctx: Contexto,
   e: EntradaDevolucion,
+  ubicacion: UbicacionLinea,
 ): Promise<{ sentencias: D1PreparedStatement[]; aplicada: CondicionDeEscritura; cliente: string }> {
   const oc = await ctx.db
     .prepare('SELECT cliente FROM purchase_orders WHERE id = ?')
@@ -357,28 +367,22 @@ async function sentenciasLineaDevolucion(
         },
         aplicada,
       ),
-      sentenciaDependiente(
-        ctx.db,
-        `INSERT INTO req_lines (id, codigo, prioridad, cliente, product_id, unidades, fecha_entrega, estado, tipo,
-           purchase_order_id, purchase_order_line_id, return_id, creada_por, version, created_at, updated_at, escritura_id)
-         SELECT ?, 'OP-' || printf('%05d', (SELECT COALESCE(MAX(CAST(substr(codigo, 4) AS INTEGER)), 0) + 1
-           FROM req_lines WHERE codigo GLOB 'OP-[0-9]*')), ?, ?, ?, ?, ?, 'nueva', 'devolucion', ?, ?, ?, ?, 1, ?, ?, ?
-         WHERE ${MARCADOR_CONDICION}`,
-        [
-          e.req_line_id,
-          e.prioridad,
-          oc.cliente,
-          e.product_id,
-          e.cantidad,
-          e.fecha_entrega,
-          e.purchase_order_id,
-          linea.id,
-          e.id,
-          ctx.actor.id,
-          ctx.ahora,
-          ctx.ahora,
-          marcaLinea,
-        ],
+      insertarLineaSql(
+        ctx,
+        ubicacion,
+        {
+          id: e.req_line_id,
+          prioridad: e.prioridad,
+          cliente: oc.cliente,
+          product_id: e.product_id,
+          unidades: e.cantidad,
+          fecha_entrega: e.fecha_entrega,
+          tipo: 'devolucion',
+          purchase_order_id: e.purchase_order_id,
+          purchase_order_line_id: linea.id,
+          return_id: e.id,
+        },
+        marcaLinea,
         aplicada,
       ),
       sentenciaAuditoriaCondicional(

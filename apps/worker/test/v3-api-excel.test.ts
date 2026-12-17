@@ -65,7 +65,7 @@ describe('POST /req-lines/import', () => {
     const lista = await (await api('/req-lines', { token: a.coordinador.token })).json<any[]>();
     const nuevas = lista.filter((l) => filas.slice(0, 2).some((f) => f.interno === l.interno));
     expect(nuevas).toHaveLength(2);
-    expect(nuevas.every((l) => /^OP-\d+$/.test(l.codigo) && l.estado === 'nueva')).toBe(true);
+    expect(nuevas.every((l) => /^OP-\d{4}-\d+$/.test(l.codigo) && l.estado === 'nueva')).toBe(true);
 
     const r2 = await importar(filas, true);
     expect(r2.status).toBe(200);
@@ -148,7 +148,7 @@ describe('GET /daily-consolidated', () => {
       coladas_dia: 1,
       cliente: 'CLI-DIA',
     });
-    expect(mia[0].codigo).toMatch(/^OP-\d+$/);
+    expect(mia[0].codigo).toMatch(/^OP-\d{4}-\d+$/);
     expect(filas.some((f) => f.interno === 'DIA-2')).toBe(false);
     const otro = await api('/daily-consolidated?fecha=2000-01-01', { token: a.admin.token });
     expect(await otro.json<any[]>()).toEqual([]);

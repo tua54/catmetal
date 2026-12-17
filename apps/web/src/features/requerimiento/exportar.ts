@@ -11,6 +11,10 @@ const nulo = (et: Nombrar, v: string | null | undefined) =>
 
 export interface LineaExportable {
   codigo: string;
+  /** v3.5 (I1): orden de producción (OP-0012) a la que pertenece la línea (OP-0012-1). */
+  orden_codigo?: string;
+  /** Etapas del producto, separadas por coma. */
+  ruta?: string | null;
   interno?: string | null;
   prioridad: number;
   cliente: string;
@@ -46,7 +50,9 @@ export function hojaOrdenes(
     filas: [
       ...(marca === undefined ? [] : [[marca]]),
       [
+        'Orden',
         'Código OP',
+        'Etapas',
         'N° interno',
         'Prioridad',
         'Cliente',
@@ -65,7 +71,14 @@ export function hojaOrdenes(
         'Observación',
       ],
       ...lineas.map((l) => [
+        l.orden_codigo ?? l.codigo,
         l.codigo,
+        l.ruta === undefined || l.ruta === null
+          ? null
+          : l.ruta
+              .split(',')
+              .map((e) => et(e))
+              .join(' → '),
         l.interno ?? null,
         l.prioridad,
         l.cliente,

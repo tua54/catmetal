@@ -167,6 +167,11 @@ export const lineaRequerimientoSchema = z.object({
 });
 export const crearLineasSchema = z.object({
   lineas: z.array(lineaRequerimientoSchema).min(1).max(500),
+  /**
+   * v3.5 (I1): agrega las líneas a esta orden de producción (OP-0012), del mismo cliente. Sin ella,
+   * las líneas forman una orden nueva por cliente y orden de compra.
+   */
+  orden_codigo: textoCorto(60).optional(),
 });
 export const ajustarLineaSchema = z
   .object({

@@ -235,6 +235,14 @@ describe('devolución por cliente con varios productos (I5)', () => {
     const r = await api('/returns/group', { token: a.coordinador.token, body: g });
     expect(r.status).toBe(201);
     expect((await r.json<any>()).lineas).toHaveLength(2);
+    // v3.5 (I1): la reposición es UNA orden de producción con una línea por producto devuelto.
+    const reqs = (
+      await (await api('/req-lines', { token: a.coordinador.token })).json<any[]>()
+    ).filter((x) => g.lineas.some((l) => l.req_line_id === x.id));
+    expect(reqs).toHaveLength(2);
+    expect(new Set(reqs.map((x) => x.orden_codigo)).size).toBe(1);
+    expect(reqs.map((x) => x.linea).sort()).toEqual([1, 2]);
+    expect(reqs.every((x) => x.tipo === 'devolucion')).toBe(true);
     // Repetir con el mismo id es idempotente.
     expect((await api('/returns/group', { token: a.coordinador.token, body: g })).status).toBe(200);
     const lista = (

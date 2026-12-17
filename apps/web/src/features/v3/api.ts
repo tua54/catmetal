@@ -55,6 +55,11 @@ export interface FilaConsolidado {
 export interface LineaReq {
   id: string;
   codigo: string;
+  /** v3.5 (I1): la orden (OP-0012) y el número de línea dentro de ella. */
+  orden_codigo: string;
+  linea: number;
+  /** Etapas del producto (ruta habitual), separadas por coma. */
+  ruta?: string | null;
   interno?: string | null;
   producto_descripcion?: string;
   familia?: string | null;

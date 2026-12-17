@@ -33,7 +33,23 @@ export function RequerimientoPage() {
     queryFn: () => apiLogistica.productosActivos(),
   });
   const [filtro, setFiltro] = useState('');
-  const visibles = (q.data ?? []).filter((l) => filtro === '' || l.estado === filtro);
+  const visibles = (q.data ?? [])
+    .filter((l) => filtro === '' || l.estado === filtro)
+    .sort((a, b) => (a.orden_codigo === b.orden_codigo ? a.linea - b.linea : 0));
+  // v3.5 (I1): las líneas se muestran agrupadas por orden de producción.
+  const ordenes = [...new Set(visibles.map((l) => l.orden_codigo))].map((codigo) => ({
+    codigo,
+    lineas: visibles.filter((l) => l.orden_codigo === codigo),
+  }));
+  const clientesQ = useQuery({
+    queryKey: ['v3', 'clientes-req'],
+    queryFn: apiV3.clientesDevolucion,
+  });
+  const clientes = [
+    ...new Set([...(clientesQ.data ?? []), ...(q.data ?? []).map((l) => l.cliente)]),
+  ].sort((a, b) => a.localeCompare(b, 'es'));
+  const [clienteNuevo, setClienteNuevo] = useState('');
+  const [ordenDestino, setOrdenDestino] = useState('');
   const [f, setF] = useState({
     cliente: '',
     product_id: '',
@@ -44,11 +60,12 @@ export function RequerimientoPage() {
   const crear = useMutation({
     mutationFn: () =>
       apiV3.crearLinea({
+        ...(ordenDestino === '' ? {} : { orden_codigo: ordenDestino }),
         lineas: [
           {
             id: uuidv7(),
             prioridad: numeroDeTexto(f.prioridad, 'entero'),
-            cliente: f.cliente,
+            cliente: clienteNuevo.trim() === '' ? f.cliente : clienteNuevo.trim(),
             product_id: f.product_id,
             unidades: numeroDeTexto(f.unidades, 'entero'),
             fecha_entrega: f.fecha,
@@ -93,6 +110,14 @@ export function RequerimientoPage() {
     onError: (e) =>
       avisos.mostrar({ tono: 'error', titulo: 'No se imprimió', mensaje: mensajeDeError(e) }),
   });
+  const clienteElegido = clienteNuevo.trim() === '' ? f.cliente : clienteNuevo.trim();
+  const ordenesDelCliente = ordenes.filter(
+    (o) =>
+      o.lineas[0]?.cliente === clienteElegido &&
+      o.lineas[0].tipo === 'normal' &&
+      o.lineas.some((l) => l.estado !== 'anulada'),
+  );
+  const productoElegido = (productos.data ?? []).find((p) => p.id === f.product_id);
   const enviar = (e: FormEvent) => {
     e.preventDefault();
     crear.mutate();
@@ -119,7 +144,16 @@ export function RequerimientoPage() {
       <form onSubmit={enviar}>
         <Tarjeta titulo="Nueva línea">
           <div className="grid gap-3 md:grid-cols-5">
-            {campo('cliente', 'Cliente')}
+            <SelectBuscable
+              etiqueta="Cliente"
+              valor={f.cliente === '' ? null : f.cliente}
+              opciones={clientes.map((c) => ({ valor: c, etiqueta: c }))}
+              alCambiar={(v) => {
+                setF((prev) => ({ ...prev, cliente: v }));
+                setOrdenDestino('');
+              }}
+              placeholder="Elija el cliente"
+            />
             <SelectBuscable
               etiqueta="Producto"
               requerido
@@ -137,6 +171,45 @@ export function RequerimientoPage() {
             {entero('unidades', 'Unidades')}
             {campo('fecha', 'Fecha de entrega', 'date')}
             {entero('prioridad', 'Prioridad')}
+          </div>
+          <div className="mt-3 grid gap-3 md:grid-cols-3">
+            <Campo
+              etiqueta="Cliente nuevo (solo si no está en la lista)"
+              value={clienteNuevo}
+              onChange={(ev) => {
+                setClienteNuevo(ev.target.value);
+                setOrdenDestino('');
+              }}
+            />
+            <label className="text-base font-medium text-ink-950">
+              Orden de producción
+              <select
+                className="mt-1 block w-full rounded border border-ink-300 p-2"
+                value={ordenDestino}
+                onChange={(ev) => {
+                  setOrdenDestino(ev.target.value);
+                }}
+              >
+                <option value="">Orden nueva</option>
+                {ordenesDelCliente.map((o) => (
+                  <option key={o.codigo} value={o.codigo}>
+                    Agregar a {o.codigo} ({o.lineas.length} líneas)
+                  </option>
+                ))}
+              </select>
+            </label>
+            {productoElegido !== undefined && (
+              <p className="self-end text-base text-ink-700">
+                {productoElegido.descripcion}
+                {productoElegido.ruta_habitual
+                  ? ' · Etapas: ' +
+                    productoElegido.ruta_habitual
+                      .split(',')
+                      .map((e) => et(e))
+                      .join(' → ')
+                  : ''}
+              </p>
+            )}
           </div>
           <div className="mt-4">
             <Boton type="submit" cargando={crear.isPending} textoCargando="Guardando…">
@@ -184,10 +257,11 @@ export function RequerimientoPage() {
             <table className="w-full text-left text-base">
               <thead>
                 <tr>
-                  <th>Código</th>
+                  <th>Línea</th>
                   <th>Prioridad</th>
                   <th>Cliente</th>
                   <th>Producto</th>
+                  <th>Etapas</th>
                   <th>Cumplidas</th>
                   <th>Entrega</th>
                   <th>Semáforo</th>
@@ -195,20 +269,39 @@ export function RequerimientoPage() {
                 </tr>
               </thead>
               <tbody>
-                {visibles.map((l) => (
-                  <tr key={l.id}>
-                    <td className="cifras">{l.codigo}</td>
-                    <td className="cifras">{l.prioridad}</td>
-                    <td>{l.cliente}</td>
-                    <td className="cifras">{l.producto_codigo}</td>
-                    <td className="cifras">
-                      {formatearCantidad(l.cumplidas)} / {formatearCantidad(l.unidades)}
-                    </td>
-                    <td className="cifras">{l.fecha_entrega}</td>
-                    <td>{l.semaforo === undefined ? '' : et(l.semaforo)}</td>
-                    <td>{et(l.estado)}</td>
-                  </tr>
-                ))}
+                {ordenes.flatMap((o) => [
+                  <tr key={`orden-${o.codigo}`} className="bg-ink-100">
+                    <th colSpan={9} scope="colgroup" className="cifras">
+                      Orden {o.codigo} · {o.lineas[0]?.cliente} · {o.lineas.length}{' '}
+                      {o.lineas.length === 1 ? 'línea' : 'líneas'}
+                    </th>
+                  </tr>,
+                  ...o.lineas.map((l) => (
+                    <tr key={l.id}>
+                      <td className="cifras">{l.codigo}</td>
+                      <td className="cifras">{l.prioridad}</td>
+                      <td>{l.cliente}</td>
+                      <td>
+                        <span className="cifras">{l.producto_codigo}</span>
+                        {l.producto_descripcion === undefined ? '' : ` · ${l.producto_descripcion}`}
+                      </td>
+                      <td>
+                        {l.ruta === undefined || l.ruta === null
+                          ? '—'
+                          : l.ruta
+                              .split(',')
+                              .map((e) => et(e))
+                              .join(' → ')}
+                      </td>
+                      <td className="cifras">
+                        {formatearCantidad(l.cumplidas)} / {formatearCantidad(l.unidades)}
+                      </td>
+                      <td className="cifras">{l.fecha_entrega}</td>
+                      <td>{l.semaforo === undefined ? '' : et(l.semaforo)}</td>
+                      <td>{et(l.estado)}</td>
+                    </tr>
+                  )),
+                ])}
               </tbody>
             </table>
             <div className="mt-4 flex flex-wrap items-end gap-3">

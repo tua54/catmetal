@@ -25,6 +25,7 @@ import {
 } from '../auditoria/auditar';
 import { ErrorApi } from '../errores';
 import type { Contexto } from './contexto';
+import { insertarLineaSql, ubicacionEnOrdenNueva } from './requerimiento';
 import { planSinCambios, type PlanDeEscritura } from './plan';
 import { escaparLike } from './productos';
 
@@ -240,32 +241,29 @@ export async function crearOrdenCompra(
   const porDefecto = new Date(Date.parse(`${entrada.fecha}T00:00:00Z`) + 30 * 86_400_000)
     .toISOString()
     .slice(0, 10);
+  // v3.5 (I1): una sola orden de producción por orden de compra, con una línea por producto.
+  const reqIds = lineas.map(() => uuidv7());
   lineas.forEach((linea, i) => {
     const extra = entrada.lineas[i];
-    const reqId = uuidv7();
+    const reqId = reqIds[i] ?? uuidv7();
     const entrega = extra?.fecha_entrega ?? entrada.fecha_envio ?? porDefecto;
     const prioridad = extra?.prioridad ?? 2;
     sentencias.push(
-      sentenciaDependiente(
-        ctx.db,
-        `INSERT INTO req_lines (id, codigo, prioridad, cliente, product_id, unidades, fecha_entrega, estado, tipo,
-           purchase_order_id, purchase_order_line_id, creada_por, version, created_at, updated_at)
-         SELECT ?, 'OP-' || printf('%05d', (SELECT COALESCE(MAX(CAST(substr(codigo, 4) AS INTEGER)), 0) + 1
-           FROM req_lines WHERE codigo GLOB 'OP-[0-9]*')), ?, ?, ?, ?, ?, 'nueva', 'normal', ?, ?, ?, 1, ?, ?
-         WHERE ${MARCADOR_CONDICION}`,
-        [
-          reqId,
+      insertarLineaSql(
+        ctx,
+        ubicacionEnOrdenNueva(reqIds[0] ?? reqId, i),
+        {
+          id: reqId,
           prioridad,
-          entrada.cliente,
-          linea.product_id,
-          linea.cantidad,
-          entrega,
-          id,
-          linea.id,
-          ctx.actor.id,
-          ctx.ahora,
-          ctx.ahora,
-        ],
+          cliente: entrada.cliente,
+          product_id: linea.product_id,
+          unidades: linea.cantidad,
+          fecha_entrega: entrega,
+          tipo: 'normal',
+          purchase_order_id: id,
+          purchase_order_line_id: linea.id,
+        },
+        null,
         aplicada,
       ),
       sentenciaAuditoriaCondicional(
