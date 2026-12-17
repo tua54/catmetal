@@ -27,11 +27,26 @@ export interface LineaExportable {
   peso_total_kg?: number;
   cumplidas: number;
   pendientes?: number;
+  malas?: number;
+  por_aprobar?: number;
   fecha_entrega: string;
   observacion?: string | null;
   estado: string;
   tipo?: string;
   semaforo?: string;
+}
+
+/** Producido bueno (aprobado) sobre lo solicitado, en %, sin pasar de 100. */
+export function porcentajeCumplido(l: {
+  unidades: number;
+  cumplidas: number;
+  por_aprobar?: number;
+}): number {
+  if (l.unidades <= 0) {
+    return 0;
+  }
+  const buenas = l.cumplidas - (l.por_aprobar ?? 0);
+  return Math.min(100, Math.round((buenas / l.unidades) * 1000) / 10);
 }
 
 export const SEMAFORO_TEXTO: Readonly<Record<string, string>> = {
@@ -63,8 +78,11 @@ export function hojaOrdenes(
         'Peso unitario (kg)',
         'Unidades',
         'Peso total (kg)',
-        'Cumplidas',
+        'Producido bueno',
+        'Malas',
+        'Por aprobar',
         'Pendientes',
+        '% cumplido',
         'Fecha máxima de entrega',
         'Semáforo',
         'Estado',
@@ -89,8 +107,11 @@ export function hojaOrdenes(
         l.peso_kg ?? null,
         l.unidades,
         l.peso_total_kg ?? null,
-        l.cumplidas,
+        l.cumplidas - (l.por_aprobar ?? 0),
+        l.malas ?? 0,
+        l.por_aprobar ?? 0,
         l.pendientes ?? Math.max(0, l.unidades - l.cumplidas),
+        porcentajeCumplido(l),
         l.fecha_entrega,
         l.semaforo === undefined ? null : (SEMAFORO_TEXTO[l.semaforo] ?? l.semaforo),
         et(l.estado),

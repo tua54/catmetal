@@ -58,6 +58,8 @@ export interface LineaRequerimiento {
   cumplidas: number;
   cumplidas_aprobadas: number;
   por_aprobar: number;
+  /** Malas del producto repartidas entre sus líneas (v3.5, I2). */
+  malas: number;
   pendientes: number;
   semaforo: Semaforo;
 }
@@ -143,6 +145,10 @@ export async function listarLineas(
     .prepare(`${SELECT_LINEAS} ORDER BY l.created_at, l.id`)
     .all<FilaLinea>();
   const contables = await contablesPorProducto(db);
+  const { results: malasDe } = await db
+    .prepare('SELECT product_id, SUM(malas) AS n FROM pour_items GROUP BY product_id')
+    .all<{ product_id: string; n: number }>();
+  const malasProducto = new Map(malasDe.map((m) => [m.product_id, m.n]));
   const hoy = diaBogota(ahora);
   const porProducto = new Map<string, FilaLinea[]>();
   for (const l of results) {
@@ -152,6 +158,23 @@ export async function listarLineas(
   }
   const cumplidas = new Map<string, number>();
   const cumplidasAprobadas = new Map<string, number>();
+  // v3.5 (I2, supuesto P62): las malas son del producto; se reparten entre sus líneas vigentes en
+  // proporción a lo solicitado (el resto, a las de mayor fracción), para que la suma cuadre.
+  const malasLinea = new Map<string, number>();
+  for (const [productId, lineas] of porProducto) {
+    const total = malasProducto.get(productId) ?? 0;
+    const pedido = lineas.reduce((a, l) => a + l.unidades, 0);
+    const partes = lineas.map((l) => ({
+      id: l.id,
+      base: Math.floor((total * l.unidades) / pedido),
+      frac: (total * l.unidades) % pedido,
+    }));
+    let resto = total - partes.reduce((a, x) => a + x.base, 0);
+    for (const x of [...partes].sort((a, b) => b.frac - a.frac)) {
+      malasLinea.set(x.id, x.base + (resto > 0 ? 1 : 0));
+      resto -= resto > 0 ? 1 : 0;
+    }
+  }
   for (const [productId, lineas] of porProducto) {
     const c = contables.get(productId) ?? { aprobadas: 0, por_aprobar: 0 };
     const paraCascada = lineas.map((l) => ({
@@ -183,6 +206,7 @@ export async function listarLineas(
         cumplidas: hechas,
         cumplidas_aprobadas: aprobadas,
         por_aprobar: hechas - aprobadas,
+        malas: malasLinea.get(l.id) ?? 0,
         pendientes: l.estado === 'anulada' ? 0 : Math.max(0, l.unidades - hechas),
         semaforo: semaforoEntrega(l.fecha_entrega, hoy),
       };

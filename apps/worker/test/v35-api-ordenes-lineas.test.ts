@@ -123,3 +123,46 @@ describe('orden de producción con varias líneas', () => {
     expect(generadas[0].codigo).toMatch(/^OP-\d{4}-[12]$/);
   });
 });
+
+describe('producido vs solicitado por línea (J8)', () => {
+  it('cada línea trae solicitado, producido, malas y pendiente; las malas se reparten y cuadran', async () => {
+    const prod = await nuevoProducto(a, { peso_kg: 1 });
+    await env.DB.prepare(
+      "UPDATE products SET familia3='gris', clase='cl20', version=version+1 WHERE id=?",
+    )
+      .bind(prod.id)
+      .run();
+    const l1 = linea(prod, { cliente: 'CLI-J8', unidades: 10, prioridad: 1 });
+    const l2 = linea(prod, { cliente: 'CLI-J8', unidades: 20, prioridad: 2 });
+    await crear([l1, l2]);
+    const colada = uuidv7();
+    const item = uuidv7();
+    const r = await api('/pours', {
+      token: a.supervisor.token,
+      body: {
+        id: colada,
+        client_created_at: new Date().toISOString(),
+        cuba: 'hierro_300',
+        familia: 'gris',
+        clase: 'cl20',
+        cargas: [{ tipo: 'material', clave: 'chatarra_hr', cantidad: 5000, unidad: 'kg' }],
+        renglones: [{ id: item, product_id: prod.id, buenas: 12, malas: 4 }],
+      },
+    });
+    expect(r.status).toBe(201);
+    await api(`/pours/${colada}/close`, { token: a.supervisor.token, body: {} });
+    await api(`/pours/${colada}/decisions`, {
+      token: a.coordinador.token,
+      body: { decisiones: [{ id: uuidv7(), item_id: item, tipo: 'aprobar', piezas: 9 }] },
+    });
+    const todas = await lista();
+    const x1 = todas.find((x) => x.id === l1.id);
+    const x2 = todas.find((x) => x.id === l2.id);
+    expect(x1).toMatchObject({ unidades: 10, cumplidas: 10, pendientes: 0 });
+    expect(x2).toMatchObject({ unidades: 20, cumplidas: 2, pendientes: 18 });
+    expect(x1.malas + x2.malas).toBe(4);
+    expect(x1.malas).toBe(1);
+    expect(x2.malas).toBe(3);
+    expect(x1.por_aprobar + x2.por_aprobar).toBe(3);
+  });
+});

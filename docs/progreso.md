@@ -417,3 +417,7 @@ J1 (código de producto no editable).
 - Se completaron columnas faltantes de backup/restauración/auditoría de 0020–0022 (pour_charges, pours.reabierta_at, customer_returns, catalog_items.clases).
 - Pruebas: worker ordenes-lineas 4, requerimiento 7, devoluciones, excel, seed, backup/restauración; web RequerimientoPage 2. Supuesto P63: una línea con código manual forma su propia orden; el estado nueva/activa sigue por línea.
 - Siguiente paso: J8 (producido vs solicitado), luego J10, cierre.
+
+### J8 (I2) · producido vs solicitado — hecho
+- `GET /req-lines` agrega `malas` por línea (malas del producto repartidas entre sus líneas vigentes en proporción a lo solicitado, resto a la mayor fracción; supuesto P62). Pantalla: Solicitado · Producido bueno · Malas · Pendiente · % cumplido · Por aprobar (aparte) por línea y totales por orden; Excel con las mismas columnas. Pruebas: worker (reparto y cuadre), web 3.
+- Siguiente paso: J10 (capturas, marca de agua, auditoría de impresiones), luego cierre.

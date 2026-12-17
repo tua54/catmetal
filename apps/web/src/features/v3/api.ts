@@ -67,6 +67,9 @@ export interface LineaReq {
   peso_kg?: number | null;
   peso_total_kg?: number;
   pendientes?: number;
+  /** v3.5 (I2): malas del producto repartidas entre sus líneas; lo aprobado aparte de lo por aprobar. */
+  malas?: number;
+  por_aprobar?: number;
   observacion?: string | null;
   prioridad: number;
   cliente: string;

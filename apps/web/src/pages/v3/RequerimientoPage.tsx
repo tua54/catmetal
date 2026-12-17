@@ -14,7 +14,7 @@ import { numeroDeTexto } from '../../lib/numero';
 import { crearApiLogistica } from '../../features/logistica/api';
 import { mensajeDeError } from '../../features/admin/errores';
 import { ConsolidadoDiario } from '../../features/requerimiento/ConsolidadoDiario';
-import { hojaOrdenes } from '../../features/requerimiento/exportar';
+import { hojaOrdenes, porcentajeCumplido } from '../../features/requerimiento/exportar';
 import { ImportarRequerimiento } from '../../features/requerimiento/ImportarRequerimiento';
 import { descargarXlsx } from '../../features/requerimiento/xlsx-escribir';
 import { apiV3, type ResultadoImpresion } from '../../features/v3/api';
@@ -262,7 +262,12 @@ export function RequerimientoPage() {
                   <th>Cliente</th>
                   <th>Producto</th>
                   <th>Etapas</th>
-                  <th>Cumplidas</th>
+                  <th>Solicitado</th>
+                  <th>Producido bueno</th>
+                  <th>Malas</th>
+                  <th>Pendiente</th>
+                  <th>% cumplido</th>
+                  <th>Por aprobar</th>
                   <th>Entrega</th>
                   <th>Semáforo</th>
                   <th>Estado</th>
@@ -271,9 +276,14 @@ export function RequerimientoPage() {
               <tbody>
                 {ordenes.flatMap((o) => [
                   <tr key={`orden-${o.codigo}`} className="bg-ink-100">
-                    <th colSpan={9} scope="colgroup" className="cifras">
+                    <th colSpan={14} scope="colgroup" className="cifras">
                       Orden {o.codigo} · {o.lineas[0]?.cliente} · {o.lineas.length}{' '}
-                      {o.lineas.length === 1 ? 'línea' : 'líneas'}
+                      {o.lineas.length === 1 ? 'línea' : 'líneas'} · Solicitado{' '}
+                      {formatearCantidad(o.lineas.reduce((a, l) => a + l.unidades, 0))} · Producido{' '}
+                      {formatearCantidad(
+                        o.lineas.reduce((a, l) => a + l.cumplidas - (l.por_aprobar ?? 0), 0),
+                      )}{' '}
+                      · Malas {formatearCantidad(o.lineas.reduce((a, l) => a + (l.malas ?? 0), 0))}
                     </th>
                   </tr>,
                   ...o.lineas.map((l) => (
@@ -293,9 +303,16 @@ export function RequerimientoPage() {
                               .map((e) => et(e))
                               .join(' → ')}
                       </td>
+                      <td className="cifras">{formatearCantidad(l.unidades)}</td>
                       <td className="cifras">
-                        {formatearCantidad(l.cumplidas)} / {formatearCantidad(l.unidades)}
+                        {formatearCantidad(l.cumplidas - (l.por_aprobar ?? 0))}
                       </td>
+                      <td className="cifras">{formatearCantidad(l.malas ?? 0)}</td>
+                      <td className="cifras">
+                        {formatearCantidad(l.pendientes ?? Math.max(0, l.unidades - l.cumplidas))}
+                      </td>
+                      <td className="cifras">{porcentajeCumplido(l).toLocaleString('es-CO')} %</td>
+                      <td className="cifras">{formatearCantidad(l.por_aprobar ?? 0)}</td>
                       <td className="cifras">{l.fecha_entrega}</td>
                       <td>{l.semaforo === undefined ? '' : et(l.semaforo)}</td>
                       <td>{et(l.estado)}</td>

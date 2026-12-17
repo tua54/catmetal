@@ -19,7 +19,10 @@ const linea = (id: string, orden: string, n: number, cliente: string, codigo: st
   producto_descripcion: `Descripción ${codigo}`,
   ruta: 'fundicion,mecanizado',
   unidades: 10,
-  cumplidas: 0,
+  cumplidas: 4,
+  por_aprobar: 1,
+  malas: 2,
+  pendientes: 6,
   fecha_entrega: '2099-01-01',
   estado: 'nueva',
   tipo: 'normal',
@@ -75,10 +78,18 @@ describe('Requerimiento por orden de producción (J7)', () => {
   it('agrupa las líneas por orden y muestra descripción y etapas', async () => {
     montar();
     expect(await screen.findByText(/Orden OP-0001 · Cliente A · 2 líneas/)).toBeTruthy();
-    expect(screen.getByText(/Orden OP-0002 · Cliente B · 1 línea$/)).toBeTruthy();
+    expect(screen.getByText(/Orden OP-0002 · Cliente B · 1 línea ·/)).toBeTruthy();
     expect(screen.getByText('OP-0001-2')).toBeTruthy();
     expect(screen.getAllByText(/Fundición → Mecanizado/).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/· Descripción P-1/).length).toBe(2);
+  });
+
+  it('muestra solicitado, producido bueno, malas, pendiente y % por línea, con totales por orden (J8)', async () => {
+    montar();
+    expect(
+      await screen.findByText(/Orden OP-0001 .* Solicitado 20 · Producido 6 · Malas 4/),
+    ).toBeTruthy();
+    expect(screen.getAllByText('30 %').length).toBe(3);
   });
 
   it('agrega una línea a una orden existente del cliente elegido', async () => {
