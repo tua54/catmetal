@@ -276,7 +276,7 @@ export function RequerimientoPage() {
               <tbody>
                 {ordenes.flatMap((o) => [
                   <tr key={`orden-${o.codigo}`} className="bg-ink-100">
-                    <th colSpan={14} scope="colgroup" className="cifras">
+                    <td colSpan={14} className="cifras font-bold">
                       Orden {o.codigo} · {o.lineas[0]?.cliente} · {o.lineas.length}{' '}
                       {o.lineas.length === 1 ? 'línea' : 'líneas'} · Solicitado{' '}
                       {formatearCantidad(o.lineas.reduce((a, l) => a + l.unidades, 0))} · Producido{' '}
@@ -284,7 +284,7 @@ export function RequerimientoPage() {
                         o.lineas.reduce((a, l) => a + l.cumplidas - (l.por_aprobar ?? 0), 0),
                       )}{' '}
                       · Malas {formatearCantidad(o.lineas.reduce((a, l) => a + (l.malas ?? 0), 0))}
-                    </th>
+                    </td>
                   </tr>,
                   ...o.lineas.map((l) => (
                     <tr key={l.id}>

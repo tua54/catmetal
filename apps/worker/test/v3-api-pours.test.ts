@@ -256,6 +256,29 @@ describe('cierre y decisiones del coordinador', () => {
     ).rejects.toThrow();
   });
 
+  it('v3.5 (J2): aprobar, reproceso, rechazo y recuperar en llamadas separadas deja la recuperación aplicada', async () => {
+    const { id, renglon } = await coladaCerrada(20);
+    await api(`/pours/${id}/close`, { token: a.supervisor.token, body: {} });
+    const una = async (tipo: string, piezas: number, motivo?: string) =>
+      decidir(id, [
+        { id: uuidv7(), item_id: renglon, tipo, piezas, ...(motivo ? { motivo } : {}) },
+      ]);
+    expect((await una('aprobar', 10)).status).toBe(200);
+    expect((await una('reproceso', 6, 'rebabas')).status).toBe(200);
+    expect((await una('rechazo', 4, 'poros')).status).toBe(200);
+    const r = await una('recuperar', 6);
+    expect(r.status).toBe(200);
+    const filas = (await r.json<{ renglones: Record<string, number>[] }>()).renglones[0];
+    expect(filas).toMatchObject({ en_reproceso: 0, aprobadas: 16, rechazadas: 4 });
+    const lista = await (
+      await api('/pours?aprobacion=aprobada', { token: a.coordinador.token })
+    ).json<{ id: string; renglones: Record<string, number>[] }[]>();
+    expect(lista.find((x) => x.id === id)?.renglones[0]).toMatchObject({
+      en_reproceso: 0,
+      aprobadas: 16,
+    });
+  });
+
   it('no se decide más de lo pendiente', async () => {
     const { id, renglon } = await coladaCerrada(5);
     await api(`/pours/${id}/close`, { token: a.supervisor.token, body: {} });

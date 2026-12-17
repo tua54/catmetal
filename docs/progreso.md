@@ -426,3 +426,6 @@ J1 (código de producto no editable).
 - `POST /usage-events` (cualquier rol; idempotente por id; fila `uso_pantalla` en `audit_log` con usuario, pantalla, detalle y hora del dispositivo). Web: la tecla Imprimir Pantalla (`keyup`), `beforeprint` y toda descarga (`descargarXlsx`, `guardarArchivo`: PDF/CSV) se registran; cola en localStorage que se envía al volver la conexión. Marca de agua discreta (usuario + fecha y hora) en informes, indicadores, órdenes de compra, devoluciones y requerimiento. Límite técnico documentado: una app web no detecta pantallazos del sistema operativo (recortes, botones de tablet, fotos con celular).
 - Guardianes: matriz +3 filas, CSRF 42→43, lista de cuerpos JSON. Pruebas: worker 2, web 4.
 - Siguiente paso: cierre (manual, E2E de 3 perfiles + axe, informe, tag).
+
+### Cierre v3.5
+- E2E (Chromium, un worker) y axe de los tres perfiles verdes; manual actualizado; `docs/INFORME-V3.5.md` escrito. Siguiente paso: nada pendiente salvo el CI y el humano (ver informe).

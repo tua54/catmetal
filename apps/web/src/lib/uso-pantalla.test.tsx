@@ -70,7 +70,7 @@ describe('marca de agua', () => {
       '/coordinador/devoluciones',
     ]) {
       const { unmount } = ver(ruta);
-      expect(screen.getByTestId('marca-de-agua').textContent).toContain('Ana Pérez');
+      expect(screen.getByTestId('marca-de-agua').getAttribute('data-usuario')).toBe('Ana Pérez');
       unmount();
     }
   });

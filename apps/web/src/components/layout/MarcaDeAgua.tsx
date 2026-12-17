@@ -28,20 +28,20 @@ export function MarcaDeAgua() {
   if (nombre === null || !PANTALLAS_CON_MARCA.test(pathname)) {
     return null;
   }
+  // Mosaico SVG de fondo (no es texto de la página: no entra en la revisión de contraste ni la leen
+  // los lectores de pantalla) con el usuario y la hora en diagonal, muy tenue.
+  const texto = `${nombre} · ${hora}`
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;');
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="360" height="200"><text x="20" y="120" transform="rotate(-20 180 100)" font-family="sans-serif" font-size="15" font-weight="600" fill="#0f172a" fill-opacity="0.07">${texto}</text></svg>`;
   return (
     <div
       aria-hidden="true"
       data-testid="marca-de-agua"
-      className="pointer-events-none fixed inset-0 z-40 grid grid-cols-2 content-around gap-y-24 overflow-hidden select-none sm:grid-cols-3"
-    >
-      {Array.from({ length: 12 }, (_, i) => (
-        <span
-          key={i}
-          className="-rotate-20 text-center text-sm font-semibold whitespace-nowrap text-ink-950 opacity-[0.07]"
-        >
-          {nombre} · {hora}
-        </span>
-      ))}
-    </div>
+      data-usuario={nombre}
+      className="pointer-events-none fixed inset-0 z-40 select-none"
+      style={{ backgroundImage: `url("data:image/svg+xml,${encodeURIComponent(svg)}")` }}
+    />
   );
 }

@@ -104,8 +104,10 @@ test.describe('v3: la colada y el requerimiento', () => {
       coord.page.getByRole('heading', { name: 'Coladas por aprobar', level: 1 }),
     ).toBeVisible();
     await analizar(coord.page, 'Coordinador · Coladas por aprobar');
+    // v3.5 (J2): cada decisión se confirma en un formulario (piezas, y motivo si aplica).
     await coord.page.getByRole('button', { name: 'Aprobar buenas' }).first().click();
-    await expect(coord.page.getByText('Decisión guardada')).toBeVisible();
+    await coord.page.getByRole('button', { name: 'Confirmar' }).click();
+    await expect(coord.page.getByText('Piezas aprobadas').first()).toBeVisible();
 
     const lineas = await llamarApiOk<Linea[]>(request, coordinador, 'GET', '/req-lines');
     const linea = lineas.find((l) => l.id === lineaId)!;

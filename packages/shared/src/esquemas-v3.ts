@@ -354,7 +354,5 @@ export const eventoUsoSchema = z.object({
   pantalla: textoCorto(160),
   detalle: z.string().trim().max(200).optional(),
   /** Hora en el dispositivo; sirve para los eventos que se encolaron sin conexión. */
-  ocurrido_at: z
-    .string()
-    .regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/),
+  ocurrido_at: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/),
 });
