@@ -390,3 +390,12 @@ Base: v3.3. Misión: `docs/referencia/v3/PROMPT-V3.4.md` (H5–H10). Restricció
 
 ## Siguiente paso (v3.4)
 v3.4 terminada (ver `docs/INFORME-V3.4.md`). Equipo humano: CI completo, en especial `v3-colada` y `v2-recepcion-compras` (asignaciones), más una corrida con `E2E_ETAPAS_COMPLETAS=true`; después push y PR.
+
+## Sesión v3.5
+
+Base: v3.4. Misión: `docs/referencia/v3/PROMPT-V3.5.md` (I1–I10; I10 aplazado). Restricción: una cosa a la vez, workers=1, sin suites completas.
+
+- J0 hecho: misión en CLAUDE.md y `.claude/sesion.json` (v3.5). J0b: no hay resultado de CI nuevo en `docs/evidencia/`; `v3-colada` y `v2-recepcion-compras` siguen pendientes del CI.
+
+## Siguiente paso (v3.5)
+J1 (código de producto no editable).
