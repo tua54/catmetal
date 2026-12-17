@@ -95,7 +95,7 @@ export function ColadaNuevaPage() {
     const faltas: string[] = [];
     if (cuba === '' || familia === '' || clase === '') faltas.push('Elija cuba, familia y clase.');
     // v3.4 (H9): la colada se puede guardar solo con la carga; las piezas se registran al desmoldar.
-    const cargas = cargasDeValores(carga, items, familia);
+    const cargas = cargasDeValores(carga, items, familia, clase);
     if (!cargas.some((c) => c.tipo === 'material'))
       faltas.push('Indique los kilogramos de al menos un material.');
     faltas.push(...erroresDeCarga(carga));
@@ -160,7 +160,13 @@ export function ColadaNuevaPage() {
           Con sinterización
         </label>
       </Tarjeta>
-      <SeccionCarga catalogo={items} familia={familia} valores={carga} onCambio={setCarga} />
+      <SeccionCarga
+        catalogo={items}
+        familia={familia}
+        clase={clase}
+        valores={carga}
+        onCambio={setCarga}
+      />
       <TablaProduccion
         pendientes={pend.data ?? []}
         familia={familia}

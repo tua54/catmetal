@@ -293,6 +293,13 @@ export const catalogoItemSchema = z.object({
   unidad: z.enum(['kg', 'und']).optional(),
   valor: z.number().positive().max(100).optional(),
   activo: z.boolean().default(true),
+  /**
+   * v3.5 (I7): clases de la familia a las que aplica un material o consumible (`null` = todas).
+   * Si se omite, no cambia lo que ya tiene.
+   */
+  clases: z.array(textoCorto(60)).max(40).nullable().optional(),
+  /** v3.5 (I7): posición en la carga de la colada (menor = primero). */
+  orden: z.number().int().min(0).max(10_000).optional(),
 });
 export const costoProduccionSchema = z.object({
   id: uuidV7Schema,

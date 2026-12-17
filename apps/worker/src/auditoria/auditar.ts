@@ -465,6 +465,7 @@ export const COLUMNAS_AUDITABLES = {
     'valor',
     'orden',
     'activo',
+    'clases',
     'created_at',
     'updated_at',
   ],

@@ -18,15 +18,24 @@ export interface ItemCatalogo {
   valor: number | null;
   orden: number;
   activo: number;
+  /** v3.5 (I7): clases a las que aplica (null = todas las de la familia). */
+  clases: string[] | null;
 }
+
+type FilaCatalogo = Omit<ItemCatalogo, 'clases'> & { clases: string | null };
+
+const deFila = (f: FilaCatalogo): ItemCatalogo => ({
+  ...f,
+  clases: f.clases === null ? null : (JSON.parse(f.clases) as string[]),
+});
 
 export async function listarCatalogos(db: D1Database): Promise<ItemCatalogo[]> {
   const { results } = await db
     .prepare(
-      'SELECT id, tipo, clave, nombre, familia, unidad, valor, orden, activo FROM catalog_items ORDER BY tipo, familia, orden, nombre',
+      'SELECT id, tipo, clave, nombre, familia, unidad, valor, orden, activo, clases FROM catalog_items ORDER BY tipo, familia, orden, nombre',
     )
-    .all<ItemCatalogo>();
-  return results;
+    .all<FilaCatalogo>();
+  return results.map(deFila);
 }
 
 /** Crea o actualiza un elemento de catálogo (clave única por tipo y familia). */
@@ -40,17 +49,40 @@ export async function guardarItemCatalogo(
     unidad?: string | undefined;
     valor?: number | undefined;
     activo: boolean;
+    clases?: string[] | null | undefined;
+    orden?: number | undefined;
   },
 ): Promise<PlanDeEscritura<ItemCatalogo>> {
   if (!tienePermiso(ctx.actor.rol, 'admin.gestionar')) {
     throw new ErrorApi('PERMISO_DENEGADO');
   }
-  const previo = await ctx.db
+  if (e.clases != null) {
+    // Las clases solo tienen sentido en materiales y consumibles, y deben ser de la familia.
+    if ((e.tipo !== 'material' && e.tipo !== 'consumible') || e.familia === undefined) {
+      throw new ErrorApi('VALIDACION', {
+        campo: 'clases',
+        mensaje: 'Las clases aplican a materiales y consumibles de una familia.',
+      });
+    }
+    for (const clase of e.clases) {
+      const ok = await ctx.db
+        .prepare(
+          "SELECT 1 AS x FROM catalog_items WHERE tipo = 'clase' AND clave = ? AND familia = ?",
+        )
+        .bind(clase, e.familia)
+        .first();
+      if (ok === null) {
+        throw new ErrorApi('CLASE_NO_ES_DE_FAMILIA');
+      }
+    }
+  }
+  const filaPrevia = await ctx.db
     .prepare(
-      "SELECT id, tipo, clave, nombre, familia, unidad, valor, orden, activo FROM catalog_items WHERE tipo = ? AND clave = ? AND ifnull(familia, '') = ?",
+      "SELECT id, tipo, clave, nombre, familia, unidad, valor, orden, activo, clases FROM catalog_items WHERE tipo = ? AND clave = ? AND ifnull(familia, '') = ?",
     )
     .bind(e.tipo, e.clave, e.familia ?? '')
-    .first<ItemCatalogo>();
+    .first<FilaCatalogo>();
+  const previo = filaPrevia === null ? null : deFila(filaPrevia);
   const id = previo?.id ?? crypto.randomUUID();
   const nuevo: ItemCatalogo = {
     id,
@@ -60,15 +92,17 @@ export async function guardarItemCatalogo(
     familia: e.familia ?? null,
     unidad: e.unidad ?? null,
     valor: e.valor ?? null,
-    orden: previo?.orden ?? 100,
+    orden: e.orden ?? previo?.orden ?? 100,
     activo: e.activo ? 1 : 0,
+    clases: e.clases === undefined ? (previo?.clases ?? null) : e.clases,
   };
+  const clasesJson = nuevo.clases === null ? null : JSON.stringify(nuevo.clases);
   const sentencia =
     previo === null
       ? ctx.db
           .prepare(
-            `INSERT INTO catalog_items (id, tipo, clave, nombre, familia, unidad, valor, orden, activo, created_at, updated_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            `INSERT INTO catalog_items (id, tipo, clave, nombre, familia, unidad, valor, orden, activo, clases, created_at, updated_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           )
           .bind(
             id,
@@ -80,14 +114,24 @@ export async function guardarItemCatalogo(
             nuevo.valor,
             nuevo.orden,
             nuevo.activo,
+            clasesJson,
             ctx.ahora,
             ctx.ahora,
           )
       : ctx.db
           .prepare(
-            'UPDATE catalog_items SET nombre = ?, unidad = ?, valor = ?, activo = ?, updated_at = ? WHERE id = ?',
+            'UPDATE catalog_items SET nombre = ?, unidad = ?, valor = ?, activo = ?, orden = ?, clases = ?, updated_at = ? WHERE id = ?',
           )
-          .bind(nuevo.nombre, nuevo.unidad, nuevo.valor, nuevo.activo, ctx.ahora, id);
+          .bind(
+            nuevo.nombre,
+            nuevo.unidad,
+            nuevo.valor,
+            nuevo.activo,
+            nuevo.orden,
+            clasesJson,
+            ctx.ahora,
+            id,
+          );
   return {
     sentencias: [
       sentencia,
@@ -97,8 +141,14 @@ export async function guardarItemCatalogo(
         accion: previo === null ? 'catalogo.crear' : 'catalogo.editar',
         actor_id: ctx.actor.id,
         device_id: ctx.deviceId,
-        antes: previo === null ? null : { ...previo },
-        despues: { ...nuevo, created_at: ctx.ahora, updated_at: ctx.ahora },
+        // La auditoría guarda valores simples: las clases van separadas por coma («todas» = null).
+        antes: previo === null ? null : { ...previo, clases: previo.clases?.join(',') ?? null },
+        despues: {
+          ...nuevo,
+          clases: nuevo.clases?.join(',') ?? null,
+          created_at: ctx.ahora,
+          updated_at: ctx.ahora,
+        },
         server_at: ctx.ahora,
         alerta_reloj: ctx.alertaReloj,
       }),

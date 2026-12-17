@@ -97,6 +97,58 @@ export function ConfiguracionPage() {
   // Costo nuevo.
   const [c, setC] = useState({ clase: '', costo: '', desde: diaBogota(new Date().toISOString()) });
 
+  // v3.5 (I7): a qué clases aplica cada material o consumible, en qué orden y en qué otras familias.
+  const clasesDeFamilia = deFamilia('clase').filter((c) => c.activo === 1);
+  const cambiarClase = (i: ItemCatalogo, clase: string, marcada: boolean) => {
+    const actuales = new Set(i.clases ?? clasesDeFamilia.map((c) => c.clave));
+    if (marcada) actuales.add(clase);
+    else actuales.delete(clase);
+    const todas = clasesDeFamilia.every((c) => actuales.has(c.clave));
+    // Ninguna marcada no tiene sentido: se deja la última (para ocultarlo, se desactiva).
+    if (actuales.size === 0) return;
+    guardar.mutate({
+      tipo: i.tipo,
+      clave: i.clave,
+      nombre: i.nombre,
+      ...(i.familia === null ? {} : { familia: i.familia }),
+      ...(i.unidad === null ? {} : { unidad: i.unidad }),
+      activo: i.activo === 1,
+      clases: todas ? null : [...actuales],
+    });
+  };
+  const mover = async (tipo: 'material' | 'consumible', i: ItemCatalogo, delta: -1 | 1) => {
+    const lista = deFamilia(tipo);
+    const pos = lista.findIndex((x) => x.id === i.id);
+    const otro = pos + delta;
+    if (pos < 0 || otro < 0 || otro >= lista.length) return;
+    const nueva = [...lista];
+    [nueva[pos], nueva[otro]] = [nueva[otro]!, nueva[pos]!];
+    // Se renumera toda la lista (de 10 en 10) para que no queden empates.
+    for (const [k, x] of nueva.entries()) {
+      if ((x.orden ?? 0) === (k + 1) * 10) continue;
+      await apiV3.guardarCatalogo({
+        tipo: x.tipo,
+        clave: x.clave,
+        nombre: x.nombre,
+        ...(x.familia === null ? {} : { familia: x.familia }),
+        ...(x.unidad === null ? {} : { unidad: x.unidad }),
+        activo: x.activo === 1,
+        orden: (k + 1) * 10,
+      });
+    }
+    exito('Orden guardado');
+  };
+  const aplicarEnOtraFamilia = (i: ItemCatalogo, otra: string) => {
+    guardar.mutate({
+      tipo: i.tipo,
+      clave: i.clave,
+      nombre: i.nombre,
+      familia: otra,
+      ...(i.unidad === null ? {} : { unidad: i.unidad }),
+      activo: true,
+    });
+  };
+
   const tabla = (tipo: 'material' | 'consumible', titulo: string) => (
     <table className="w-full text-left text-base">
       <caption className="sr-only">{titulo}</caption>
@@ -104,16 +156,80 @@ export function ConfiguracionPage() {
         <tr>
           <th scope="col">{titulo}</th>
           <th scope="col">Unidad</th>
+          <th scope="col">Aplica a las clases</th>
           <th scope="col">Estado</th>
+          <th scope="col">Orden</th>
           <th scope="col">Acción</th>
         </tr>
       </thead>
       <tbody>
-        {deFamilia(tipo).map((i) => (
+        {deFamilia(tipo).map((i, pos, lista) => (
           <tr key={i.id}>
             <td>{i.nombre}</td>
             <td>{i.unidad}</td>
+            <td>
+              <span className="flex flex-wrap gap-x-4 gap-y-1">
+                {clasesDeFamilia.map((c) => (
+                  <label key={c.clave} className="flex items-center gap-1">
+                    <input
+                      type="checkbox"
+                      className="size-5"
+                      aria-label={`${i.nombre} aplica a ${c.nombre}`}
+                      checked={i.clases == null || i.clases.includes(c.clave)}
+                      onChange={(e) => {
+                        cambiarClase(i, c.clave, e.target.checked);
+                      }}
+                    />
+                    {c.nombre}
+                  </label>
+                ))}
+              </span>
+              <label className="mt-1 flex items-center gap-2 text-sm text-ink-700">
+                También en
+                <select
+                  aria-label={`Agregar ${i.nombre} a otra familia`}
+                  className="rounded border border-ink-300 p-1"
+                  value=""
+                  onChange={(e) => {
+                    if (e.target.value !== '') aplicarEnOtraFamilia(i, e.target.value);
+                  }}
+                >
+                  <option value="">Elija una familia…</option>
+                  {FAMILIAS.filter(
+                    (f) =>
+                      f !== familia &&
+                      !items.some(
+                        (x) => x.tipo === i.tipo && x.clave === i.clave && x.familia === f,
+                      ),
+                  ).map((f) => (
+                    <option key={f} value={f}>
+                      {et(f)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </td>
             <td>{i.activo === 1 ? 'Activo' : 'Inactivo'}</td>
+            <td>
+              <span className="flex gap-1">
+                <Boton
+                  variante="secundario"
+                  aria-label={`Subir ${i.nombre}`}
+                  disabled={pos === 0}
+                  onClick={() => void mover(tipo, i, -1)}
+                >
+                  ↑
+                </Boton>
+                <Boton
+                  variante="secundario"
+                  aria-label={`Bajar ${i.nombre}`}
+                  disabled={pos === lista.length - 1}
+                  onClick={() => void mover(tipo, i, 1)}
+                >
+                  ↓
+                </Boton>
+              </span>
+            </td>
             <td>
               <Boton
                 variante="secundario"

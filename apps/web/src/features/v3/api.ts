@@ -13,6 +13,8 @@ export interface ItemCatalogo {
   valor?: number | null;
   activo: number;
   orden?: number;
+  /** v3.5 (I7): clases de la familia a las que aplica un material o consumible (null = todas). */
+  clases?: string[] | null;
 }
 export interface CostoKg {
   id: string;
@@ -322,6 +324,8 @@ export function crearApiV3(api: ClienteApi = clienteApi) {
       unidad?: string;
       valor?: number;
       activo: boolean;
+      clases?: string[] | null;
+      orden?: number;
     }) => enviar<ItemCatalogo>('/catalogs', item),
     costos: () => get<CostoKg[]>('/costs'),
     crearCosto: (c: Omit<CostoKg, 'id'>) => enviar('/costs', { id: uuidv7(), ...c }),

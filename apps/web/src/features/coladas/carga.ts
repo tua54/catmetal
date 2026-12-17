@@ -18,16 +18,21 @@ export interface CargaEnviada {
   unidad: 'kg' | 'und' | 'g' | 'l' | 'ml' | 'm';
 }
 
-/** Elementos activos del catálogo de una familia, en el orden del catálogo y sin claves repetidas. */
+/**
+ * Elementos activos del catálogo de una familia, en el orden del catálogo y sin claves repetidas.
+ * v3.5 (I7): si se indica la clase, solo los que aplican a ella (`clases` nulo = todas las clases).
+ */
 export function materialesDeFamilia(
   catalogo: ItemCatalogo[],
   tipo: 'material' | 'consumible',
   familia: string,
+  clase = '',
 ): ItemCatalogo[] {
   if (familia === '') return [];
   const vistos = new Set<string>();
   return catalogo
     .filter((i) => i.tipo === tipo && i.familia === familia && i.activo === 1)
+    .filter((i) => clase === '' || i.clases == null || i.clases.includes(clase))
     .sort((a, b) => (a.orden ?? 0) - (b.orden ?? 0))
     .filter((i) => (vistos.has(i.clave) ? false : (vistos.add(i.clave), true)));
 }
@@ -42,13 +47,14 @@ export function cargasDeValores(
   v: ValoresCarga,
   catalogo: ItemCatalogo[],
   familia: string,
+  clase = '',
 ): CargaEnviada[] {
   const salida: CargaEnviada[] = [];
-  for (const m of materialesDeFamilia(catalogo, 'material', familia)) {
+  for (const m of materialesDeFamilia(catalogo, 'material', familia, clase)) {
     const n = numeroDeTexto(v.material[m.clave] ?? '', 'kg');
     if (n > 0) salida.push({ tipo: 'material', clave: m.clave, cantidad: n, unidad: 'kg' });
   }
-  for (const c of materialesDeFamilia(catalogo, 'consumible', familia)) {
+  for (const c of materialesDeFamilia(catalogo, 'consumible', familia, clase)) {
     const n = numeroDeTexto(v.consumible[c.clave] ?? '', 'entero');
     if (n > 0) salida.push({ tipo: 'consumible', clave: c.clave, cantidad: n, unidad: 'und' });
   }

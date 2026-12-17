@@ -7,6 +7,8 @@ const fmt = new Intl.NumberFormat('es-CO', { maximumFractionDigits: 3 });
 interface Props {
   catalogo: ItemCatalogo[];
   familia: string;
+  /** v3.5 (I7): solo los materiales y consumibles que aplican a esta clase (vacío = los de la familia). */
+  clase?: string;
   valores: ValoresCarga;
   onCambio: (v: ValoresCarga) => void;
 }
@@ -15,9 +17,9 @@ interface Props {
  * Carga de una colada (v3.2, H1): una fila fija por material de la familia, con su campo de kg al
  * frente; consumibles en unidades y un renglón «Adicional (si aplica)». Sin listas desplegables.
  */
-export function SeccionCarga({ catalogo, familia, valores, onCambio }: Props) {
-  const materiales = materialesDeFamilia(catalogo, 'material', familia);
-  const consumibles = materialesDeFamilia(catalogo, 'consumible', familia);
+export function SeccionCarga({ catalogo, familia, clase = '', valores, onCambio }: Props) {
+  const materiales = materialesDeFamilia(catalogo, 'material', familia, clase);
+  const consumibles = materialesDeFamilia(catalogo, 'consumible', familia, clase);
   const adicional = valores.adicional ?? { nombre: '', cantidad: '', unidad: 'kg' };
   if (familia === '') {
     return (
