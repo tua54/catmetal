@@ -69,7 +69,8 @@ describe('la lista de rutas que cambian estado', () => {
     expect(ESCRITURAS.map((f) => `${f.metodo} ${f.ruta}`).sort()).toEqual(registradas);
     // v3.4 (H7): +1 por POST /pours/:id/reopen.
     // v3.5 (J3): +1 por POST /returns/group.
-    expect(ESCRITURAS.length).toBe(42);
+    // v3.5 (J10): +1 por POST /usage-events.
+    expect(ESCRITURAS.length).toBe(43);
   });
 });
 

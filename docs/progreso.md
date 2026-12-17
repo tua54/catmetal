@@ -421,3 +421,8 @@ J1 (código de producto no editable).
 ### J8 (I2) · producido vs solicitado — hecho
 - `GET /req-lines` agrega `malas` por línea (malas del producto repartidas entre sus líneas vigentes en proporción a lo solicitado, resto a la mayor fracción; supuesto P62). Pantalla: Solicitado · Producido bueno · Malas · Pendiente · % cumplido · Por aprobar (aparte) por línea y totales por orden; Excel con las mismas columnas. Pruebas: worker (reparto y cuadre), web 3.
 - Siguiente paso: J10 (capturas, marca de agua, auditoría de impresiones), luego cierre.
+
+### J10 (I9) · capturas, marca de agua y auditoría de impresiones — hecho
+- `POST /usage-events` (cualquier rol; idempotente por id; fila `uso_pantalla` en `audit_log` con usuario, pantalla, detalle y hora del dispositivo). Web: la tecla Imprimir Pantalla (`keyup`), `beforeprint` y toda descarga (`descargarXlsx`, `guardarArchivo`: PDF/CSV) se registran; cola en localStorage que se envía al volver la conexión. Marca de agua discreta (usuario + fecha y hora) en informes, indicadores, órdenes de compra, devoluciones y requerimiento. Límite técnico documentado: una app web no detecta pantallazos del sistema operativo (recortes, botones de tablet, fotos con celular).
+- Guardianes: matriz +3 filas, CSRF 42→43, lista de cuerpos JSON. Pruebas: worker 2, web 4.
+- Siguiente paso: cierre (manual, E2E de 3 perfiles + axe, informe, tag).

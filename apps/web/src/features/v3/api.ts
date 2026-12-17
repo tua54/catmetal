@@ -322,6 +322,8 @@ export function crearApiV3(api: ClienteApi = clienteApi) {
       get<{ id: string; codigo: string; descripcion: string }[]>('/product-classes/missing'),
     clasificar: (id: string, familia: string, clase: string) =>
       enviar(`/product-classes/${id}`, { familia, clase }, 'PUT'),
+    /** v3.5 (J10, I9): Imprimir Pantalla, impresión o descarga (idempotente por id). */
+    registrarUso: (evento: unknown) => enviar('/usage-events', evento),
     catalogos: () => get<ItemCatalogo[]>('/catalogs'),
     /** v3.4 (H6): Configuración del administrador. */
     guardarCatalogo: (item: {

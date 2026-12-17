@@ -7,6 +7,7 @@
 
 import { esCodigoError, type CodigoError } from '@catmetal/shared';
 import { BASE_API, ErrorApi, ErrorRed, sesion } from '../../auth';
+import { registrarUso } from '../../lib/uso-pantalla';
 import { avisarSiDesactualizado, cabeceraVersionCliente } from '../../auth/cliente-api';
 
 /** Lo que necesita la descarga de la sesión (la real en la app; reemplazable en pruebas). */
@@ -105,6 +106,7 @@ export async function descargarAutenticado(
  * (con un margen: algunos navegadores leen el blob de forma asíncrona tras el clic).
  */
 export function guardarArchivo(blob: Blob, nombre: string): void {
+  registrarUso('descarga', nombre);
   const url = URL.createObjectURL(blob);
   const enlace = document.createElement('a');
   enlace.href = url;

@@ -1529,6 +1529,13 @@ export const FILAS: readonly FilaDeRuta[] = [
   ),
   ...filasV3(
     'POST',
+    '/usage-events',
+    'V3.5 uso de pantalla: cualquier rol registra su Imprimir Pantalla, impresión o descarga',
+    [400, 400, 400],
+    {},
+  ),
+  ...filasV3(
+    'POST',
     '/returns/:id/cancel',
     'V3 devoluciones: las anula el coordinador',
     [403, 400, 403],

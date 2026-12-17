@@ -346,3 +346,15 @@ export const importarRequerimientoSchema = z.object({
   confirmar: z.boolean(),
 });
 export const consolidadoDiarioQuerySchema = z.object({ fecha: diaSchema.optional() });
+
+/** v3.5 (J10, I9): evento de uso de pantalla (Imprimir Pantalla, impresión, descarga). Idempotente por id. */
+export const eventoUsoSchema = z.object({
+  id: uuidV7Schema,
+  tipo: z.enum(['captura_pantalla', 'impresion', 'descarga']),
+  pantalla: textoCorto(160),
+  detalle: z.string().trim().max(200).optional(),
+  /** Hora en el dispositivo; sirve para los eventos que se encolaron sin conexión. */
+  ocurrido_at: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/),
+});

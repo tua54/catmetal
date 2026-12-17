@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { Outlet, useMatches, useNavigate } from 'react-router';
 import { useEncabezado } from '../../app/encabezado';
 import { useFocoAlNavegar, useTituloDocumento } from '../../app/navegacion-accesible';
@@ -10,6 +10,8 @@ import { BarraSuperior } from '../ui/BarraSuperior';
 import { PildoraConexion, type EstadoConexion } from '../ui/PildoraConexion';
 import { AvisosSesion } from './AvisosSesion';
 import { MenuUsuario } from './MenuUsuario';
+import { registrarUso, vaciarUsoPendiente } from '../../lib/uso-pantalla';
+import { MarcaDeAgua } from './MarcaDeAgua';
 import { PantallaBloqueo } from './PantallaBloqueo';
 
 /** Datos opcionales que cada ruta puede declarar en `handle` para la barra superior. */
@@ -63,6 +65,32 @@ export function AppLayout() {
   const refPrincipal = useRef<HTMLElement>(null);
   useTituloDocumento(handle?.titulo ? `${titulo} — ${subtitulo}` : null);
   useFocoAlNavegar(refPrincipal);
+  // v3.5 (J10, I9): la tecla Imprimir Pantalla y cada impresión quedan en la auditoría.
+  useEffect(() => {
+    if (!hayUsuario) {
+      return undefined;
+    }
+    const alTecla = (e: KeyboardEvent) => {
+      if (e.key === 'PrintScreen') {
+        registrarUso('captura_pantalla');
+      }
+    };
+    const alImprimir = () => {
+      registrarUso('impresion');
+    };
+    const alVolver = () => {
+      void vaciarUsoPendiente();
+    };
+    window.addEventListener('keyup', alTecla);
+    window.addEventListener('beforeprint', alImprimir);
+    window.addEventListener('online', alVolver);
+    void vaciarUsoPendiente();
+    return () => {
+      window.removeEventListener('keyup', alTecla);
+      window.removeEventListener('beforeprint', alImprimir);
+      window.removeEventListener('online', alVolver);
+    };
+  }, [hayUsuario]);
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -92,6 +120,8 @@ export function AppLayout() {
           <Outlet />
         </div>
       </main>
+
+      <MarcaDeAgua />
 
       {/* Bloqueo por inactividad (ADR 0017 §1): tapa todo y deja el resto inerte. */}
       <PantallaBloqueo />

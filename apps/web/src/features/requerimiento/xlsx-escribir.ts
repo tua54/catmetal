@@ -3,6 +3,7 @@
 // para que Excel no las evalúe como fórmulas (como en la exportación CSV de la v1).
 
 import { strToU8, zipSync } from 'fflate';
+import { registrarUso } from '../../lib/uso-pantalla';
 
 export type CeldaEscribible = string | number | null;
 export interface HojaXlsx {
@@ -89,6 +90,7 @@ export function crearXlsx(hojas: readonly HojaXlsx[]): Uint8Array {
 
 /** Descarga un libro en el navegador. */
 export function descargarXlsx(nombre: string, hojas: readonly HojaXlsx[]): void {
+  registrarUso('descarga', nombre);
   const bytes = crearXlsx(hojas);
   const copia = new Uint8Array(bytes);
   const url = URL.createObjectURL(

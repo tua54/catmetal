@@ -995,3 +995,46 @@ export function auditoriaDeImpresionDeRequerimiento(
     porMarca('req_lines', { lote_id: opciones.loteId }, opciones.marca),
   );
 }
+
+/**
+ * v3.5 (J10, I9): registra un uso de pantalla (tecla Imprimir Pantalla, impresión o descarga) en la
+ * auditoría. Es un evento del usuario, no un cambio de datos: va por `entidad = 'uso_pantalla'` con
+ * el id del evento (idempotente: un reintento no duplica la fila).
+ */
+export function sentenciaAuditoriaDeUso(
+  db: D1Database,
+  e: {
+    id: string;
+    tipo: 'captura_pantalla' | 'impresion' | 'descarga';
+    pantalla: string;
+    detalle: string | null;
+    ocurrido_at: string;
+    actor_id: string;
+    device_id: string | null;
+    server_at: string;
+    alerta_reloj: boolean;
+  },
+): D1PreparedStatement {
+  return db
+    .prepare(
+      `INSERT INTO audit_log (${COLUMNAS_INSERT})
+       SELECT ?, 'uso_pantalla', ?, ?, NULL, ?, ?, NULL, json_object('pantalla', ?, 'detalle', ?, 'ocurrido_at', ?), ?, ?, ?, ?, ?
+       WHERE NOT EXISTS (SELECT 1 FROM audit_log WHERE id = ?)`,
+    )
+    .bind(
+      e.id,
+      e.actor_id,
+      `uso.${e.tipo}`,
+      e.actor_id,
+      e.device_id,
+      e.pantalla,
+      e.detalle,
+      e.ocurrido_at,
+      e.ocurrido_at,
+      e.server_at,
+      e.alerta_reloj ? 1 : 0,
+      e.server_at,
+      e.server_at,
+      e.id,
+    );
+}

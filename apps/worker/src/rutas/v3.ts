@@ -11,6 +11,7 @@ import {
   crearDevolucionGrupoSchema,
   crearDevolucionSchema,
   crearLineasSchema,
+  eventoUsoSchema,
   consolidadoDiarioQuerySchema,
   MAX_EVIDENCIA_BYTES,
   uuidV7Schema,
@@ -65,6 +66,7 @@ import {
   imprimirLineas,
   listarLineas,
 } from '../dominio/requerimiento';
+import { sentenciaAuditoriaDeUso } from '../auditoria/auditar';
 import { autenticar, requierePermiso } from '../middleware/autenticar';
 import type { AppEnv } from '../tipos';
 import { validar } from '../validacion';
@@ -97,6 +99,7 @@ export function crearRutasV3(): Hono<AppEnv> {
   for (const ruta of [
     '/consolidated',
     '/pour-products',
+    '/usage-events',
     '/inventory',
     '/po-assignments',
     '/catalogs',
@@ -179,6 +182,23 @@ export function crearRutasV3(): Hono<AppEnv> {
       return c.json(await imprimirLineas(ctx, cuerpo.formato, cuerpo.copia_de_lote));
     },
   );
+
+  // v3.5 (J10, I9): cualquier usuario autenticado registra su Imprimir Pantalla, impresión o descarga.
+  r.post('/usage-events', validar('json', eventoUsoSchema), async (c) => {
+    const ctx = contextoDesdeHono(c);
+    const e = c.req.valid('json');
+    await ctx.db.batch([
+      sentenciaAuditoriaDeUso(ctx.db, {
+        ...e,
+        detalle: e.detalle ?? null,
+        actor_id: ctx.actor.id,
+        device_id: ctx.deviceId,
+        server_at: ctx.ahora,
+        alerta_reloj: ctx.alertaReloj,
+      }),
+    ]);
+    return c.json({ registrado: true }, 201);
+  });
 
   // v3.5 (I3): productos activos de una familia (cualquier clase) para «Agregar producto» en la colada.
   r.get(
