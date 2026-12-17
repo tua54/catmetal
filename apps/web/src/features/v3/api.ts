@@ -251,6 +251,10 @@ export interface RenglonPour {
   buenas: number;
   malas: number;
   pendientes?: number;
+  /** Decisiones del coordinador (I4): ya aprobadas, en reproceso y rechazadas. */
+  aprobadas?: number;
+  en_reproceso?: number;
+  rechazadas?: number;
 }
 export interface RenglonColadaEdicion {
   id: string;
@@ -275,7 +279,8 @@ export interface PourDetalle {
   bruto_kg?: number;
   renglones: RenglonPour[];
 }
-export type TipoDecision = 'aprobar' | 'reproceso' | 'rechazo';
+export type TipoDecision =
+  'aprobar' | 'reproceso' | 'rechazo' | 'recuperar' | 'reproceso_a_rechazo';
 
 export function crearApiV3(api: ClienteApi = clienteApi) {
   const get = <T>(ruta: string) => api.peticion<T>(ruta);
